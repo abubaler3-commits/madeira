@@ -264,9 +264,9 @@ vec3 shade(vec2 p) {
     float pr = ss(0.28 + float(k) * 0.045, 0.42 + float(k) * 0.045, A);
     if (pr > 0.0) dfaint = min(dfaint, arcD(q - o, R, a + PI, pr * TAU));
   }
-  for (int k = 0; k < 6; k++) {
-    float a0 = PI * 0.5 + float(k) * PI / 3.0, a1 = a0 + 2.0 * PI / 3.0;
-    float pr = ss(0.6 + float(k) * 0.03, 0.72 + float(k) * 0.03, A);
+  for (int k = 0; k < 8; k++) { // eight-point star {8/3}
+    float a0 = PI * 0.5 + float(k) * PI / 4.0, a1 = a0 + 3.0 * PI / 4.0;
+    float pr = ss(0.6 + float(k) * 0.025, 0.72 + float(k) * 0.025, A);
     d = min(d, seg(q, R * vec2(cos(a0), sin(a0)), R * vec2(cos(a1), sin(a1)), pr));
   }
   d = min(d, abs(length(q) - R * 0.5) + (1.0 - ss(0.78, 0.86, A)) * 1e4);
