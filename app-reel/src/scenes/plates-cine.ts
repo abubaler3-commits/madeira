@@ -833,73 +833,85 @@ vec3 shade(vec2 p) {
   return col;
 }` };
 
-// 9 — كلا بل تكذبون بالدين. A clear sign in the night: the full moon with its great ring (the 22° halo)
-// standing over dark hills. Heavy cloud banks roll in from both sides and close over it until only a dull
-// glow is left behind them. Denial shown as covering over (التكذيب: the truth is there; it is covered).
-P.s9 = { note: 'cinematic: a moon halo over dark hills, cloud banks close over it from both sides', glsl: CINE_HEAD + /* glsl */ `
-#define A AW_
-
-const vec2 MOON = vec2(0.0, 300.0);
-// one cloud bank advancing from a side (side = -1 left, +1 right): returns (mask, lit)
-vec2 bank(vec2 p, float side, float prog) {
-  float front = side * mix(600.0, -280.0, prog);
-  vec2 cq = p * vec2(0.0012, 0.0015) + vec2(-side * L * 0.06, side * 3.0);
-  float big = vfbm(vec2(p.y * 0.0021, side * 5.0 + L * 0.05), 4);
-  float edge = front - side * (220.0 * (big - 0.5) + 140.0 * (vfbm(cq * 2.0, 4) - 0.5));
-  float inside = side < 0.0 ? edge - p.x : p.x - edge;
-  float m = ss(-40.0, 90.0, inside);
-  float dn = vfbm(cq, 5);
-  float dn2 = vfbm(cq + vec2(-side * 0.06, 0.03), 5);
-  float lit = clamp((dn - dn2) * 5.0 + 0.4, 0.0, 1.0);
-  // the leading edge is lumpy and catches more light
-  lit = mix(lit, 1.0, ss(160.0, 0.0, inside) * 0.5);
-  return vec2(m * (0.75 + 0.35 * dn), lit);
+// 9 — كلا بل تكذبون بالدين. Bright day in a stony desert. Far off stands a single tall rock pillar, a sign no one
+// could miss. Behind it a wall of dust (a haboob) rises from the horizon and rolls forward; at «تكذبون» it
+// reaches the pillar and swallows it, and by «بالدين» only a dim shape remains in the brown air.
+// Denial shown as covering over: the sign is still there; it is no longer seen.
+P.s9 = { note: 'cinematic: a towering dust storm rolls across the desert and swallows a lone rock pillar', glsl: CINE_HEAD + /* glsl */ `
+const vec3 PC = vec3(60.0, 0.0, 1600.0);
+const vec3 SUN = vec3(0.5, 0.62, 0.6);
+float ZF;
+float pillar(vec3 p) {
+  vec3 q = p - PC;
+  float y = q.y;
+  float r = 36.0 - 10.0 * y / 240.0 + 9.0 * vfbm(vec2(y * 0.012, atan(q.z, q.x) * 2.0), 4) + 14.0 * ss(30.0, 0.0, y);
+  float d = max(length(q.xz) - r, max(y - 240.0 - 10.0 * vn(q.xz * 0.05), -y));
+  // a scree apron at its foot
+  d = min(d, max((q.y - 22.0 * ss(110.0, 30.0, length(q.xz)) * (0.8 + 0.4 * vn(q.xz * 0.06))) * 0.5, length(q.xz) - 115.0));
+  return d;
+}
+vec3 skyD(vec3 rd) {
+  vec3 c = mix(vec3(0.78, 0.74, 0.66), vec3(0.32, 0.48, 0.72), pow(ss(0.0, 0.5, rd.y), 0.7));
+  c += vec3(1.0, 0.95, 0.85) * pow(max(dot(rd, normalize(SUN)), 0.0), 400.0) * 3.0;
+  return c;
 }
 vec3 shade(vec2 p) {
-  AW_ = warpA(0.03, 2, 0.55, 3);
-  float prog = ss(0.0, 0.8, A);
-  vec3 rd = camRay(p, vec3(0.0, 0.25, 1.0), 0.0, 1.3);
-  float pxA = 2.0 * tan(0.65) / 1152.0;
-  // sky
-  vec3 col = mix(vec3(0.012, 0.016, 0.03), vec3(0.004, 0.006, 0.014), ss(-400.0, 960.0, p.y));
-  col += skyStars(rd, pxA) * 0.6;
-  vec2 dm = p - MOON; float r = length(dm);
-  // moon and its glow
-  col += vec3(0.5, 0.55, 0.62) * 0.12 * exp(-r / 160.0) + vec3(0.3, 0.33, 0.4) * 0.05 * exp(-r / 600.0);
-  float disk = ss(34.0, 31.0, r);
-  float maria = 0.75 + 0.25 * vfbm(dm * 0.05 + 3.0, 4);
-  col = mix(col, vec3(1.3, 1.28, 1.2) * maria, disk);
-  // the 22° halo: a sharp reddish inner edge, a soft bluish outer fall-off, darker sky inside
-  float R = 470.0;
-  float inner = ss(R - 30.0, R - 6.0, r);
-  float halo = inner * exp(-max(r - R, 0.0) / 55.0);
-  vec3 hc = mix(vec3(0.36, 0.28, 0.24), vec3(0.3, 0.34, 0.44), ss(R - 6.0, R + 70.0, r));
-  col *= mix(0.75, 1.0, inner);
-  col += hc * halo * 0.11 * (0.85 + 0.15 * vfbm(vec2(atan(dm.y, dm.x) * 4.0, 1.0), 3));
-  // hills
-  float hx = p.x * 0.0012;
-  float hill = -720.0 + 90.0 * vfbm(vec2(hx * 2.0, 1.0), 4) + 60.0 * vfbm(vec2(hx * 6.0, 4.0), 3);
-  float hill2 = -790.0 + 70.0 * vfbm(vec2(hx * 3.0 + 9.0, 2.0), 4);
-  // clouds from both sides
-  vec2 bl = bank(p, -1.0, prog), br = bank(p, 1.0, prog);
-  float cl = clamp(max(bl.x, br.x), 0.0, 1.0);
-  float lit = (bl.x * bl.y + br.x * br.y) / max(bl.x + br.x, 0.001);
-  float near = exp(-r / 380.0);
-  vec3 cc = mix(vec3(0.008, 0.009, 0.014), vec3(0.026, 0.028, 0.036), lit);
-  cc += vec3(0.42, 0.43, 0.47) * near * lit * 0.4;
-  float edgeL = ss(0.0, 0.5, cl) * ss(1.0, 0.5, cl);
-  cc += vec3(0.7, 0.72, 0.76) * edgeL * exp(-r / 280.0) * 0.6;
-  col = mix(col, cc, cl);
-  // once closed: only a dull glow behind the deck
-  col += vec3(0.08, 0.085, 0.1) * exp(-r / 180.0) * ss(0.6, 1.0, cl) * ss(0.7, 1.0, prog);
-  // hills over everything
-  if (p.y < hill) col = vec3(0.006, 0.007, 0.01) + vec3(0.03, 0.032, 0.04) * exp(-(hill - p.y) / 8.0) * (1.0 - cl * 0.7);
-  if (p.y < hill2) col = vec3(0.003, 0.004, 0.006);
-  col *= mix(1.0, 0.7, ss(80.0, -350.0, p.y) * ss(-750.0, -300.0, p.y));
+  float reach = ss(WS[1], WS[3], L);
+  ZF = mix(9000.0, 1500.0, ease_(reach));
+  ZF = mix(ZF, 700.0, ss(WS[3], D, L));
+  vec3 ro = vec3(0.0, 6.0, 0.0);
+  vec3 rd = camRay(p, vec3(0.0, -0.12, 1.0), 0.0, 0.75);
+  vec3 sd = normalize(SUN);
+  vec3 col = skyD(rd);
+  // far mesas
+  float az = atan(rd.x, rd.z);
+  float mes = atan(70.0 * ss(0.45, 0.55, vfbm(vec2(az * 4.0, 1.0), 3)) + 8.0, 5000.0);
+  float tGround = rd.y < 0.0 ? ro.y / -rd.y : 1e9;
+  if (rd.y < mes && rd.y > 0.0) { col = mix(vec3(0.3, 0.21, 0.16), skyD(rd), 0.3); tGround = 5000.0; }
+  // march the pillar
+  float t = 1.0, hitP = 0.0;
+  for (int i = 0; i < 70; i++) {
+    float d = pillar(ro + rd * t);
+    if (d < 0.002 * t) { hitP = 1.0; break; }
+    t += d; if (t > 4000.0) break;
+  }
+  if (t > tGround) hitP = 0.0;
+  float tS = hitP > 0.5 ? t : tGround;
+  if (hitP > 0.5) {
+    vec3 w = ro + rd * t;
+    vec2 e = vec2(0.6, 0.0);
+    vec3 n = normalize(vec3(pillar(w + e.xyy) - pillar(w - e.xyy), pillar(w + e.yxy) - pillar(w - e.yxy), pillar(w + e.yyx) - pillar(w - e.yyx)));
+    float strata = 0.8 + 0.2 * sin(w.y * 0.35 + 2.0 * vn(w.xz * 0.05));
+    vec3 alb = vec3(0.62, 0.36, 0.22) * strata * (0.8 + 0.3 * vfbm(w.xy * 0.08, 4));
+    col = alb * (vec3(0.25, 0.27, 0.32) * (0.5 + 0.5 * n.y) + vec3(1.3, 1.2, 1.05) * max(dot(n, sd), 0.0));
+  } else if (tGround < 4999.0) {
+    vec3 w = ro + rd * tGround;
+    vec3 alb = vec3(0.6, 0.46, 0.33) * (0.75 + 0.35 * vfbm(w.xz * 0.05, 4)) * (0.9 + 0.15 * vn(w.xz * 2.0));
+    float stones = ss(0.8, 0.86, vn(w.xz * 5.0)) * ss(60.0, 8.0, tGround);
+    alb = mix(alb, vec3(0.32, 0.24, 0.18), stones * 0.35);
+    col = alb * (vec3(0.25, 0.27, 0.32) + vec3(1.2, 1.1, 0.95) * sd.y);
+  }
+  col = mix(col, skyD(vec3(rd.x, 0.02, rd.z)), (1.0 - exp(-tS / 9000.0)));
+  // the dust wall: a billowing front at depth ZF, towering, sunlit on top, dark at its foot
+  float tf = (ZF - ro.z) / max(rd.z, 0.01);
+  vec3 wf = ro + rd * tf;
+  float bill = vfbm(vec2(wf.x * 0.0015, wf.y * 0.002 - L * 0.08), 6);
+  float Hd = 900.0 + 700.0 * vfbm(vec2(wf.x * 0.0007 + 3.0, L * 0.02), 4);
+  float m = ss(Hd + 80.0, Hd - 120.0, wf.y + 400.0 * (bill - 0.5));
+  if (tf > 0.0 && tf < tS + 1.0) {
+    float b2 = vfbm(vec2(wf.x * 0.0015, wf.y * 0.002 - L * 0.08) + normalize(sd.xy) * 0.06, 6);
+    float lit = clamp((b2 - bill) * 6.0 + 0.5, 0.0, 1.0);
+    vec3 dc = mix(vec3(0.3, 0.17, 0.09), vec3(0.85, 0.62, 0.4), lit * ss(-100.0, Hd, wf.y));
+    dc *= 0.6 + 0.5 * ss(0.0, Hd, wf.y);
+    col = mix(col, dc, m * (1.0 - exp(-max(tS - tf, 0.0) / 250.0)));
+  }
+  // dust already in the air ahead of the wall, thickening as it nears
+  float near = ss(1700.0, 600.0, ZF);
+  col = mix(col, vec3(0.5, 0.33, 0.2) * (0.8 + 0.3 * vfbm(p * 0.002 + vec2(L * 0.1, 0.0), 4)), near * 0.6);
+  col *= 0.85;
+  col *= mix(1.0, 0.55, ss(80.0, -350.0, p.y) * ss(-750.0, -300.0, p.y));
   return col;
-}
-#undef A
-` };
+}` };
 
 // 10 — وإن عليكم لحافظين. A small town asleep at night, seen from a hill: flat roofs, a few lit windows, street
 // lamps. Over it, a dome of fine light lines is traced slowly from the ground upward (meridians climbing,
