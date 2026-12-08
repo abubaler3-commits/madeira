@@ -1189,3 +1189,137 @@ vec3 shade(vec2 p) {
   col *= mix(1.0, 0.7, ss(80.0, -350.0, p.y) * ss(-750.0, -300.0, p.y));
   return col;
 }` };
+
+// 13 — إن الأبرار لفي نعيم. A garden in soft, sourceless light: a long still pool between clipped hedges and rows
+// of cypress, small fountains along its axis, and at the far end a tall pointed arch glowing from within.
+// The camera glides gently along the water. Calm, abundant, unhurried.
+P.s13 = { note: 'cinematic: a long garden pool between cypresses, fountains, a glowing arch at the end', glsl: CINE_HEAD + /* glsl */ `
+const float WZ = 58.0;
+float archSD(vec2 q, float w, float spring, float top) {
+  float R = (w * w + (top - spring) * (top - spring)) / (2.0 * w);
+  float upper = max(length(q - vec2(w - R, spring)) - R, length(q - vec2(R - w, spring)) - R);
+  float rect = max(abs(q.x) - w, -q.y);
+  return q.y > spring ? max(upper, -q.y) : rect;
+}
+vec3 skyG(vec3 rd) {
+  float el = max(rd.y, 0.0);
+  vec3 c = mix(vec3(1.0, 0.82, 0.64), vec3(0.55, 0.66, 0.85), pow(ss(0.0, 0.5, el), 0.7));
+  c = mix(c, vec3(0.32, 0.42, 0.66), ss(0.3, 1.0, el));
+  return c * 0.75;
+}
+float boxT(vec3 ro, vec3 rd, vec3 bmin, vec3 bmax, out vec3 n) {
+  vec3 inv = 1.0 / rd; vec3 t0 = (bmin - ro) * inv, t1 = (bmax - ro) * inv;
+  vec3 tn = min(t0, t1), tf = max(t0, t1);
+  float a = max(max(tn.x, tn.y), tn.z), b = min(min(tf.x, tf.y), tf.z);
+  if (a > b || b < 0.0 || a < 0.0) return 1e9;
+  n = a == tn.x ? vec3(-sign(rd.x), 0.0, 0.0) : (a == tn.y ? vec3(0.0, -sign(rd.y), 0.0) : vec3(0.0, 0.0, -sign(rd.z)));
+  return a;
+}
+// trace the garden without the pool surface (used for reflections and for everything above the water)
+vec3 scene(vec3 ro, vec3 rd, out float tOut) {
+  float tb = 1e9; vec3 col = skyG(rd); vec3 n;
+  // ground/walk
+  float tg = rd.y < 0.0 ? (ro.y - 0.0) / -rd.y : 1e9;
+  // end wall with the iwan
+  float tw = rd.z > 0.0 ? (WZ - ro.z) / rd.z : 1e9;
+  vec3 ww = ro + rd * tw;
+  if (tw < tb && abs(ww.x) < 16.0 && ww.y > 0.0 && ww.y < 15.0 + 1.5 * step(abs(ww.x), 5.5)) {
+    tb = tw;
+    float a = archSD(vec2(ww.x, ww.y), 3.2, 7.0, 11.5);
+    float a2 = archSD(vec2(abs(ww.x) - 9.5, ww.y), 1.6, 4.5, 6.8);
+    vec3 stone = vec3(0.78, 0.66, 0.52) * (0.9 + 0.1 * vfbm(ww.xy * 3.0, 3));
+    // a band of tile ornament around the arch
+    float frame = ss(0.6, 0.5, abs(max(abs(ww.x) - 4.4, -(ww.y - 0.0)) ) ) * step(ww.y, 13.0);
+    stone = mix(stone, vec3(0.2, 0.36, 0.42), 0.35 * ss(0.3, 0.0, abs(a + 0.7)) );
+    col = stone * 0.85;
+    col *= 0.85 + 0.15 * ss(0.0, -0.2, a2);
+    float inside = ss(0.03, -0.03, a);
+    col = mix(col, vec3(1.25, 1.12, 0.92) * (0.9 + 0.2 * ss(11.0, 2.0, ww.y)), inside);
+    col = mix(col, vec3(0.55, 0.5, 0.45), ss(0.03, -0.03, a2) * 0.6);
+    // the glow from within spilling onto the facade
+    col += vec3(0.4, 0.33, 0.24) * exp(-max(a, 0.0) / 1.2) * (1.0 - inside) * 0.5;
+  }
+  // hedges
+  for (int s = 0; s < 2; s++) {
+    float sg = s == 0 ? -1.0 : 1.0;
+    float tH = boxT(ro, rd, vec3(sg > 0.0 ? 2.6 : -3.6, 0.0, 2.0), vec3(sg > 0.0 ? 3.6 : -2.6, 0.9, 54.0), n);
+    if (tH < tb) {
+      tb = tH; vec3 w = ro + rd * tH;
+      float leaf = vfbm(vec2(w.z * 6.0 + w.x * 6.0, w.y * 6.0), 4);
+      col = vec3(0.1, 0.2, 0.09) * (0.5 + 0.8 * leaf) * (0.6 + 0.5 * max(n.y, 0.0) + 0.2 * max(-n.x * sg, 0.0));
+    }
+  }
+  // cypresses: tall ellipsoids in two rows
+  for (int i = 0; i < 18; i++) {
+    float fi = float(i), sg = mod(fi, 2.0) < 0.5 ? -1.0 : 1.0;
+    vec3 c = vec3(sg * 5.6, 3.6, 5.0 + floor(fi * 0.5) * 5.6);
+    vec3 rad = vec3(0.55, 3.8, 0.55);
+    vec3 oc = (ro - c) / rad, d = rd / rad;
+    float b = dot(oc, d), a = dot(d, d), cc = dot(oc, oc) - 1.0, h = b * b - a * cc;
+    if (h > 0.0) {
+      float t = (-b - sqrt(h)) / a;
+      if (t > 0.0 && t < tb) {
+        tb = t; vec3 w = ro + rd * t; vec3 nn = normalize((w - c) / (rad * rad));
+        float leaf = vfbm(vec2(atan(nn.z, nn.x) * 3.0, w.y * 3.0) + fi, 4);
+        col = vec3(0.05, 0.12, 0.06) * (0.4 + 0.9 * leaf) * (0.55 + 0.45 * (nn.y * 0.5 + 0.5)) + vec3(0.25, 0.18, 0.1) * pow(max(dot(nn, normalize(vec3(0.0, 0.3, 1.0))), 0.0), 3.0) * 0.12;
+      }
+    }
+  }
+  if (tg < tb) {
+    tb = tg; vec3 w = ro + rd * tg;
+    // pale stone paving with joints; lawn beyond the hedges
+    vec2 g = fract(w.xz / vec2(0.9, 0.9)); float joint = ss(0.02, 0.05, min(min(g.x, 1.0 - g.x), min(g.y, 1.0 - g.y)));
+    vec3 pave = vec3(0.74, 0.66, 0.56) * (0.85 + 0.15 * vfbm(w.xz * 2.0, 3)) * (0.75 + 0.25 * joint);
+    vec3 lawn = vec3(0.12, 0.22, 0.08) * (0.6 + 0.6 * vfbm(w.xz * 3.0, 4));
+    col = abs(w.x) > 3.6 ? lawn : pave;
+    col *= 0.75;
+  }
+  // aerial haze toward the arch
+  col = mix(col, skyG(vec3(rd.x, 0.05, rd.z)), (1.0 - exp(-tb / 120.0)) * 0.6);
+  tOut = tb;
+  return col;
+}
+vec3 shade(vec2 p) {
+  vec3 ro = vec3(0.0, 2.3, -4.0 + 7.0 * ease_(A));
+  vec3 fw = vec3(0.0, -0.07, 1.0);
+  vec3 rd = camRay(p, fw, 0.0, 0.9);
+  float tS; vec3 col = scene(ro, rd, tS);
+  // the pool: |x| < 1.6, from z = 3 to 52, surface a little below the paving
+  float tp = rd.y < 0.0 ? (ro.y + 0.05) / -rd.y : 1e9;
+  vec3 wp = ro + rd * tp;
+  if (tp < tS + 0.5 && abs(wp.x) < 1.6 && wp.z > 3.0 && wp.z < 52.0) {
+    vec2 rip = vec2(vn(wp.xz * 3.0 + T * 0.6) - 0.5, vn(wp.xz * 3.0 - T * 0.5 + 7.0) - 0.5) * 0.04;
+    // fountain rings disturb the water near each jet
+    for (int k = 0; k < 6; k++) {
+      vec2 fc = vec2(0.0, 8.0 + float(k) * 7.5); float r = length(wp.xz - fc);
+      rip += normalize(wp.xz - fc + 0.001) * sin(r * 24.0 - T * 9.0) * exp(-r * 1.6) * 0.05;
+    }
+    vec3 n = normalize(vec3(rip.x, 1.0, rip.y));
+    vec3 rr = reflect(rd, n); float tR;
+    vec3 refl = scene(wp + n * 0.01, rr, tR);
+    float fr = 0.04 + 0.96 * pow(1.0 - max(dot(-rd, n), 0.0), 5.0);
+    vec3 deep = vec3(0.04, 0.1, 0.12);
+    col = mix(deep, refl, clamp(fr * 1.8 + 0.25, 0.0, 1.0));
+    // the stone lip of the pool
+    col *= ss(1.6, 1.5, abs(wp.x)) * 0.25 + 0.75;
+  }
+  // fountain jets: arcs of droplets lit by the sky
+  for (int k = 0; k < 6; k++) {
+    vec3 base = vec3(0.0, -0.05, 8.0 + float(k) * 7.5);
+    for (int j = 0; j < 14; j++) {
+      float fj = float(j);
+      float ph = fract(fj / 14.0 + T * 0.6 + float(k) * 0.37);
+      float ang = 6.2832 * hash11(fj + float(k) * 20.0);
+      vec3 v = vec3(0.12 * cos(ang), 1.0, 0.12 * sin(ang)) * 2.6;
+      float tt = ph * 0.55;
+      vec3 wp2 = base + v * tt + vec3(0.0, -4.9 * tt * tt, 0.0);
+      float dep; vec2 sp = projP(wp2, ro, fw, 0.9, dep);
+      if (dep < 0.3) continue;
+      float rad = max(0.035 / dep / tan(0.45) * 960.0, 1.0);
+      col += vec3(1.0, 0.97, 0.92) * 0.55 * exp(-dot(p - sp, p - sp) / (rad * rad)) * (1.0 - ph);
+    }
+  }
+  col *= 0.8;
+  col *= mix(1.0, 0.45, ss(150.0, -250.0, p.y) * ss(-800.0, -350.0, p.y));
+  return col;
+}` };
