@@ -881,3 +881,127 @@ vec3 shade(vec2 p) {
   col *= mix(1.0, 0.7, ss(80.0, -350.0, p.y) * ss(-750.0, -300.0, p.y));
   return col;
 }` };
+
+// 10 — وإن عليكم لحافظين. A small town asleep at night, seen from a hill: flat roofs, a few lit windows, street
+// lamps. Over it, a dome of fine light lines is traced slowly from the ground upward (meridians climbing,
+// rings closing) until the town is fully enclosed. Only the guarding is shown, never the guardians.
+P.s10 = { note: 'cinematic: a sleeping town at night; a fine dome of light lines is traced over it', glsl: CINE_HEAD + /* glsl */ `
+const float CS = 14.0;
+vec3 RO; vec3 TA = vec3(0.0, -50.0, 40.0);
+vec3 bInfo(vec2 cid) { // (exists, height, inset)
+  vec2 m = mod(cid, vec2(5.0, 4.0));
+  float street = (m.x == 0.0 || m.y == 0.0) ? 1.0 : 0.0;
+  float r = length(cid * CS - vec2(0.0, 20.0));
+  float inTown = ss(128.0, 85.0, r + 60.0 * (hash12(cid * 0.3) - 0.5));
+  float ex = step(0.5, (1.0 - street) * inTown * step(0.12, hash12(cid)));
+  float h = 5.0 + 7.0 * hash12(cid + 3.0) + 5.0 * step(0.92, hash12(cid + 9.0));
+  return vec3(ex, h, 1.0 + 2.0 * hash12(cid + 5.0));
+}
+// ray vs box; returns t and face normal
+float boxHit(vec3 ro, vec3 rd, vec3 bmin, vec3 bmax, out vec3 n) {
+  vec3 inv = 1.0 / rd;
+  vec3 t0 = (bmin - ro) * inv, t1 = (bmax - ro) * inv;
+  vec3 tmin = min(t0, t1), tmax = max(t0, t1);
+  float tn = max(max(tmin.x, tmin.y), tmin.z), tf = min(min(tmax.x, tmax.y), tmax.z);
+  if (tn > tf || tf < 0.0) return -1.0;
+  n = tn == tmin.x ? vec3(-sign(rd.x), 0.0, 0.0) : (tn == tmin.y ? vec3(0.0, -sign(rd.y), 0.0) : vec3(0.0, 0.0, -sign(rd.z)));
+  return tn;
+}
+vec3 skyC(vec3 rd) {
+  rd = normalize(rd);
+  vec3 c = mix(vec3(0.02, 0.024, 0.04), vec3(0.003, 0.004, 0.01), ss(0.0, 0.5, rd.y));
+  float pxA = 2.0 * tan(0.55) / 1152.0;
+  c += skyStars(rd, pxA) * 0.8;
+  c += milky(rd, normalize(vec3(0.3, 0.6, -0.7)), pxA) * 0.7;
+  return c;
+}
+vec3 shade(vec2 p) {
+  RO = vec3(-90.0 + 30.0 * ease_(A), 100.0, -800.0 + 50.0 * ease_(A));
+  vec3 rd = camRay(p, TA - RO, 0.0, 0.65);
+  vec3 col = skyC(rd);
+  // far hills
+  float az = atan(rd.x, rd.z);
+  float hill = atan(140.0 * vfbm(vec2(az * 3.0, 2.0), 4) + 20.0 - RO.y, 2400.0);
+  float tg = rd.y < 0.0 ? RO.y / -rd.y : 1e9;
+  if (rd.y < hill && tg > 600.0) col = vec3(0.006, 0.007, 0.011) + vec3(0.01, 0.012, 0.02) * exp(-(hill - rd.y) / 0.01);
+  float tHit = 1e9; vec3 hitN = vec3(0.0, 1.0, 0.0); vec2 hitCell = vec2(0.0); float hitH = 0.0; vec3 bmin0;
+  if (rd.y < 0.0) {
+    // DDA through the building grid, from where the ray drops below 22 m
+    float tStart = max((RO.y - 22.0) / -rd.y, 0.0);
+    vec3 pos = RO + rd * tStart;
+    vec2 cell = floor(pos.xz / CS);
+    vec2 stepv = sign(rd.xz);
+    vec2 tDelta = abs(CS / rd.xz);
+    vec2 nextB = (cell + max(stepv, 0.0)) * CS;
+    vec2 tMax = tStart + (nextB - pos.xz) / rd.xz;
+    for (int i = 0; i < 90; i++) {
+      vec3 bi = bInfo(cell);
+      if (bi.x > 0.5) {
+        vec3 bmn = vec3(cell.x * CS + bi.z, 0.0, cell.y * CS + bi.z), bmx = vec3((cell.x + 1.0) * CS - bi.z * 0.6, bi.y, (cell.y + 1.0) * CS - bi.z * 0.6);
+        vec3 n; float t = boxHit(RO, rd, bmn, bmx, n);
+        if (t > 0.0) { tHit = t; hitN = n; hitCell = cell; hitH = bi.y; bmin0 = bmn; break; }
+      }
+      if (tMax.x < tMax.y) { tMax.x += tDelta.x; cell.x += stepv.x; } else { tMax.y += tDelta.y; cell.y += stepv.y; }
+      if (min(tMax.x, tMax.y) > tg) break;
+    }
+    if (tHit < tg) {
+      vec3 w = RO + rd * tHit;
+      // plaster walls, faint moonless skylight, warm windows
+      vec3 alb = vec3(0.16, 0.14, 0.12) * (0.8 + 0.4 * hash12(hitCell + 2.0));
+      col = alb * (0.05 + 0.05 * hitN.y + 0.02 * max(hitN.x, 0.0));
+      if (hitN.y < 0.5) {
+        vec2 f = vec2(hitN.x != 0.0 ? w.z : w.x, w.y);
+        vec2 wc = floor(f / vec2(3.2, 3.0)); vec2 wf = fract(f / vec2(3.2, 3.0));
+        float win = ss(0.3, 0.33, wf.x) * ss(0.72, 0.69, wf.x) * ss(0.35, 0.38, wf.y) * ss(0.8, 0.77, wf.y) * step(1.0, w.y) * step(w.y, hitH - 1.2);
+        float on = step(0.8, hash12(wc + hitCell * 7.1 + hitN.xz * 3.0));
+        col += vec3(1.0, 0.62, 0.28) * win * on * (1.2 + 0.6 * hash12(wc + 1.0));
+        col += vec3(0.02, 0.025, 0.04) * win * (1.0 - on);
+      }
+      col = mix(col, vec3(0.012, 0.014, 0.022), 1.0 - exp(-tHit / 1400.0));
+    } else if (tg < 1e8) {
+      vec3 w = RO + rd * tg;
+      // ground: streets with lamps, gardens, the dark land beyond
+      col = vec3(0.01, 0.011, 0.012) * (0.7 + 0.5 * vfbm(w.xz * 0.05, 3));
+      vec2 m = mod(floor(w.xz / CS), vec2(5.0, 4.0));
+      float r = length(w.xz - vec2(0.0, 20.0));
+      float street = ((m.x == 0.0 || m.y == 0.0) ? 1.0 : 0.0) * ss(135.0, 95.0, r);
+      col += vec3(0.012, 0.009, 0.006) * street;
+      // lamp pools along the streets
+      vec2 lc = (floor(w.xz / (CS * vec2(5.0, 4.0))) ) * CS * vec2(5.0, 4.0) + CS * 0.5;
+      vec2 lp = w.xz - lc;
+      float pool = exp(-dot(lp, lp) / 8.0) * ss(135.0, 95.0, r);
+      col += vec3(1.0, 0.7, 0.35) * pool * 0.7;
+      col = mix(col, vec3(0.012, 0.014, 0.022), 1.0 - exp(-tg / 1400.0));
+    }
+  }
+  // lamp heads as small points (seen through everything at this distance)
+  // the dome: radius 380 m over the town centre, meridians climbing and rings closing
+  vec3 dc = vec3(0.0, -30.0, 20.0); float DR = 128.0;
+  vec3 oc = RO - dc; float bq = dot(oc, rd), cq = dot(oc, oc) - DR * DR; float disc = bq * bq - cq;
+  if (disc > 0.0) {
+    float sq = sqrt(disc);
+    for (int k = 0; k < 2; k++) {
+      float t = k == 0 ? -bq - sq : -bq + sq;
+      if (t < 0.0) continue;
+      vec3 s = RO + rd * t - dc;
+      if (s.y < 30.0) continue;
+      float occl = t > tHit || t > tg ? 0.25 : 1.0;
+      float lat0 = asin(30.0 / DR), lon = atan(s.z, s.x);
+      float lat = (asin(clamp(s.y / DR, 0.0, 1.0)) - lat0) / (1.5708 - lat0) * 1.5708;
+      float prog = ease_(ss(0.06, 0.88, A));
+      float reach = prog * 1.5708 * 1.02;
+      float fw = 0.0007 * t / DR;
+      float mer = 1.0 - ss(0.0, fw * 1.4, abs(fract(lon / 0.3491 + 0.5) - 0.5) * 0.3491 * cos(lat));
+      mer *= step(lat, reach);
+      float ring = 1.0 - ss(0.0, fw * 1.4, abs(fract(lat / 0.2618 + 0.5) - 0.5) * 0.2618);
+      ring *= ss(reach, reach - 0.05, lat + 0.06);
+      float head = exp(-abs(lat - reach) / 0.02) * mer * 1.5;
+      float tw = 0.85 + 0.15 * sin(T * 1.5 + lon * 3.0);
+      float back = k == 1 ? 0.45 : 1.0;
+      float sheen = pow(1.0 - abs(dot(normalize(s), rd)), 3.0) * step(lat, reach) * 0.05;
+      col += vec3(1.0, 0.8, 0.48) * (max(mer, ring) * 0.16 + head * 0.5 + sheen) * occl * back * tw;
+    }
+  }
+  col *= mix(1.0, 0.65, ss(80.0, -350.0, p.y) * ss(-750.0, -300.0, p.y));
+  return col;
+}` };
