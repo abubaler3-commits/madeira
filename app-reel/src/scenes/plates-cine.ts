@@ -1,0 +1,228 @@
+// al-Infitar, third pass: cinematic realism. Each verse is a small 3D shot: a camera, a physically-minded sky,
+// layered terrain silhouettes with aerial perspective, an analytic ground or sea plane, light that changes over
+// the verse. Kept analytic where possible (no heavy raymarching) so it renders in software GL.
+import type { Plate } from './plates';
+
+export const CINE: Record<string, Plate> = {};
+const P = CINE;
+
+export const CINE_HEAD = /* glsl */ `
+// camera ray for screen point p (logical px, centre origin, y up)
+vec3 camRay(vec2 p, vec3 fw, float roll, float fovY) {
+  vec2 uv = p / 960.0 * tan(fovY * 0.5);
+  vec3 f = normalize(fw), r = normalize(cross(vec3(0.0, 1.0, 0.0), f));
+  vec3 u = cross(f, r);
+  vec3 rr = r * cos(roll) + u * sin(roll), uu = u * cos(roll) - r * sin(roll);
+  return normalize(f + uv.x * rr + uv.y * uu);
+}
+// value noise, cheaper than simplex for terrain
+float vn(vec2 x) { vec2 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(h21(i), h21(i + vec2(1.0, 0.0)), f.x), mix(h21(i + vec2(0.0, 1.0)), h21(i + vec2(1.0, 1.0)), f.x), f.y); }
+float vfbm(vec2 x, int o) { float s = 0.0, a = 0.5; for (int i = 0; i < 7; i++) { if (i >= o) break; s += a * vn(x); x = rot2(0.7) * x * 2.02 + 3.1; a *= 0.5; } return s; }
+float ridged(vec2 x, int o) { float s = 0.0, a = 0.5, w = 1.0; for (int i = 0; i < 7; i++) { if (i >= o) break; float n = 1.0 - abs(2.0 * vn(x) - 1.0); n *= n; s += a * n * w; w = clamp(n * 1.5, 0.0, 1.0); x = rot2(0.6) * x * 2.05 + 1.7; a *= 0.5; } return s; }
+// stars on the sky sphere: crisp points, magnitude-weighted, slight colour
+vec3 skyStars(vec3 rd, float pxA) {
+  vec3 acc = vec3(0.0);
+  for (int k = 0; k < 3; k++) {
+    float N = k == 0 ? 190.0 : (k == 1 ? 90.0 : 38.0);
+    vec3 q = rd * N; vec3 c = floor(q); vec3 f = q - c;
+    float h = hash13(c + float(k) * 17.0);
+    float th = k == 0 ? 0.55 : (k == 1 ? 0.35 : 0.22);
+    if (h < th) {
+      vec3 o = hash33(c + 5.0) * 0.6 + 0.2;
+      float d = length(f - o) / N;
+      float mg = hash13(c + 9.0);
+      float m = k == 0 ? 0.08 + 0.25 * mg * mg : (k == 1 ? 0.2 + 0.8 * pow(mg, 3.0) : 0.6 + 4.0 * pow(mg, 4.0));
+      float sg = pxA * (0.55 + 0.25 * min(m, 3.0));
+      float tw = 0.8 + 0.2 * sin(T * (2.0 + 3.0 * h) + h * 50.0);
+      vec3 tint = mix(vec3(0.72, 0.82, 1.0), vec3(1.0, 0.84, 0.64), hash13(c + 2.0));
+      acc += tint * m * exp(-d * d / (sg * sg)) * tw;
+    }
+  }
+  return acc;
+}
+// a photographic milky way along a great circle with normal n: faint glow, dense grain of tiny stars, dark lanes
+vec3 milky(vec3 rd, vec3 n, float pxA) {
+  float d = dot(rd, n);
+  vec3 t1 = normalize(cross(n, vec3(0.0, 1.0, 0.0))), t2 = cross(n, t1);
+  vec2 uv = vec2(atan(dot(rd, t2), dot(rd, t1)), d) * vec2(3.0, 8.0);
+  float core = exp(-d * d / 0.02);
+  float body = (0.35 + 0.65 * vfbm(uv * 1.6, 5)) * core;
+  float dust = ss(0.5, 0.72, vfbm(uv * 2.6 + 7.0, 5)) * exp(-d * d / 0.005);
+  vec3 c = vec3(0.020, 0.021, 0.028) * body * (1.0 - 0.8 * dust);
+  c += vec3(0.022, 0.014, 0.008) * body * body * (1.0 - dust);
+  vec3 q = rd * 420.0; vec3 cc = floor(q);
+  float h = hash13(cc);
+  if (h < 0.5 * body * (1.0 - dust)) { float dd = length(q - cc - hash33(cc) * 0.6 - 0.2) / 420.0; c += vec3(0.8, 0.82, 0.9) * 0.18 * exp(-dd * dd / (pxA * pxA * 0.3)); }
+  return c;
+}
+`;
+
+// 1 — إذا السماء انفطرت (انشقت). A still night over a salt flat under the Milky Way, mountains on the horizon,
+// a skin of water on the flat mirroring the sky. A hairline tear runs down the sky from the zenith toward the
+// mountains and opens; its edges burn; light pours out of it, lights the mountains and doubles in the water.
+P.s1 = { note: 'cinematic: the night sky over a salt flat tears open, light doubles in the water', glsl: CINE_HEAD + /* glsl */ `
+float riftX(float y) { return 0.06 * y + 0.2 + 0.12 * (vfbm(vec2(y * 2.0, 1.3), 4) - 0.5) + 0.02 * (vfbm(vec2(y * 12.0, 4.1), 3) - 0.5); }
+float LA;
+vec3 above(vec3 rd, vec3 ro, float pxA) {
+  vec2 g = rd.xy / max(rd.z, 0.05);
+  float front = mix(2.6, 0.03, ease_(ss(0.04, 0.42, A)));
+  float m = ss(front - 0.06, front + 0.06, g.y) * ss(0.02, 0.12, g.y);
+  float lens = ss(0.03, 0.45, g.y) * ss(2.8, 1.1, g.y);
+  float ragged = 0.55 + 0.45 * vfbm(vec2(g.y * 6.0, 9.0), 4) + 0.25 * (vfbm(vec2(g.y * 40.0, 3.0), 3) - 0.5);
+  float open = m * (0.001 + 0.095 * ease_(ss(0.36, 1.0, A)) * lens) * ragged;
+  float dx = g.x - riftX(g.y), adx = abs(dx), side = sign(dx);
+  float ad = adx + 0.01 * (vfbm(vec2(g.y * 60.0, side * 5.0), 3) - 0.5) * ss(0.0, 0.02, open);
+  vec3 sd = normalize(vec3(g.x - side * open, g.y, 1.0));
+  float el = rd.y;
+  vec3 sky = mix(vec3(0.010, 0.013, 0.022), vec3(0.0012, 0.0016, 0.004), ss(0.0, 0.7, el));
+  sky += vec3(0.022, 0.018, 0.010) * exp(-max(el, 0.0) * 12.0);
+  sky += milky(sd, normalize(vec3(0.9, 0.2, -0.4)), pxA) + skyStars(sd, pxA);
+  float inside = ss(open + 0.0015, open - 0.0015, ad);
+  float depth = ad / max(open, 1e-4);
+  // beyond the tear: depth of light with streaks running along it
+  float streak = vfbm(vec2(dx * 80.0, g.y * 2.0 - T * 0.3), 4);
+  vec3 lt = mix(vec3(1.25, 1.18, 1.05), vec3(0.9, 0.55, 0.26), pow(depth, 1.3)) * (0.7 + 0.5 * streak);
+  float e = max(ad - open, 0.0);
+  float wide = ss(0.0, 0.006, open);
+  vec3 rim = vec3(1.1, 0.42, 0.12) * exp(-e / 0.0025) * wide + vec3(1.0, 0.45, 0.12) * exp(-e / 0.0012) * (1.0 - wide);
+  rim += vec3(0.8, 0.5, 0.28) * exp(-e / 0.05) * 0.10 * wide;
+  sky = mix(sky * (1.0 - 0.6 * exp(-e / 0.006) * wide), lt, inside) + rim * m * (1.0 - inside);
+  sky += vec3(0.22, 0.2, 0.18) * LA * exp(-e / 0.3) * m * 0.22;
+  vec3 col = sky;
+  float az = atan(rd.x, rd.z);
+  vec3 Ldir = normalize(vec3(riftX(0.8), 0.8, 1.0));
+  for (int i = 2; i >= 0; i--) {
+    float fi = float(i), dist = fi == 0.0 ? 900.0 : (fi == 1.0 ? 2600.0 : 7000.0);
+    float sc = fi == 2.0 ? 2.5 : 4.5;
+    float r0 = ridged(vec2(az * sc + fi * 7.0, fi), 6);
+    float hgt = (fi == 2.0 ? 650.0 : (fi == 1.0 ? 260.0 : 50.0)) * r0 + 3.0;
+    float top = atan(hgt - ro.y, dist);
+    if (el < top) {
+      float haze = 1.0 - exp(-dist / 5000.0);
+      float dh = top - el;
+      // the light is behind the ranges: dark silhouettes, glowing rims, lit haze between them
+      float near = exp(-abs(az - atan(riftX(0.3), 1.0)) / 0.5);
+      vec3 rock = vec3(0.006, 0.006, 0.008) * (0.7 + 0.6 * vfbm(vec2(az * 60.0, el * 60.0) + fi, 4));
+      rock += LA * vec3(0.9, 0.6, 0.35) * exp(-dh / 0.0012) * (0.25 + 0.75 * near) * (fi == 2.0 ? 0.5 : 0.0);
+      rock += LA * vec3(0.05, 0.04, 0.03) * exp(-dh / 0.02) * near;
+      vec3 hz = vec3(0.010, 0.012, 0.02) + LA * vec3(0.09, 0.07, 0.05) * (0.35 + 0.65 * near);
+      col = mix(rock, hz, clamp(haze * 0.75 + 0.35 * exp(-dh / 0.012) * (fi == 2.0 ? 0.3 : 1.0), 0.0, 1.0));
+    }
+  }
+  return col;
+}
+vec3 shade(vec2 p) {
+  LA = ease_(ss(0.3, 1.0, A));
+  float drift = ease_(A);
+  vec3 ro = vec3(0.0, 1.6, -drift * 8.0);
+  vec3 rd = camRay(p, vec3(0.0, -0.2 + 0.03 * drift, 1.0), 0.0, 1.3);
+  float pxA = 2.0 * tan(0.65) / (1920.0 * 0.6);
+  if (rd.y >= 0.0) return above(rd, ro, pxA);
+  float t = ro.y / -rd.y; vec3 w = ro + rd * t;
+  vec2 xz = w.xz;
+  // the flat: dry salt crust in polygons, a skin of water between them
+  float wet = ss(0.42, 0.55, vfbm(xz * 0.05 + 3.0, 4));
+  float poly = abs(vn(xz * 0.9) - vn(xz * 0.9 + 0.5));
+  vec2 rip = vec2(vfbm(xz * 1.5 + vec2(T * 0.2, 0.0), 3), vfbm(xz * 1.5 + 5.0 - vec2(0.0, T * 0.2), 3)) - 0.5;
+  vec3 n = normalize(vec3(rip.x * 0.06, 1.0, rip.y * 0.06));
+  vec3 rr = reflect(rd, n); rr.y = max(rr.y, 0.001);
+  float fres = 0.02 + 0.98 * pow(1.0 - max(dot(-rd, n), 0.0), 5.0);
+  vec3 refl = above(normalize(rr), vec3(ro.x, -ro.y, ro.z), pxA);
+  vec3 crust = vec3(0.16, 0.15, 0.14) * (0.8 + 0.3 * vfbm(xz * 3.0, 3)) * (0.85 + 0.3 * ss(0.0, 0.05, poly));
+  vec3 Ldir = normalize(vec3(-0.06, 0.8, 1.0));
+  vec3 dry = crust * (vec3(0.006, 0.007, 0.012) + LA * vec3(0.10, 0.085, 0.065) * (0.4 + 0.6 * max(0.0, dot(n, Ldir))));
+  vec3 water = refl * (0.25 + 0.6 * fres) + vec3(0.002, 0.003, 0.005);
+  vec3 col = mix(dry, water, wet);
+  col = mix(col, vec3(0.010, 0.012, 0.02) + vec3(0.06, 0.05, 0.04) * LA, 1.0 - exp(-t / 1500.0));
+  return col;
+}` };
+
+// 3 — وإذا البحار فجرت (فجر الله بعضها في بعض / اختلط عذبها بمالحها). A storm-grey day seen from a high headland:
+// a long low isthmus holds a green sweet sea (left) apart from a deep blue salt sea (right). Surf beats on it; it
+// gives way in several places; the seas pour through in white cataracts and their colours braid into each other.
+P.s3 = { note: 'cinematic: from a headland, an isthmus between a green and a blue sea gives way', glsl: CINE_HEAD + /* glsl */ `
+float isth(vec2 xz) { return 150.0 * (vfbm(vec2(xz.y * 0.0018, 1.0), 4) - 0.5) + 0.05 * xz.y; } // centreline x
+// three breaches opening in turn, nearest first; returns x = inside the gap, y = within the reach of its flood
+vec2 gapAt(vec2 xz) {
+  vec2 g = vec2(0.0);
+  for (int i = 0; i < 3; i++) {
+    float fi = float(i), zc = 60.0 + fi * 300.0, t0 = 0.1 + 0.13 * fi;
+    float wd = (34.0 + 14.0 * fi) * ease_(ss(t0, t0 + 0.35, A));
+    float dz = abs(xz.y - zc + 25.0 * (vfbm(vec2(xz.x * 0.05, fi), 3) - 0.5));
+    g.x = max(g.x, ss(wd + 6.0, wd - 6.0, dz) * ss(0.0, 4.0, wd));
+    g.y = max(g.y, ss(wd + 200.0 + 120.0 * fi, wd, dz) * ss(0.0, 4.0, wd));
+  }
+  return g;
+}
+float landH(vec2 xz, float br) {
+  float c = isth(xz), d = abs(xz.x - c);
+  float w = 18.0 + 22.0 * vfbm(vec2(xz.y * 0.006, 3.0), 3) + 8.0 * (vfbm(xz * 0.04, 3) - 0.5);
+  float gap = gapAt(xz).x;
+  float h = (1.0 - d / w) * 5.0 * (0.7 + 0.6 * vfbm(xz * 0.05, 4));
+  return h - gap * 8.0;
+}
+vec3 skyC(vec3 rd) {
+  float el = max(rd.y, 0.0);
+  vec3 c = mix(vec3(0.20, 0.21, 0.22), vec3(0.08, 0.09, 0.105), ss(0.0, 0.5, el));
+  float cl = vfbm(rd.xz / (max(rd.y, 0.0) + 0.25) * 1.2 + vec2(T * 0.03, 0.0), 6);
+  c = mix(c, vec3(0.05, 0.055, 0.065), ss(0.45, 0.8, cl) * 0.8);
+  c += vec3(0.10, 0.10, 0.09) * ss(0.3, 0.6, cl) * (1.0 - ss(0.6, 0.9, cl)) * 0.4;
+  return c;
+}
+vec3 shade(vec2 p) {
+  float drift = ease_(A);
+  vec3 ro = vec3(-60.0 + 25.0 * drift, 170.0, -260.0 + 40.0 * drift);
+  vec3 rd = camRay(p, vec3(0.12, -0.52, 1.0), 0.0, 1.25);
+  if (rd.y >= -0.005) {
+    vec3 c = skyC(rd);
+    // far coast
+    return c;
+  }
+  float t = ro.y / -rd.y; vec3 w = ro + rd * t; vec2 xz = w.xz;
+  float br = mix(1.05, 0.5, ease_(ss(0.12, 0.65, A)));
+  float h = landH(xz, br);
+  float c0 = isth(xz), sd = xz.x - c0;
+  // waves
+  float ws = 0.12;
+  vec2 wv = vec2(vfbm(xz * ws + vec2(T * 0.35, T * 0.1), 5), vfbm(xz * ws + vec2(5.0, 1.0) - vec2(T * 0.12, T * 0.3), 5)) - 0.5;
+  wv += 0.8 * (vec2(vfbm(xz * 0.02 + vec2(T * 0.08, 0.0), 3), vfbm(xz * 0.02 + 9.0 - vec2(0.0, T * 0.08), 3)) - 0.5);
+  float storm = 1.0 + 1.2 * ss(0.3, 1.0, A) * exp(-abs(sd) / 120.0);
+  vec3 n = normalize(vec3(wv.x * 0.55 * storm, 1.0, wv.y * 0.55 * storm));
+  vec3 rr = reflect(rd, n); rr.y = abs(rr.y);
+  float fres = 0.02 + 0.98 * pow(1.0 - max(dot(-rd, n), 0.0), 5.0);
+  // where the waters meet: the sweet water pushed into the salt and back, braided by the current
+  vec2 ga = gapAt(xz);
+  float breach = ga.y;
+  float flow = (vfbm(vec2(sd * 0.012, xz.y * 0.008) + vec2(-T * 0.2, 0.0), 5) - 0.5) * 520.0 * breach * ease_(ss(0.2, 1.0, A));
+  float side = ss(-12.0, 12.0, sd + flow);
+  vec3 sweet = vec3(0.05, 0.095, 0.06), salt = vec3(0.006, 0.026, 0.065);
+  vec3 body = mix(sweet, salt, side);
+  vec3 sea = body * (0.6 + 0.6 * max(0.0, n.y - 0.6) * 2.0) + skyC(rr) * fres * 0.9;
+  // foam: surf on both shores, cataracts in the breaches, streaks where the waters braid
+  sea = mix(sea, vec3(0.10, 0.13, 0.10), ss(-3.5, 0.0, h) * 0.6); // shallows over the sunken land
+  float shore = exp(-abs(h + 0.4) / 0.6);
+  float foamN = vfbm(vec2(sd * 0.6 - T * 1.5, xz.y * 0.05), 4);
+  float foam = clamp(shore * ss(0.4, 0.62, foamN) * 1.3, 0.0, 1.0);
+  foam = max(foam, ga.x * exp(-abs(sd) / 55.0) * ss(0.25, 0.55, vfbm(vec2(sd * 0.12 - T * 3.0, xz.y * 0.1), 4)) + breach * exp(-abs(sd) / 40.0) * ss(0.35, 0.6, vfbm(vec2(sd * 0.08 - T * 1.5, xz.y * 0.05), 4)) * 0.8);
+  foam = max(foam, exp(-abs(sd + flow) / 4.0) * breach * 0.55 * ss(0.4, 0.7, foamN));
+  sea = mix(sea, vec3(0.36, 0.37, 0.37), foam * 0.8);
+  // land: wet sand and rock, darkening into the water
+  vec3 col = sea;
+  if (h > 0.0) {
+    float e = 0.8;
+    vec2 g = vec2(landH(xz + vec2(e, 0.0), br) - h, landH(xz + vec2(0.0, e), br) - h) / e;
+    vec3 ln = normalize(vec3(-g.x, 1.0, -g.y));
+    float dif = max(0.0, dot(ln, normalize(vec3(-0.3, 0.9, -0.2))));
+    vec3 alb = mix(vec3(0.16, 0.14, 0.11), vec3(0.08, 0.075, 0.07), ss(0.5, 0.7, vfbm(xz * 0.08, 4)));
+    alb = mix(alb, vec3(0.06, 0.08, 0.045), ss(0.55, 0.75, vfbm(xz * 0.03 + 9.0, 4)) * ss(2.0, 4.0, h));
+    vec3 land = alb * (0.35 + 0.9 * dif) * (0.8 + 0.4 * vfbm(xz * 0.6, 3));
+    land *= mix(0.55, 1.0, ss(0.0, 1.5, h));
+    col = mix(sea, land, ss(0.0, 0.4, h));
+  }
+  // rain and distance haze
+  col = mix(col, vec3(0.16, 0.17, 0.18), 1.0 - exp(-t / 1400.0));
+  col = (col - 0.03) * 1.15 + 0.03;
+  col += vec3(0.04) * pow(max(0.0, snoise(vec2(p.x * 0.25 + p.y * 0.06, p.y * 0.01 + T * 14.0))), 12.0);
+  return col;
+}` };

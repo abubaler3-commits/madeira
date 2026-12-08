@@ -9,6 +9,7 @@ import { clamp, ease } from '../engine/util';
 import { segs, drawUI, outroStart, META, type Seg } from './reel-ui';
 import { PLATES, PLATE_HEAD, type Plate } from './plates';
 import { PI } from './plates-infitar';
+import { CINE } from './plates-cine';
 
 const Q = +(new URLSearchParams(location.search).get('q') ?? '0.6');
 const XF = 0.55; // crossfade length (s), centred on the boundary
@@ -36,7 +37,7 @@ export default class Reel extends Scene {
   pass(id: string): FSPass {
     let p = this.passes.get(id);
     if (p) return p;
-    const set = META.id === 'infitar' ? PI : PLATES;
+    const set: Record<string, Plate> = META.id === 'infitar' ? { ...PI, ...CINE } : PLATES;
     const pl: Plate = set[id] ?? PLATES.todo!;
     const frag = `${PLATE_HEAD}\n${pl.glsl}\nvoid main(){ vec2 p = vUv * vec2(${W}.0, ${H}.0) - vec2(${W / 2}.0, ${H / 2}.0); vec3 c = shade(p); fragColor = vec4(max(c, 0.0), 1.0); }`;
     p = new FSPass(frag, { T: { value: 0 }, A: { value: 0 }, L: { value: 0 }, D: { value: 1 } });
