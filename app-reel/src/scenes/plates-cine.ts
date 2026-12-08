@@ -1118,3 +1118,74 @@ vec3 shade(vec2 p) {
   col *= mix(1.0, 0.4, ss(120.0, -250.0, p.y) * ss(-800.0, -350.0, p.y));
   return col;
 }` };
+
+// 12 — يعلمون ما تفعلون. Night rain on a dark pond under trees. Every drop sends out a ring; when the ripple has
+// passed, its ring does not vanish but stays on the water as a fine line of gold. By the end the pond holds
+// every ring that was made: nothing that happened is lost.
+P.s12 = { note: 'cinematic: night rain on a pond; every ripple ring stays behind as a fine gold line', glsl: CINE_HEAD + /* glsl */ `
+const float GC = 0.7;
+vec3 skyR(vec3 rd) {
+  vec3 c = mix(vec3(0.07, 0.075, 0.095), vec3(0.01, 0.012, 0.02), ss(0.0, 0.35, rd.y));
+  float az = atan(rd.x, rd.z);
+  float trees = atan(9.0 + 5.0 * vfbm(vec2(az * 9.0, 1.0), 5) + 3.0 * vfbm(vec2(az * 40.0, 3.0), 3), 30.0);
+  if (rd.y < trees) c = vec3(0.004, 0.005, 0.007);
+  return c;
+}
+vec3 shade(vec2 p) {
+  vec3 ro = vec3(0.0, 1.1, -0.4 * ease_(A));
+  vec3 rd = camRay(p, vec3(0.0, -0.42, 1.0), 0.0, 0.95);
+  vec3 col;
+  if (rd.y > -0.002) { col = skyR(rd); }
+  else {
+    float t = ro.y / -rd.y; vec3 w = ro + rd * t; vec2 xz = w.xz;
+    float pxw = t * 0.0011; // world size of a pixel
+    vec2 grad = vec2(0.0); float gold = 0.0;
+    vec2 c0 = floor(xz / GC);
+    for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
+      vec2 cid = c0 + vec2(float(i), float(j));
+      for (int k = 0; k < 2; k++) {
+        float fk = float(k);
+        vec2 hh = vec2(hash12(cid + fk * 13.1), hash12(cid + fk * 7.7 + 3.0));
+        vec2 c = (cid + 0.15 + 0.7 * hh) * GC;
+        float t0 = 0.25 + (D - 0.6) * hash12(cid + fk * 3.3 + 11.0);
+        float tau = L - t0;
+        if (tau < 0.0) continue;
+        float r = length(xz - c);
+        // the travelling ripple
+        float front = 0.32 * tau;
+        float env = exp(-pow((r - front) / 0.05, 2.0)) * exp(-tau * 1.6) / (1.0 + r * 6.0);
+        float ph = (r - front) * 120.0;
+        vec2 dir = (xz - c) / max(r, 1e-4);
+        grad += dir * cos(ph) * env * 0.9;
+        // the ring that stays: settles at the radius it had reached, fades in as the ripple dies
+        float Rf = 0.05 + 0.18 * hh.x;
+        float rr = min(front, Rf);
+        float line = exp(-pow((r - rr) / max(pxw * 0.9, 0.0015), 2.0));
+        gold += line * ss(0.0, 0.25, tau) * (0.55 + 0.45 * exp(-tau * 0.8));
+      }
+    }
+    // rain splashes also roughen the surface everywhere a little
+    grad += 0.02 * vec2(vn(xz * 60.0 + T * 7.0) - 0.5, vn(xz * 60.0 - T * 7.0 + 3.0) - 0.5);
+    vec3 n = normalize(vec3(-grad.x, 1.0, -grad.y));
+    vec3 rf = reflect(rd, n);
+    float fr = 0.02 + 0.98 * pow(1.0 - max(dot(-rd, n), 0.0), 5.0);
+    col = skyR(rf) * fr * 1.4 + vec3(0.004, 0.006, 0.006);
+    // a far warm light across the water (a window beyond the trees) gives the ripples something to catch
+    vec3 ld = normalize(vec3(0.15, 0.05, 1.0));
+    col += vec3(1.0, 0.72, 0.45) * pow(max(dot(rf, ld), 0.0), 90.0) * 0.35 + vec3(0.6, 0.65, 0.8) * pow(max(dot(rf, ld), 0.0), 8.0) * 0.03;
+    col += vec3(1.0, 0.72, 0.36) * gold * 0.4 * ss(9.0, 2.5, t);
+    col = mix(col, vec3(0.008, 0.01, 0.016), 1.0 - exp(-t / 12.0));
+  }
+  // falling streaks of rain, faint
+  float rs = 0.0;
+  for (int k = 0; k < 2; k++) {
+    vec2 pp = p + vec2(p.y * 0.08, 0.0);
+    vec2 q = pp * vec2(0.02, 0.005) + vec2(float(k) * 3.7, T * (7.0 + 2.0 * float(k)));
+    vec2 id = floor(q); vec2 f = fract(q);
+    float h = hash12(id + float(k) * 9.0);
+    rs += step(0.93, h) * ss(0.05, 0.0, abs(f.x - 0.5)) * ss(0.0, 0.5, f.y) * ss(1.0, 0.8, f.y);
+  }
+  col += vec3(0.08, 0.09, 0.11) * rs * 0.35;
+  col *= mix(1.0, 0.7, ss(80.0, -350.0, p.y) * ss(-750.0, -300.0, p.y));
+  return col;
+}` };
