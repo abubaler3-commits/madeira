@@ -711,3 +711,110 @@ vec3 shade(vec2 p) {
   col *= mix(1.0, 0.55, ss(100.0, -400.0, p.y));
   return col;
 }` };
+
+// 8 — في أي صورة ما شاء ركبك. Macro: snow crystals forming on a dark, cold window at night, town lights blurred
+// beyond the glass. Each crystal grows on its own from a speck, and no two have the same form: star, plate,
+// fern, needle-tipped. One hero crystal above the verse, others around it, some soft out of focus.
+P.s8 = { note: 'cinematic macro: snow crystals form on a night window, every one a different shape', glsl: CINE_HEAD + /* glsl */ `
+float segD(vec2 p, vec2 a, vec2 b) { vec2 pa = p - a, ba = b - a; float h = clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0); return length(pa - ba * h); }
+float hexD(vec2 p, float r) { p = abs(p); return max(dot(p, vec2(0.866, 0.5)), p.y) - r; }
+// distance to a crystal of radius R grown to g (0..1); kind parameters from the seed hash h
+vec2 crystal(vec2 p, float R, float g, vec4 h) {
+  float r = length(p), a = atan(p.y, p.x);
+  float w6 = 1.0471976;
+  float af = mod(a + w6 * 0.5, w6) - w6 * 0.5; af = abs(af);
+  vec2 q = r * vec2(cos(af), sin(af));
+  float Rg = R * g;
+  float kind = h.x; // <0.3 stellar dendrite, <0.55 fern, <0.8 plate with ridges, else sectored plate with needle tips
+  float d = 1e5, ridge = 1e5;
+  float arm = segD(q, vec2(0.0), vec2(Rg, 0.0));
+  float wArm = R * (0.018 + 0.02 * h.y);
+  if (kind < 0.55) {
+    d = arm - wArm;
+    float sp = R * (kind < 0.3 ? 0.16 + 0.08 * h.z : 0.07 + 0.03 * h.z);
+    float bl = kind < 0.3 ? 0.45 : 0.3;
+    for (int k = 0; k < 2; k++) {
+      float kk = floor(q.x / sp) + float(k);
+      float bx = kk * sp;
+      if (bx <= R * 0.12 || bx > Rg) continue;
+      float lb = R * bl * pow(1.0 - bx / R, 0.8 + h.w) * ss(0.0, sp * 3.0, Rg - bx);
+      float bd = segD(q, vec2(bx, 0.0), vec2(bx, 0.0) + vec2(0.5, 0.866) * lb);
+      d = min(d, bd - wArm * 0.7);
+      // sub-branches on the stellar kind
+      if (kind < 0.3 && lb > R * 0.12) {
+        vec2 bp = q - vec2(bx, 0.0);
+        vec2 bdir = vec2(0.5, 0.866), bn = vec2(-0.866, 0.5);
+        float u = dot(bp, bdir), v = dot(bp, bn);
+        float ssp = sp * 0.45;
+        float uu = floor(u / ssp) * ssp;
+        if (uu > 0.0 && uu < lb) {
+          vec2 o = vec2(bx, 0.0) + bdir * uu;
+          float sl = (lb - uu) * 0.35;
+          d = min(d, segD(q, o, o + vec2(1.0, 0.0) * sl) - wArm * 0.45);
+          d = min(d, segD(q, o, o + normalize(bdir + vec2(-0.866, 0.5) * 1.15) * sl) - wArm * 0.45);
+        }
+      }
+    }
+    d = min(d, hexD(p, R * 0.09 * g));
+    ridge = abs(q.y);
+  } else {
+    float pr = Rg * (kind < 0.8 ? 0.78 : 0.5);
+    d = hexD(vec2(r * cos(af), r * sin(af)), pr * 0.0) ;
+    d = hexD(p * mat2(cos(h.z), -sin(h.z), sin(h.z), cos(h.z)) * 0.0 + p, pr);
+    ridge = min(abs(q.y), abs(hexD(p, pr * 0.55)));
+    if (kind >= 0.8) {
+      d = min(d, arm - wArm);
+      vec2 tip = vec2(Rg * 0.92, 0.0);
+      d = min(d, hexD((q - tip), R * 0.07 * g));
+      ridge = min(ridge, abs(q.y));
+    }
+  }
+  return vec2(d, ridge);
+}
+vec3 shade(vec2 p) {
+  // through the glass: the night, a few blurred lights
+  vec3 col = mix(vec3(0.004, 0.007, 0.016), vec3(0.012, 0.016, 0.03), ss(-960.0, 960.0, p.y));
+  for (int i = 0; i < 9; i++) {
+    float fi = float(i);
+    vec2 c = vec2((hash11(fi * 3.1) - 0.5) * 1100.0, -200.0 + (hash11(fi * 7.7) - 0.5) * 900.0);
+    float rr = 70.0 + 120.0 * hash11(fi * 1.3);
+    float bd = length(p - c);
+    vec3 lc = mix(vec3(1.0, 0.6, 0.25), vec3(0.5, 0.65, 1.0), step(0.6, hash11(fi * 5.3)));
+    col += lc * 0.014 * ss(rr, rr - 30.0, bd) * (0.7 + 0.3 * ss(rr * 0.3, rr, bd));
+  }
+  // faint fog on the glass
+  col += vec3(0.01, 0.013, 0.02) * vfbm(p * 0.004 + 2.0, 4);
+  // crystals on a jittered grid, the hero first
+  vec3 acc = vec3(0.0); float cov = 0.0;
+  vec2 cellS = vec2(330.0, 330.0);
+  vec2 cid0 = floor(p / cellS);
+  for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
+    vec2 cid = cid0 + vec2(float(i), float(j));
+    vec4 h = vec4(hash12(cid + 1.7), hash12(cid + 3.3), hash12(cid + 5.9), hash12(cid + 8.1));
+    vec2 c = (cid + 0.3 + 0.4 * vec2(hash12(cid + 11.0), hash12(cid + 13.0))) * cellS;
+    float R = 55.0 + 70.0 * hash12(cid + 17.0);
+    float t0 = 0.3 + (D - 1.6) * hash12(cid + 19.0);
+    bool hero = cid == vec2(0.0, 1.0);
+    if (hero) { c = vec2(0.0, 420.0); R = 250.0; t0 = 0.1; h.x = 0.12; h.y = 0.3; h.z = 0.4; h.w = 0.3; }
+    if (!hero && hash12(cid + 23.0) < 0.25) continue;
+    if (!hero && length(c - vec2(0.0, 420.0)) < 330.0) continue;
+    if (!hero && c.y < 120.0 && c.y > -640.0 && abs(c.x) < 470.0) continue;
+    if (!hero && c.y > 640.0 && abs(c.x) < 330.0) continue;
+    float g = ease_(ss(t0, t0 + (hero ? 3.2 : 1.8), L));
+    if (g <= 0.0) continue;
+    float blur = hero ? 1.2 : 1.0 + 14.0 * pow(hash12(cid + 29.0), 2.0);
+    vec2 lp = (p - c) * mat2(cos(h.w * 6.0), -sin(h.w * 6.0), sin(h.w * 6.0), cos(h.w * 6.0));
+    vec2 cr = crystal(lp, R, g, h);
+    float m = ss(blur, -blur, cr.x);
+    float edge = exp(-abs(cr.x) / (1.5 + blur * 0.5)) * ss(blur * 3.0, 0.0, abs(cr.x));
+    float rid = exp(-cr.y / (1.2 + blur * 0.3)) * m;
+    float sparkle = pow(vn(lp * 0.15 + h.z * 40.0), 8.0) * m * (0.6 + 0.4 * sin(T * 2.0 + h.y * 30.0));
+    float plate = h.x >= 0.55 ? 0.35 : 1.0;
+    vec3 ice = vec3(0.32, 0.38, 0.48) * m * 0.55 * plate + vec3(0.7, 0.8, 1.0) * edge * 0.55 + vec3(0.85, 0.92, 1.0) * rid * 0.5 + vec3(1.0, 0.95, 0.85) * sparkle * 1.2;
+    ice *= hero ? 1.0 : 0.75 / (1.0 + blur * 0.08);
+    acc += ice; cov = max(cov, m);
+  }
+  col = col * (1.0 - 0.6 * cov) + acc;
+  col *= mix(1.0, 0.55, ss(80.0, -350.0, p.y) * ss(-700.0, -300.0, p.y));
+  return col;
+}` };
