@@ -16,12 +16,16 @@ export interface Seg { n: number; vn: number; T: number; E: number; words: Word[
 
 const VSIZE = 96, VLH = 150, VMAX = 930;
 let SEGS: Seg[] | null = null;
+export let META = { id: 'takwir', num: 81, nameAr: 'سورة التكوير', nameLat: 'AT-TAKWIR', verses: 29 };
 let OUT = 0;
 
 export async function segs(ly: Lyrics): Promise<Seg[]> {
   if (SEGS) return SEGS;
-  const tf = (await (await fetch('data/tafsir_ar.json')).json()) as Record<string, string[]>;
-  const tx = (await (await fetch('data/text.json')).json()) as { da: Record<string, string>; tf: Record<string, string> };
+  try { const m = await fetch('data/surah.json'); if (m.ok) META = { ...META, ...(await m.json()) }; } catch {}
+  const tfr = await fetch(META.id === 'takwir' ? 'data/tafsir_ar.json' : `data/tafsir_ar_${META.id}.json`);
+  const tf = (tfr.ok ? await tfr.json().catch(() => ({})) : {}) as Record<string, string[]>;
+  const txr = await fetch(META.id === 'takwir' ? 'data/text.json' : `data/text_${META.id}.json`);
+  const tx = (txr.ok ? await txr.json().catch(() => ({ da: {}, tf: {} })) : { da: {}, tf: {} }) as { da: Record<string, string>; tf: Record<string, string> };
   const L = ly.lines as any[];
   const mc = document.createElement('canvas').getContext('2d')!;
   mc.font = `${VSIZE}px "AmiriQuran"`; mc.direction = 'rtl';
@@ -145,7 +149,7 @@ function daBlock(x: CanvasRenderingContext2D, s: Seg, t: number, end: number, y0
   tl.forEach((l, i) => { x.fillStyle = c(BONE, 0.95 * a); x.fillText(l, W / 2, y0 + i * 58); });
   let y = y0 + tl.length * 58 + 40;
   const b = st(s.T + 0.45, s.T + 0.95, t) * (1 - st(end - 0.25, end, t));
-  if (s.tfda && b > 0) {
+  if (s.tfda && b > 0 && s.tfda.length) {
     x.font = '24px "Plex-500"'; x.fillStyle = c(GOLD, 0.85 * b);
     if ('letterSpacing' in x) (x as any).letterSpacing = '3px';
     x.fillText(`IBN KATHIR · VERS ${s.vn}`, W / 2, y);
@@ -163,8 +167,8 @@ function header(x: CanvasRenderingContext2D, s: Seg, t: number, a: number) {
   if (a <= 0) return;
   x.direction = 'rtl'; x.textAlign = 'center'; x.textBaseline = 'alphabetic';
   x.font = '44px "Amiri"'; x.fillStyle = c(BONE, 0.88 * a);
-  x.fillText('سورة التكوير', W / 2, 196);
-  const label = LANG === 'da' ? (s.vn ? `VERS ${s.vn} / 29` : 'BASMALA') : (s.vn ? `الآية ${toAr(s.vn)} من ${toAr(29)}` : 'البسملة');
+  x.fillText(META.nameAr, W / 2, 196);
+  const label = LANG === 'da' ? (s.vn ? `VERS ${s.vn} / ${META.verses}` : 'BASMALA') : (s.vn ? `الآية ${toAr(s.vn)} من ${toAr(META.verses)}` : 'البسملة');
   if (LANG === 'da') { x.direction = 'ltr'; x.font = '21px "Plex-500"'; if ('letterSpacing' in x) (x as any).letterSpacing = '4px'; }
   else x.font = '27px "Amiri"';
   x.fillStyle = c(GOLD, 0.8 * a); x.fillText(label, W / 2, 238);
@@ -188,9 +192,9 @@ function brand(x: CanvasRenderingContext2D, t: number, a: number, outro: boolean
   x.fillStyle = c(GOLD, 0.7 * a); x.fillRect(W / 2 - g / 2, y + 70, g, 2);
   const b = st(0.9, 1.7, lt) * a;
   if (!outro) {
-    x.font = '72px "Amiri"'; x.fillStyle = c(BONE, 0.95 * b); x.fillText('سورة التكوير', W / 2, y + 190);
+    x.font = '72px "Amiri"'; x.fillStyle = c(BONE, 0.95 * b); x.fillText(META.nameAr, W / 2, y + 190);
     x.direction = 'ltr'; x.font = '30px "Plex-400"'; if ('letterSpacing' in x) (x as any).letterSpacing = '8px';
-    x.fillStyle = c(GOLD, 0.75 * b); x.fillText(LANG === 'da' ? 'AT-TAKWIR · 81' : 'AT-TAKWIR · ٨١', W / 2, y + 260);
+    x.fillStyle = c(GOLD, 0.75 * b); x.fillText(`${META.nameLat} · ${LANG === 'da' ? META.num : toAr(META.num)}`, W / 2, y + 260);
   } else {
     x.direction = 'ltr'; x.font = '54px "Cormorant-600"'; if ('letterSpacing' in x) (x as any).letterSpacing = '3px';
     x.fillStyle = c(BONE, 0.95 * b); x.fillText('@nuuralhidayaa', W / 2, y + 170);
