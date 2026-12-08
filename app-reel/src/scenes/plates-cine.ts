@@ -508,3 +508,73 @@ vec3 shade(vec2 p) {
   }
   return col;
 }` };
+
+// 6 — يا أيها الإنسان ما غرك بربك الكريم. Noon on a desert plain. Ahead, a wide shining lake mirrors blue
+// mountains. The camera walks toward it, but the water draws back toward the horizon, thins, and is gone:
+// only bare, shimmering sand. A deception (غرور), shown as the oldest one there is, the mirage.
+P.s6 = { note: 'cinematic: a noon mirage lake recedes and vanishes as the camera approaches', glsl: CINE_HEAD + /* glsl */ `
+vec3 RO; vec3 FW = vec3(0.0, -0.105, 1.0);
+const vec3 SD = vec3(0.25, 0.92, -0.3);
+vec3 skyC(vec3 rd) {
+  float el = max(rd.y, 0.0);
+  vec3 c = mix(vec3(0.95, 0.93, 0.86), vec3(0.22, 0.42, 0.74), pow(ss(0.0, 0.22, el), 0.6));
+  float sg = max(dot(rd, normalize(SD)), 0.0);
+  c += vec3(1.0, 0.95, 0.85) * pow(sg, 6.0) * 0.4;
+  return c * 1.05;
+}
+// distant mountains, blue with distance, and the plain's far edge
+float mtn(float az) { return atan(520.0 * ridged(vec2(az * 2.2 + 4.0, 1.0), 5) - 60.0, 9000.0); }
+vec3 farView(vec3 rd) {
+  float az = atan(rd.x, rd.z);
+  float m = mtn(az);
+  vec3 sky = skyC(rd);
+  if (rd.y < m) {
+    float sh = 0.75 + 0.25 * vfbm(vec2(az * 30.0, rd.y * 400.0), 3);
+    vec3 mc = vec3(0.36, 0.42, 0.55) * sh;
+    return mix(mc, sky, 0.3);
+  }
+  return sky;
+}
+vec3 shade(vec2 p) {
+  float walk = ease_(A);
+  RO = vec3(0.0, 1.3, walk * 40.0);
+  vec3 rd = camRay(p, FW, 0.0, 0.5 - 0.06 * walk);
+  // heat shimmer: rays near the horizon wobble
+  float hz = exp(-abs(rd.y) / 0.02);
+  rd.y += hz * 0.0012 * (vn(vec2(p.x * 0.05, T * 9.0 + p.y * 0.02)) - 0.5);
+  rd.x += hz * 0.0008 * (vn(vec2(p.y * 0.08, T * 7.0)) - 0.5);
+  vec3 col;
+  // the mirage band: below the horizon, down to an angle that shrinks to nothing over the verse
+  float mAng = mix(0.085, 0.0, ease_(ss(0.18, 0.92, A))) ;
+  if (rd.y >= 0.0) col = farView(rd);
+  else {
+    float t = RO.y / -rd.y; vec3 w = RO + rd * t; vec2 xz = w.xz;
+    // sand: pale, sun-baked, with crusted patches, pebbles, small stones
+    float e = 0.03 + 0.002 * t;
+    float hf0 = 0.03 * vfbm(xz * 0.7, 4) + 0.006 * vfbm(xz * 6.0, 3);
+    float hfx = 0.03 * vfbm((xz + vec2(e, 0.0)) * 0.7, 4) + 0.006 * vfbm((xz + vec2(e, 0.0)) * 6.0, 3);
+    float hfz = 0.03 * vfbm((xz + vec2(0.0, e)) * 0.7, 4) + 0.006 * vfbm((xz + vec2(0.0, e)) * 6.0, 3);
+    vec3 n = normalize(vec3(-(hfx - hf0) / e, 1.0, -(hfz - hf0) / e));
+    float crust = ss(0.45, 0.6, vfbm(xz * 0.08 + 2.0, 4));
+    vec3 alb = mix(vec3(0.74, 0.62, 0.46), vec3(0.82, 0.76, 0.66), crust) * (0.85 + 0.25 * vfbm(xz * 2.2, 3));
+    float stones = ss(0.86, 0.9, vn(xz * 9.0)) * ss(25.0, 4.0, t);
+    alb = mix(alb, vec3(0.42, 0.34, 0.26), stones * 0.3);
+    float dif = max(dot(n, normalize(SD)), 0.0);
+    col = alb * (vec3(0.25, 0.3, 0.38) + vec3(1.15, 1.08, 0.95) * dif);
+    // aerial haze toward the horizon
+    col = mix(col, vec3(0.86, 0.84, 0.78), 1.0 - exp(-t / 1200.0));
+    // the mirage: the sky and mountains mirrored as if on water, shimmering
+    float edge = mAng * (1.0 + 0.3 * (vfbm(vec2(atan(rd.x, rd.z) * 40.0, T * 0.8), 4) - 0.5) + 0.12 * (vn(vec2(p.x * 0.06, T * 5.0)) - 0.5));
+    float mir = ss(-edge, -edge * 0.55, rd.y) * ss(0.0003, 0.0018, mAng);
+    vec3 rr = vec3(rd.x, -rd.y, rd.z);
+    rr.y += 0.0015 * (vn(vec2(p.x * 0.04, T * 6.0 + p.y * 0.3)) - 0.5);
+    vec3 refl = farView(rr) * vec3(0.8, 0.88, 0.98);
+    float shore = exp(-pow((rd.y + edge * 0.78) / (edge * 0.12 + 0.0005), 2.0));
+    col = mix(col, refl, mir * 0.95);
+    col += vec3(1.0, 0.97, 0.9) * shore * 0.25 * ss(0.0005, 0.003, mAng) * (0.6 + 0.4 * vn(vec2(p.x * 0.08, T * 4.0)));
+  }
+  col *= 0.7;
+  // keep the verse readable: a soft darkening of the lower frame
+  col *= mix(1.0, 0.45, ss(160.0, -300.0, p.y)) * mix(1.0, 0.75, ss(500.0, 960.0, abs(p.y)));
+  return col;
+}` };
