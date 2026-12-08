@@ -7,6 +7,16 @@ export const CINE: Record<string, Plate> = {};
 const P = CINE;
 
 export const CINE_HEAD = /* glsl */ `
+// time warp: A re-timed so the plate's events land on the recited words. Anchors (a, word): A reaches a when
+// word w begins. A negative a skips an anchor. Piecewise linear in L between (0,0), the anchors and (D,1).
+float warpA(float a1, int w1, float a2, int w2) {
+  float l1 = a1 >= 0.0 ? WS[w1] : -1.0, l2 = a2 >= 0.0 ? WS[w2] : -1.0;
+  if (l1 >= 0.0 && L < l1) return a1 * L / max(l1, 1e-3);
+  if (l2 >= 0.0 && L < l2) { float la = l1 >= 0.0 ? l1 : 0.0, aa = l1 >= 0.0 ? a1 : 0.0; return aa + (a2 - aa) * (L - la) / max(l2 - la, 1e-3); }
+  float lb = l2 >= 0.0 ? l2 : (l1 >= 0.0 ? l1 : 0.0), ab = l2 >= 0.0 ? a2 : (l1 >= 0.0 ? a1 : 0.0);
+  return clamp(ab + (1.0 - ab) * (L - lb) / max(D - lb, 1e-3), 0.0, 1.0);
+}
+float AW_;
 // camera ray for screen point p (logical px, centre origin, y up)
 vec3 camRay(vec2 p, vec3 fw, float roll, float fovY) {
   vec2 uv = p / 960.0 * tan(fovY * 0.5);
@@ -68,6 +78,8 @@ vec3 milky(vec3 rd, vec3 n, float pxA) {
 // a skin of water on the flat mirroring the sky. A hairline tear runs down the sky from the zenith toward the
 // mountains and opens; its edges burn; light pours out of it, lights the mountains and doubles in the water.
 P.s1 = { note: 'cinematic: the night sky over a salt flat tears open, light doubles in the water', glsl: CINE_HEAD + /* glsl */ `
+#define A AW_
+
 float riftX(float y) { return 0.06 * y + 0.2 + 0.12 * (vfbm(vec2(y * 2.0, 1.3), 4) - 0.5) + 0.02 * (vfbm(vec2(y * 12.0, 4.1), 3) - 0.5); }
 float LA;
 vec3 above(vec3 rd, vec3 ro, float pxA) {
@@ -119,6 +131,7 @@ vec3 above(vec3 rd, vec3 ro, float pxA) {
   return col;
 }
 vec3 shade(vec2 p) {
+  AW_ = warpA(0.04, 1, 0.36, 2);
   LA = ease_(ss(0.3, 1.0, A));
   float drift = ease_(A);
   vec3 ro = vec3(0.0, 1.6, -drift * 8.0);
@@ -142,12 +155,16 @@ vec3 shade(vec2 p) {
   vec3 col = mix(dry, water, wet);
   col = mix(col, vec3(0.010, 0.012, 0.02) + vec3(0.06, 0.05, 0.04) * LA, 1.0 - exp(-t / 1500.0));
   return col;
-}` };
+}
+#undef A
+` };
 
 // 3 — وإذا البحار فجرت (فجر الله بعضها في بعض / اختلط عذبها بمالحها). A storm-grey day seen from a high headland:
 // a long low isthmus holds a green sweet sea (left) apart from a deep blue salt sea (right). Surf beats on it; it
 // gives way in several places; the seas pour through in white cataracts and their colours braid into each other.
 P.s3 = { note: 'cinematic: from a headland, an isthmus between a green and a blue sea gives way', glsl: CINE_HEAD + /* glsl */ `
+#define A AW_
+
 float isth(vec2 xz) { return 150.0 * (vfbm(vec2(xz.y * 0.0018, 1.0), 4) - 0.5) + 0.05 * xz.y; } // centreline x
 // three breaches opening in turn, nearest first; returns x = inside the gap, y = within the reach of its flood
 vec2 gapAt(vec2 xz) {
@@ -239,6 +256,7 @@ vec2 proj(vec3 wp, out float dep) {
   return vec2(dot(v, r), dot(v, u)) / dep / tan(0.625) * 960.0;
 }
 vec3 shade(vec2 p) {
+  AW_ = warpA(0.1, 2, -1.0, 0);
   float drift = ease_(A);
   RO = vec3(-60.0 + 25.0 * drift, 170.0, -260.0 + 40.0 * drift);
   vec3 col = scene(p);
@@ -262,19 +280,23 @@ vec3 shade(vec2 p) {
     col += vec3(0.4) * dr * ss(1.6, 0.6, length(q)) * g;
   }
   return col;
-}` };
+}
+#undef A
+` };
 
 // 2 — وإذا الكواكب انتثرت (تساقطت). Open sea at night, no land, a low camera; the sky full of clear constellations.
 // One by one the stars come loose and fall in long burning arcs into the sea, each strike a brief flash doubled in
 // the water; the sky behind them empties.
 P.s2 = { note: 'cinematic: over the open night sea the stars fall in arcs and the sky empties', glsl: CINE_HEAD + /* glsl */ `
+#define A AW_
+
 const float HOR = 150.0;
 vec3 fallers(vec2 p, float refl) {
   vec3 acc = vec3(0.0);
   for (int i = 0; i < 34; i++) {
     float fi = float(i);
     vec2 s0 = vec2((h21(vec2(fi, 1.0)) - 0.5) * 1000.0, HOR + 180.0 + 600.0 * h21(vec2(fi, 2.0)));
-    float t0 = D * (0.05 + 0.75 * h21(vec2(fi, 3.0)));
+    float t0 = WS[2] - 0.2 + max(D - WS[2] - 0.9, 0.3) * h21(vec2(fi, 3.0));
     float dur = 0.5 + 0.5 * h21(vec2(fi, 4.0));
     float u = clamp((L - t0) / dur, 0.0, 1.0);
     float br = 0.5 + 1.4 * pow(h21(vec2(fi, 5.0)), 2.0);
@@ -310,6 +332,7 @@ vec3 skyAt(vec2 p, vec3 rd) {
   return c;
 }
 vec3 shade(vec2 p) {
+  AW_ = warpA(0.15, 2, -1.0, 0);
   vec3 fw = vec3(0.0, 0.04 * 1.0 + 0.03, 1.0);
   vec3 rd = camRay(p, vec3(0.0, -0.11, 1.0), 0.0, 1.3);
   float hor = 0.11 / tan(0.65) * 960.0; // screen y of the horizon
@@ -326,12 +349,16 @@ vec3 shade(vec2 p) {
   vec3 refl = skyAt(mp, rr) + fallers(mp - vec2(0.0, hor - HOR), 1.0);
   vec3 col = vec3(0.002, 0.003, 0.006) + refl * (0.15 + 0.85 * fres);
   return col;
-}` };
+}
+#undef A
+` };
 
 // 4 — وإذا القبور بعثرت (بُحثت / تُحرَّك فيخرج من فيها). A wide field at night, the moon low behind a far ridge.
 // The ground heaves in long rolls, splits and is turned over as by a plough no one drives; clods and dust are
 // thrown up into the moonlight and hang there, backlit. No graves, no bodies: only the earth giving up its contents.
 P.s4 = { note: 'cinematic: a moonlit field heaves and is turned over; clods and dust backlit', glsl: CINE_HEAD + /* glsl */ `
+#define A AW_
+
 vec3 RO; vec3 FW = vec3(0.0, -0.26, 1.0);
 float turned(vec2 xz) { // how far the turning has reached (a front moving away from the camera)
   float thr = mix(0.0, 1.1, ease_(ss(0.03, 0.75, A)));
@@ -353,6 +380,7 @@ vec3 skyC(vec3 rd) {
   return c;
 }
 vec3 shade(vec2 p) {
+  AW_ = warpA(0.03, 2, -1.0, 0);
   RO = vec3(0.0, 1.5, -ease_(A) * 3.0);
   vec3 rd = camRay(p, FW, 0.0, 1.3);
   vec3 md = normalize(vec3(0.55, 0.3, 0.75));
@@ -389,7 +417,7 @@ vec3 shade(vec2 p) {
   for (int i = 0; i < 56; i++) {
     float fi = float(i);
     vec2 g0 = vec2((h21(vec2(fi, 1.0)) - 0.5) * 16.0, 3.5 + 40.0 * pow(h21(vec2(fi, 2.0)), 1.5));
-    float t0 = D * (0.1 + 0.8 * h21(vec2(fi, 3.0)));
+    float t0 = WS[2] + max(D - WS[2] - 0.5, 0.3) * h21(vec2(fi, 3.0));
     if (turned(g0) < 0.5 || L < t0) continue;
     float tau = L - t0, v = 3.0 + 4.5 * h21(vec2(fi, 4.0));
     if (tau > 2.0 * v / 9.8) continue;
@@ -403,7 +431,9 @@ vec3 shade(vec2 p) {
     col = mix(col, vec3(0.012, 0.011, 0.01) + vec3(0.2, 0.19, 0.18) * ss(0.2, 1.0, dot(lp, normalize(vec2(0.55, 0.4)))), m);
   }
   return col;
-}` };
+}
+#undef A
+` };
 
 // 5 — علمت نفس ما قدمت وأخرت. Moonlit dunes seen from a crest. One line of footprints runs from beside the camera
 // down the slope, across the valley and over the next crests to the horizon. The prints light in gold from both
@@ -429,6 +459,14 @@ float ripples(vec2 xz, float t) {
 }
 const float STEP = 0.74;
 const float NPR = 330.0;
+// what was sent ahead (the far half) lights at «قدمت», from the horizon back toward the middle;
+// what was left behind (the near half) lights at «وأخرت», from our feet forward. Both stay lit.
+float lit5(float u) {
+  float ahead = ease_(clamp((L - WS[3] + 0.1) / max(WS[4] - WS[3], 0.4), 0.0, 1.0));
+  float behind = ease_(clamp((L - WS[4] + 0.1) / max(WE[4] - WS[4] + 0.3, 0.5), 0.0, 1.0));
+  float sa = (1.0 - u) * 2.0, sb = u * 2.0;
+  return u > 0.5 ? ss(sa - 0.04, sa + 0.01, ahead * 1.04) : ss(sb - 0.04, sb + 0.01, behind * 1.04);
+}
 // footprint field for the print nearest xz: (depth 0..1, lit 0..1, rim 0..1)
 vec3 prints(vec2 xz) {
   float i = floor(xz.y / STEP + 0.5);
@@ -446,9 +484,8 @@ vec3 prints(vec2 xz) {
     float ball = length((q - vec2(side * 0.01, 0.07)) / vec2(0.055, 0.075));
     float d = min(heel, ball) + 0.15 * (vn(q * 60.0 + j) - 0.5);
     float pit = ss(1.15, 0.6, d), rim = ss(0.9, 1.25, d) * ss(1.9, 1.25, d);
-    float u = j / NPR, sx = min(u, 1.0 - u) * 2.0;
-    float pr = ease_(ss(0.1, 0.8, A)) * 1.03;
-    float l = ss(sx - 0.03, sx + 0.01, pr);
+    float u = j / NPR;
+    float l = lit5(u);
     if (pit + rim > r.x + r.z) r = vec3(pit, l, rim);
   }
   return r;
@@ -500,8 +537,8 @@ vec3 shade(vec2 p) {
     col += gold * (pf.x * 1.9 + pf.z * 0.45) * pf.y * fl * (0.7 + 0.3 * ss(4.0, 30.0, t));
     // far prints are sub-pixel: add their light as a soft line along the path
     float pd = abs(xz.x - pathX(xz.y));
-    float u = xz.y / (STEP * NPR), sx = min(u, 1.0 - u) * 2.0;
-    float lf = ss(sx - 0.03, sx + 0.01, ease_(ss(0.1, 0.8, A)) * 1.03) * step(0.0, u) * step(u, 1.0);
+    float u = xz.y / (STEP * NPR);
+    float lf = lit5(u) * step(0.0, u) * step(u, 1.0);
     col += gold * lf * exp(-pd * pd / (2.0e-6 * t * t + 0.02)) * 0.35 * ss(40.0, 120.0, t);
     float fog = 1.0 - exp(-t / 450.0);
     col = mix(col, vec3(0.022, 0.025, 0.038), fog);
@@ -513,6 +550,8 @@ vec3 shade(vec2 p) {
 // mountains. The camera walks toward it, but the water draws back toward the horizon, thins, and is gone:
 // only bare, shimmering sand. A deception (غرور), shown as the oldest one there is, the mirage.
 P.s6 = { note: 'cinematic: a noon mirage lake recedes and vanishes as the camera approaches', glsl: CINE_HEAD + /* glsl */ `
+#define A AW_
+
 vec3 RO; vec3 FW = vec3(0.0, -0.105, 1.0);
 const vec3 SD = vec3(0.25, 0.92, -0.3);
 vec3 skyC(vec3 rd) {
@@ -536,6 +575,7 @@ vec3 farView(vec3 rd) {
   return sky;
 }
 vec3 shade(vec2 p) {
+  AW_ = warpA(0.18, 4, 0.55, 6);
   float walk = ease_(A);
   RO = vec3(0.0, 1.3, walk * 40.0);
   vec3 rd = camRay(p, FW, 0.0, 0.5 - 0.06 * walk);
@@ -577,12 +617,16 @@ vec3 shade(vec2 p) {
   // keep the verse readable: a soft darkening of the lower frame
   col *= mix(1.0, 0.45, ss(160.0, -300.0, p.y)) * mix(1.0, 0.75, ss(500.0, 960.0, abs(p.y)));
   return col;
-}` };
+}
+#undef A
+` };
 
 // 7 — الذي خلقك فسواك فعدلك. A brass balance on a dark table, lit by one window. At «خلقك» the light comes up
 // on it; at «فسواك» the beam is still swinging; at «فعدلك» it settles exactly level and the needle stands
 // true over the mark. Dust turns slowly in the shaft of light.
 P.s7 = { note: 'cinematic: a brass balance in window light swings and settles exactly level', glsl: CINE_HEAD + /* glsl */ `
+#define A AW_
+
 const vec3 PIV = vec3(0.0, 1.25, 0.0);
 const float TAB = 0.55;
 float TH; // beam angle
@@ -641,8 +685,9 @@ float shadow(vec3 ro, vec3 rd) {
   return clamp(r, 0.0, 1.0);
 }
 vec3 shade(vec2 p) {
+  AW_ = warpA(0.12, 1, 0.8, 3);
   // damped swing: starts tipped, keeps swinging through «فسواك», settles level at «فعدلك»
-  float tt = max(L - 0.2, 0.0);
+  float tt = max(L - WS[1], 0.0);
   TH = 0.3 * exp(-tt * 0.7) * cos(tt * 2.6) * (1.0 - ss(0.78, 0.92, A)) ;
   float lightUp = ss(0.0, 0.25, A);
   vec3 ro = vec3(0.3, 0.98, -3.1 + 0.2 * ease_(A));
@@ -710,7 +755,9 @@ vec3 shade(vec2 p) {
   // keep the verse readable below the balance
   col *= mix(1.0, 0.55, ss(100.0, -400.0, p.y));
   return col;
-}` };
+}
+#undef A
+` };
 
 // 8 — في أي صورة ما شاء ركبك. Macro: snow crystals forming on a dark, cold window at night, town lights blurred
 // beyond the glass. Each crystal grows on its own from a speck, and no two have the same form: star, plate,
@@ -793,9 +840,9 @@ vec3 shade(vec2 p) {
     vec4 h = vec4(hash12(cid + 1.7), hash12(cid + 3.3), hash12(cid + 5.9), hash12(cid + 8.1));
     vec2 c = (cid + 0.3 + 0.4 * vec2(hash12(cid + 11.0), hash12(cid + 13.0))) * cellS;
     float R = 55.0 + 70.0 * hash12(cid + 17.0);
-    float t0 = 0.3 + (D - 1.6) * hash12(cid + 19.0);
+    float t0 = WS[4] - 0.3 + max(D - WS[4] - 1.2, 0.4) * hash12(cid + 19.0);
     bool hero = cid == vec2(0.0, 1.0);
-    if (hero) { c = vec2(0.0, 420.0); R = 250.0; t0 = 0.1; h.x = 0.12; h.y = 0.3; h.z = 0.4; h.w = 0.3; }
+    if (hero) { c = vec2(0.0, 420.0); R = 250.0; t0 = WS[2] - 0.15; h.x = 0.12; h.y = 0.3; h.z = 0.4; h.w = 0.3; }
     if (!hero && hash12(cid + 23.0) < 0.25) continue;
     if (!hero && length(c - vec2(0.0, 420.0)) < 330.0) continue;
     if (!hero && c.y < 120.0 && c.y > -640.0 && abs(c.x) < 470.0) continue;
@@ -823,6 +870,8 @@ vec3 shade(vec2 p) {
 // standing over dark hills. Heavy cloud banks roll in from both sides and close over it until only a dull
 // glow is left behind them. Denial shown as covering over (التكذيب: the truth is there; it is covered).
 P.s9 = { note: 'cinematic: a moon halo over dark hills, cloud banks close over it from both sides', glsl: CINE_HEAD + /* glsl */ `
+#define A AW_
+
 const vec2 MOON = vec2(0.0, 300.0);
 // one cloud bank advancing from a side (side = -1 left, +1 right): returns (mask, lit)
 vec2 bank(vec2 p, float side, float prog) {
@@ -840,6 +889,7 @@ vec2 bank(vec2 p, float side, float prog) {
   return vec2(m * (0.75 + 0.35 * dn), lit);
 }
 vec3 shade(vec2 p) {
+  AW_ = warpA(0.03, 2, 0.55, 3);
   float prog = ss(0.0, 0.8, A);
   vec3 rd = camRay(p, vec3(0.0, 0.25, 1.0), 0.0, 1.3);
   float pxA = 2.0 * tan(0.65) / 1152.0;
@@ -880,12 +930,16 @@ vec3 shade(vec2 p) {
   if (p.y < hill2) col = vec3(0.003, 0.004, 0.006);
   col *= mix(1.0, 0.7, ss(80.0, -350.0, p.y) * ss(-750.0, -300.0, p.y));
   return col;
-}` };
+}
+#undef A
+` };
 
 // 10 — وإن عليكم لحافظين. A small town asleep at night, seen from a hill: flat roofs, a few lit windows, street
 // lamps. Over it, a dome of fine light lines is traced slowly from the ground upward (meridians climbing,
 // rings closing) until the town is fully enclosed. Only the guarding is shown, never the guardians.
 P.s10 = { note: 'cinematic: a sleeping town at night; a fine dome of light lines is traced over it', glsl: CINE_HEAD + /* glsl */ `
+#define A AW_
+
 const float CS = 14.0;
 vec3 RO; vec3 TA = vec3(0.0, -50.0, 40.0);
 vec3 bInfo(vec2 cid) { // (exists, height, inset)
@@ -916,6 +970,7 @@ vec3 skyC(vec3 rd) {
   return c;
 }
 vec3 shade(vec2 p) {
+  AW_ = warpA(0.06, 1, 0.45, 2);
   RO = vec3(-90.0 + 30.0 * ease_(A), 100.0, -800.0 + 50.0 * ease_(A));
   vec3 rd = camRay(p, TA - RO, 0.0, 0.65);
   vec3 col = skyC(rd);
@@ -1004,12 +1059,16 @@ vec3 shade(vec2 p) {
   }
   col *= mix(1.0, 0.65, ss(80.0, -350.0, p.y) * ss(-750.0, -300.0, p.y));
   return col;
-}` };
+}
+#undef A
+` };
 
 // 11 — كراماً كاتبين. An old book lies open on a desk in lamplight. Line after line, right to left, ink appears
 // on the pages, script-like but unreadable, with no hand and no pen. When both pages are full, a leaf lifts and
 // turns over, and the writing begins again on the fresh page.
 P.s11 = { note: 'cinematic: an open book in lamplight fills line by line with ink, then a leaf turns', glsl: CINE_HEAD + /* glsl */ `
+#define A AW_
+
 const float PW = 0.2, PH = 0.28;
 vec3 RO; vec3 TA = vec3(0.0, 0.0, 0.0);
 const vec3 LAMP = vec3(-0.45, 0.42, 0.25);
@@ -1044,6 +1103,7 @@ float script(vec2 uv, float fill, float seed) {
   return clamp(ink, 0.0, 1.0);
 }
 vec3 shade(vec2 p) {
+  AW_ = warpA(0.03, 0, 0.42, 1);
   RO = vec3(0.04 - 0.02 * ease_(A), 0.78, -0.5 + 0.04 * ease_(A));
   vec3 rd = camRay(p, vec3(0.0, 0.0, -0.11) - RO, 0.0, 0.88);
   // desk plane y=0
@@ -1117,7 +1177,9 @@ vec3 shade(vec2 p) {
   col += vec3(0.08, 0.05, 0.02) * exp(-length(p - vec2(-700.0, 700.0)) / 600.0);
   col *= mix(1.0, 0.4, ss(120.0, -250.0, p.y) * ss(-800.0, -350.0, p.y));
   return col;
-}` };
+}
+#undef A
+` };
 
 // 12 — يعلمون ما تفعلون. Night rain on a dark pond under trees. Every drop sends out a ring; when the ripple has
 // passed, its ring does not vanish but stays on the water as a fine line of gold. By the end the pond holds
@@ -1234,7 +1296,7 @@ vec3 scene(vec3 ro, vec3 rd, out float tOut) {
     col = stone * 0.85;
     col *= 0.85 + 0.15 * ss(0.0, -0.2, a2);
     float inside = ss(0.03, -0.03, a);
-    col = mix(col, vec3(1.25, 1.12, 0.92) * (0.9 + 0.2 * ss(11.0, 2.0, ww.y)), inside);
+    col = mix(col, vec3(1.25, 1.12, 0.92) * (0.9 + 0.2 * ss(11.0, 2.0, ww.y)) * (0.75 + 0.45 * wOn(3)), inside);
     col = mix(col, vec3(0.55, 0.5, 0.45), ss(0.03, -0.03, a2) * 0.6);
     // the glow from within spilling onto the facade
     col += vec3(0.4, 0.33, 0.24) * exp(-max(a, 0.0) / 1.2) * (1.0 - inside) * 0.5;
@@ -1323,3 +1385,76 @@ vec3 shade(vec2 p) {
   col *= mix(1.0, 0.45, ss(150.0, -250.0, p.y) * ss(-800.0, -350.0, p.y));
   return col;
 }` };
+
+// 14 — وإن الفجار لفي جحيم. Night, at the lip of a black chasm. At first only darkness and a faint red breath
+// from below; the camera tips forward and down, and far below rivers of molten rock move along the floor,
+// lighting the walls from beneath. Smoke climbs out of the depth.
+P.s14 = { note: 'cinematic: the camera tips over the edge of a black chasm; magma rivers far below', glsl: CINE_HEAD + /* glsl */ `
+#define A AW_
+
+const float DEP = 900.0;
+float W(vec3 p) { return 70.0 + 0.06 * -p.y + 45.0 * vfbm(vec2(p.y * 0.006, p.z * 0.004), 4) + 18.0 * vfbm(vec2(p.y * 0.03, p.z * 0.03) + 5.0, 3); }
+float map(vec3 p) {
+  float wall = W(p) - abs(p.x);
+  float d = min(max(p.y, wall), p.y + DEP);
+  return d;
+}
+float magma(vec2 xz, out float flow) {
+  vec2 q = xz * 0.006;
+  float n = vfbm(q + vec2(0.0, T * 0.03), 5);
+  float ch = 1.0 - abs(n - 0.5) * 2.0;
+  flow = vfbm(xz * 0.03 + vec2(0.0, -T * 0.6), 4);
+  return ss(0.82, 0.97, ch);
+}
+vec3 shade(vec2 p) {
+  AW_ = warpA(0.08, 1, 0.45, 3);
+  float tip = ease_(ss(0.08, 0.75, A));
+  vec3 ro = vec3(-30.0, 25.0, -40.0 + 30.0 * A);
+  vec3 fw = normalize(vec3(0.15, mix(-0.12, -2.2, tip), 1.0));
+  vec3 rd = camRay(p, fw, 0.0, 1.0);
+  vec3 col = vec3(0.006, 0.005, 0.008) + vec3(0.02, 0.015, 0.02) * ss(0.0, -0.3, -rd.y) * 0.0;
+  // night sky above the rim: very dark, a few stars, a red cast low
+  col += skyStars(rd, 2.0 * tan(0.5) / 1152.0) * 0.4 * ss(0.0, 0.2, rd.y);
+  float t = 1.0, hit = 0.0;
+  for (int i = 0; i < 110; i++) {
+    float d = map(ro + rd * t);
+    if (d < 0.002 * t) { hit = 1.0; break; }
+    t += d * 0.6;
+    if (t > 4000.0) break;
+  }
+  if (hit > 0.5) {
+    vec3 w = ro + rd * t;
+    vec2 e = vec2(0.5 + 0.001 * t, 0.0);
+    vec3 n = normalize(vec3(map(w + e.xyy) - map(w - e.xyy), map(w + e.yxy) - map(w - e.yxy), map(w + e.yyx) - map(w - e.yyx)));
+    float depth = clamp(-w.y / DEP, 0.0, 1.0);
+    if (w.y < -DEP + 2.0) {
+      float fl; float m = magma(w.xz, fl);
+      vec3 crust = vec3(0.02, 0.012, 0.01) * (0.5 + vfbm(w.xz * 0.05, 4));
+      vec3 hot = mix(vec3(1.4, 0.3, 0.04), vec3(2.6, 1.3, 0.35), ss(0.4, 0.8, fl));
+      col = mix(crust + vec3(0.25, 0.05, 0.01) * ss(0.5, 0.8, 1.0 - abs(vfbm(w.xz * 0.006, 5) - 0.5) * 2.0), hot * (0.7 + 0.5 * fl), m);
+    } else {
+      // rock walls: dark basalt, lit from below by the glow (stronger the deeper), with strata
+      float strata = 0.7 + 0.3 * vfbm(vec2(w.y * 0.08, w.z * 0.01), 3);
+      vec3 rock = vec3(0.05, 0.04, 0.035) * strata * (0.6 + 0.6 * vfbm(w.yz * 0.1, 4));
+      float up = max(-n.y, 0.0) * 0.6 + 0.4 * max(dot(n, normalize(vec3(-sign(w.x), -0.6, 0.0))), 0.0);
+      vec3 glow = vec3(1.2, 0.32, 0.06) * pow(depth, 3.0) * (0.25 + 0.9 * up);
+      col = rock * (0.03 + glow * 2.0) + rock * vec3(0.03, 0.03, 0.04) * max(n.y, 0.0);
+    }
+    // heat haze / smoke absorption with depth
+    col = mix(col, vec3(0.05, 0.015, 0.008), (1.0 - exp(-t / 2500.0)) * 0.5);
+  }
+  // smoke climbing out of the depth: soft columns, lit red from below
+  float sm = 0.0;
+  for (int k = 0; k < 3; k++) {
+    float fk = float(k);
+    vec2 q = p * vec2(0.002, 0.0012) + vec2(fk * 3.1, -T * (0.05 + 0.02 * fk));
+    float n = vfbm(q + vfbm(q * 2.0 + fk, 3) * 0.6, 5);
+    sm += ss(0.5, 0.8, n) * (0.4 - 0.1 * fk);
+  }
+  vec3 smc = mix(vec3(0.03, 0.025, 0.025), vec3(0.3, 0.08, 0.03), ss(-960.0, 400.0, -p.y) * tip);
+  col = mix(col, smc, clamp(sm, 0.0, 0.7) * (0.35 + 0.4 * tip));
+  col *= mix(1.0, 0.65, ss(80.0, -350.0, p.y) * ss(-750.0, -300.0, p.y));
+  return col;
+}
+#undef A
+` };

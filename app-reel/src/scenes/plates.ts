@@ -8,6 +8,12 @@ export interface Plate { glsl: string; note: string }
 
 export const PLATE_HEAD = /* glsl */ `
 uniform float T, A, L, D;
+uniform float WS[12], WE[12]; // word start/end times of this slot's words, in slot time (same clock as L)
+uniform int NW;
+// 0 before word i is recited, rises to 1 as it is said (synchronise the picture with the recitation)
+float wOn(int i) { return i < NW ? smoothstep(WS[i] - 0.08, WS[i] + 0.35, L) : 0.0; }
+// progress 0..1 through word i
+float wIn(int i) { return i < NW ? clamp((L - WS[i]) / max(WE[i] - WS[i], 0.05), 0.0, 1.0) : 0.0; }
 float ss(float a, float b, float x) { return smoothstep(a, b, x); }
 float h21(vec2 p) { return hash12(p); }
 // stars: one candidate per cell, twinkling, sized by brightness. k = cell size in px.

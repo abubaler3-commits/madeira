@@ -40,7 +40,12 @@ export default class Reel extends Scene {
     const set: Record<string, Plate> = META.id === 'infitar' ? { ...PI, ...CINE } : PLATES;
     const pl: Plate = set[id] ?? PLATES.todo!;
     const frag = `${PLATE_HEAD}\n${pl.glsl}\nvoid main(){ vec2 p = vUv * vec2(${W}.0, ${H}.0) - vec2(${W / 2}.0, ${H / 2}.0); vec3 c = shade(p); fragColor = vec4(max(c, 0.0), 1.0); }`;
-    p = new FSPass(frag, { T: { value: 0 }, A: { value: 0 }, L: { value: 0 }, D: { value: 1 } });
+    // word timings of this slot, relative to its start, so a plate can act on a given word
+    const si = this.slots.findIndex((x) => x.id === id), sl = this.slots[si]!;
+    const seg = id === 'basmala' ? this.S[0] : id.startsWith('s') ? this.S[+id.slice(1)] : undefined;
+    const ws = new Array(12).fill(99), we = new Array(12).fill(99);
+    (seg?.words ?? []).slice(0, 12).forEach((w, k) => { ws[k] = w.start - sl.t0; we[k] = w.end - sl.t0; });
+    p = new FSPass(frag, { T: { value: 0 }, A: { value: 0 }, L: { value: 0 }, D: { value: 1 }, WS: { value: ws }, WE: { value: we }, NW: { value: Math.min(seg?.words.length ?? 0, 12) } });
     this.passes.set(id, p);
     return p;
   }
