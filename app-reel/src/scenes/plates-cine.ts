@@ -621,143 +621,110 @@ vec3 shade(vec2 p) {
 #undef A
 ` };
 
-// 7 — الذي خلقك فسواك فعدلك. A brass balance on a dark table, lit by one window. At «خلقك» the light comes up
-// on it; at «فسواك» the beam is still swinging; at «فعدلك» it settles exactly level and the needle stands
-// true over the mark. Dust turns slowly in the shaft of light.
-P.s7 = { note: 'cinematic: a brass balance in window light swings and settles exactly level', glsl: CINE_HEAD + /* glsl */ `
-#define A AW_
-
-const vec3 PIV = vec3(0.0, 1.25, 0.0);
-const float TAB = 0.55;
-float TH; // beam angle
-vec3 LD = normalize(vec3(-0.75, 0.55, -0.35));
-float sdCap3(vec3 p, vec3 a, vec3 b, float r) { vec3 pa = p - a, ba = b - a; float h = clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0); return length(pa - ba * h) - r; }
+// 7 — الذي خلقك فسواك فعدلك. A potter's wheel in a dim workshop under a skylight; no hands, no potter. At «خلقك» a
+// lump of wet clay sits spinning on the wheel; at «فسواك» it rises and takes shape, belly, shoulder and neck; at
+// «فعدلك» its last wobble dies and it runs perfectly true: proportioned and balanced.
+P.s7 = { note: 'cinematic: on a turning potter\'s wheel, clay rises by itself into a perfectly true vessel', glsl: CINE_HEAD + /* glsl */ `
+float GROW, FORM, TRUE_;
+vec2 ECC;
+const vec3 LD = vec3(-0.35, 0.85, -0.4);
+// outer radius of the clay at height y
+float prof(float y, out float H) {
+  H = mix(0.07, 0.36, GROW);
+  float u = clamp(y / H, 0.0, 1.0);
+  float lump = 0.12 * sqrt(max(1.0 - u * u, 0.0)) + 0.01;
+  float cyl = 0.085;
+  float belly = 0.07 + 0.07 * sin(3.1416 * clamp(u / 0.78, 0.0, 1.0)) * (1.0 - ss(0.7, 0.85, u));
+  float neck = mix(belly, 0.038, ss(0.7, 0.86, u));
+  float lip = neck + 0.012 * ss(0.94, 0.99, u);
+  float vase = lip + 0.03 * ss(0.12, 0.0, u);
+  float r = mix(mix(lump, cyl, ss(0.0, 0.6, GROW)), vase, FORM);
+  return r;
+}
 float sdCylY(vec3 p, float r, float h) { vec2 d = abs(vec2(length(p.xz), p.y)) - vec2(r, h); return min(max(d.x, d.y), 0.0) + length(max(d, 0.0)); }
-vec3 endP(float s) { return PIV + vec3(s * 0.4 * cos(TH), s * 0.4 * sin(TH), 0.0); }
-// returns distance; mat: 0 brass, 1 dark wood table
 float map(vec3 p, out float mat) {
   mat = 0.0;
-  // stand: base disc, stepped foot, column, finial
-  float d = sdCylY(p - vec3(0.0, TAB + 0.015, 0.0), 0.2, 0.015) - 0.004;
-  d = min(d, sdCylY(p - vec3(0.0, TAB + 0.045, 0.0), 0.13, 0.015) - 0.004);
-  float ry = p.y - TAB - 0.06; float taper = 0.03 - 0.006 * clamp(ry / 0.6, 0.0, 1.0);
-  d = min(d, sdCylY(p - vec3(0.0, (TAB + 0.06 + PIV.y) * 0.5, 0.0), taper, (PIV.y - TAB - 0.06) * 0.5));
-  d = min(d, length(p - vec3(0.0, TAB + 0.07, 0.0)) - 0.05);
-  d = min(d, length(p - PIV - vec3(0.0, 0.1, 0.0)) - 0.025);
-  // fixed arc scale above the pivot, the needle swings against it
-  vec3 q = p - PIV; float ra = length(q.xy);
-  float arc = max(abs(ra - 0.2) - 0.006, abs(q.z) - 0.006);
-  arc = max(arc, -(q.y - 0.17));
-  d = min(d, arc);
-  d = min(d, sdBox3(q - vec3(0.0, 0.205, 0.0), vec3(0.004, 0.018, 0.008)));
-  // beam (rotates about the pivot) with a needle pointing up along its normal
-  vec3 b = q; float c = cos(-TH), s = sin(-TH); b.xy = mat2(c, -s, s, c) * b.xy;
-  float beam = sdBox3(b, vec3(0.4, 0.01 + 0.007 * (1.0 - abs(b.x) / 0.4), 0.01)) - 0.003;
-  beam = min(beam, sdCap3(b, vec3(0.0), vec3(0.0, 0.19, 0.0), 0.005));
-  beam = min(beam, length(b - vec3(0.4, 0.0, 0.0)) - 0.016);
-  beam = min(beam, length(b + vec3(0.4, 0.0, 0.0)) - 0.016);
-  d = min(d, beam);
-  d = min(d, sdCylY((q.yzx), 0.022, 0.03)); // pivot boss
-  // pans: three chains from each beam end to a shallow bowl that hangs plumb
-  for (int k = 0; k < 2; k++) {
-    float sg = k == 0 ? -1.0 : 1.0;
-    vec3 e = endP(sg);
-    vec3 bc = e - vec3(0.0, 0.42, 0.0);
-    for (int j = 0; j < 3; j++) {
-      float a = float(j) * 2.094 + 0.5;
-      vec3 rim = bc + vec3(0.11 * cos(a), 0.0, 0.11 * sin(a));
-      d = min(d, sdCap3(p, e, rim, 0.0025));
-    }
-    vec3 pb = p - (bc + vec3(0.0, 0.12, 0.0));
-    float bowl = abs(length(pb) - 0.16) - 0.003;
-    bowl = max(bowl, pb.y + 0.12);
-    d = min(d, bowl);
-  }
-  float tab = p.y - TAB;
-  if (tab < d) { d = tab; mat = 1.0; }
+  vec3 q = p - vec3(ECC.x, 0.0, ECC.y);
+  float H; float r = prof(q.y, H);
+  float rad = length(q.xz);
+  float clay = max(rad - r, max(-q.y, q.y - H)) * 0.7;
+  // hollow once it has become a vessel
+  float inner = max(rad - (r - 0.008), -(q.y - 0.03)) ;
+  clay = mix(clay, max(clay, -inner), ss(0.4, 0.8, FORM));
+  float d = clay;
+  // wheel head, splash pan, the bench
+  float head = sdCylY(p - vec3(0.0, -0.012, 0.0), 0.17, 0.012);
+  if (head < d) { d = head; mat = 1.0; }
+  float pan = max(abs(length(p.xz) - 0.3) - 0.01, abs(p.y + 0.02) - 0.06);
+  pan = min(pan, sdCylY(p - vec3(0.0, -0.08, 0.0), 0.31, 0.005));
+  if (pan < d) { d = pan; mat = 2.0; }
   return d;
 }
 float mapD(vec3 p) { float m; return map(p, m); }
-vec3 nrm(vec3 p) { vec2 e = vec2(0.0008, 0.0); return normalize(vec3(mapD(p + e.xyy) - mapD(p - e.xyy), mapD(p + e.yxy) - mapD(p - e.yxy), mapD(p + e.yyx) - mapD(p - e.yyx))); }
-float shadow(vec3 ro, vec3 rd) {
-  float r = 1.0, t = 0.01;
-  for (int i = 0; i < 28; i++) { float h = mapD(ro + rd * t); r = min(r, 10.0 * h / t); t += clamp(h, 0.01, 0.12); if (r < 0.01 || t > 2.5) break; }
-  return clamp(r, 0.0, 1.0);
-}
+vec3 nrm(vec3 p) { vec2 e = vec2(0.0007, 0.0); return normalize(vec3(mapD(p + e.xyy) - mapD(p - e.xyy), mapD(p + e.yxy) - mapD(p - e.yxy), mapD(p + e.yyx) - mapD(p - e.yyx))); }
 vec3 shade(vec2 p) {
-  AW_ = warpA(0.12, 1, 0.8, 3);
-  // damped swing: starts tipped, keeps swinging through «فسواك», settles level at «فعدلك»
-  float tt = max(L - WS[1], 0.0);
-  TH = 0.3 * exp(-tt * 0.7) * cos(tt * 2.6) * (1.0 - ss(0.78, 0.92, A)) ;
-  float lightUp = ss(0.0, 0.25, A);
-  vec3 ro = vec3(0.3, 0.98, -3.1 + 0.2 * ease_(A));
-  vec3 ta = vec3(0.0, 0.74, 0.0);
-  vec3 rd = camRay(p, ta - ro, 0.0, 0.75);
-  // background: a dark plaster wall, warm window light falling on it
-  vec3 col;
-  float tw = (1.6 - ro.z) / rd.z; vec3 wp = ro + rd * tw;
-  vec2 win = (wp.xy - vec2(0.9, 1.55)) / vec2(0.55, 0.75);
-  float winM = ss(1.0, 0.85, max(abs(win.x), abs(win.y))) * ss(0.0, 0.08, abs(fract(win.x * 1.5 + 0.5) - 0.5)) * ss(0.0, 0.08, abs(fract(win.y * 1.5 + 0.5) - 0.5));
-  vec3 wall = vec3(0.05, 0.042, 0.035) * (0.8 + 0.3 * vfbm(wp.xy * 6.0, 4));
-  col = wall * (0.25 + 2.2 * winM * lightUp) + wall * 0.3 * exp(-length(wp.xy - vec2(0.9, 1.55)) * 1.2) * lightUp;
-  // march
-  float t = 0.5, hit = 0.0, mat = 0.0;
-  for (int i = 0; i < 96; i++) {
+  GROW = ss(WS[1] - 0.1, WS[2] + 0.2, L);
+  FORM = ease_(ss(WS[2] - 0.1, WS[3] + 0.1, L));
+  TRUE_ = ss(WS[3] - 0.05, WS[3] + 0.6, L);
+  float wob = 0.012 * (1.0 - TRUE_) * (0.5 + 0.5 * (1.0 - FORM));
+  float spin = T * 9.0;
+  ECC = wob * vec2(cos(spin), sin(spin));
+  vec3 ro = vec3(0.0, 0.62, -1.9 + 0.1 * ease_(A));
+  vec3 ta = vec3(0.0, -0.06, 0.0);
+  vec3 rd = camRay(p, ta - ro, 0.0, 0.62);
+  vec3 ld = normalize(LD);
+  // the dark workshop beyond: a soft wall, a shelf of pots out of focus, the skylight's haze
+  vec3 col = vec3(0.022, 0.018, 0.015) * (0.7 + 0.5 * vfbm(p * 0.004, 3));
+  float shelf = ss(0.02, 0.0, abs(p.y - 520.0) / 400.0 - 0.0) ;
+  for (int k = 0; k < 7; k++) {
+    float fk = float(k); vec2 c = vec2(-480.0 + fk * 160.0 + 30.0 * hash11(fk), 600.0);
+    vec2 q = (p - c) / vec2(40.0 + 20.0 * hash11(fk + 2.0), 70.0 + 30.0 * hash11(fk + 4.0));
+    col += 0.0 * ss(1.0, 0.6, length(q * vec2(1.0, 0.8 + 0.4 * ss(-1.0, 1.0, q.y))));
+  }
+  col += vec3(0.07, 0.065, 0.06) * exp(-length(p - vec2(-350.0, 960.0)) / 500.0);
+  float t = 0.3, hit = 0.0, mat = 0.0;
+  for (int i = 0; i < 100; i++) {
     float m; float h = map(ro + rd * t, m);
-    if (h < 0.0006 * t) { hit = 1.0; mat = m; break; }
-    t += h * 0.9; if (t > tw) break;
+    if (h < 0.0004 * t) { hit = 1.0; mat = m; break; }
+    t += h; if (t > 4.0) break;
   }
   if (hit > 0.5) {
     vec3 w = ro + rd * t, n = nrm(w);
-    float sh = shadow(w + n * 0.003, LD);
-    float dif = max(dot(n, LD), 0.0) * sh;
-    vec3 h = normalize(LD - rd);
+    float dif = max(dot(n, ld), 0.0);
+    float sky = 0.5 + 0.5 * n.y;
+    vec3 h = normalize(ld - rd);
     if (mat < 0.5) {
-      // polished brass: tinted specular, a warm environment from the room
-      float fr = pow(1.0 - max(dot(n, -rd), 0.0), 4.0);
-      vec3 base = vec3(0.62, 0.42, 0.16);
-      vec3 env = mix(vec3(0.02, 0.016, 0.012), vec3(0.32, 0.24, 0.14), ss(-0.2, 0.8, reflect(rd, n).y)) * (0.5 + 0.5 * ss(0.0, 0.8, dot(reflect(rd, n), LD)));
-      col = base * (0.04 + 1.3 * dif) * 0.5 + base * env * 1.6 + (base + 0.3) * pow(max(dot(n, h), 0.0), 90.0) * sh * 3.0 + fr * env;
+      // wet clay: throwing ridges spiralling with the turn, a slick sheen
+      vec3 q = w - vec3(ECC.x, 0.0, ECC.y);
+      float ang = atan(q.z, q.x) + spin;
+      float ridges = sin(q.y * 260.0 + 0.6 * sin(ang)) * FORM;
+      vec3 nn = normalize(n + vec3(0.0, ridges * 0.12, 0.0));
+      float dif2 = max(dot(nn, ld), 0.0);
+      vec3 alb = vec3(0.42, 0.25, 0.16) * (0.85 + 0.25 * vfbm(vec2(ang * 3.0, q.y * 40.0), 3));
+      float insideV = step(length(q.xz), 0.0) ;
+      col = alb * (0.05 * sky + 1.25 * dif2) + vec3(0.6, 0.55, 0.5) * pow(max(dot(nn, h), 0.0), 60.0) * 0.6;
+    } else if (mat < 1.5) {
+      float ang = atan(w.z, w.x) + spin;
+      col = vec3(0.12, 0.12, 0.13) * (0.1 + dif) + vec3(0.5) * pow(max(dot(n, h), 0.0), 40.0) * 0.3;
+      col *= 0.85 + 0.15 * sin(length(w.xz) * 400.0);
+      col = mix(col, vec3(0.3, 0.18, 0.12) * (0.1 + dif), ss(0.5, 0.8, vfbm(vec2(ang * 4.0, length(w.xz) * 30.0), 3)) * 0.6);
     } else {
-      // the table: dark oiled wood with grain
-      vec2 g = w.xz;
-      float grain = vfbm(vec2(g.x * 2.0, g.y * 40.0 + 3.0 * vfbm(g * 3.0, 3)), 4);
-      vec3 base = mix(vec3(0.05, 0.03, 0.018), vec3(0.11, 0.07, 0.04), grain);
-      vec3 rf = reflect(rd, n);
-      col = base * (0.06 + 1.2 * dif) + vec3(0.5, 0.4, 0.28) * pow(max(dot(n, h), 0.0), 40.0) * sh * 0.25;
-      // the brass mirrored faintly in the varnish
-      col *= 1.0 - 0.6 * (1.0 - sh) * 0.0;
-      col = mix(col, vec3(0.012, 0.01, 0.008), 1.0 - exp(-max(t - 2.0, 0.0) * 0.6));
+      col = vec3(0.06, 0.05, 0.045) * (0.15 + dif) * (0.8 + 0.4 * vfbm(w.xz * 30.0, 3));
     }
-    col *= lightUp * 0.85 + 0.15;
+    col = mix(col, vec3(0.02, 0.018, 0.016), 1.0 - exp(-max(t - 1.0, 0.0) * 1.2));
   }
-  // the shaft of light from the window, and dust drifting in it
-  vec3 sa = ro; float sacc = 0.0;
-  for (int i = 0; i < 14; i++) {
-    float st = (float(i) + h21(p + float(i))) / 14.0 * min(t, tw);
-    vec3 s = ro + rd * st;
-    vec3 rel = s - vec3(0.9, 1.55, 1.6);
-    vec3 alongL = rel - LD * dot(rel, LD);
-    float inBeam = ss(0.6, 0.3, length(alongL.xy * vec2(0.9, 0.7)));
-    sacc += inBeam;
-  }
-  sacc /= 14.0;
-  col += vec3(0.16, 0.12, 0.07) * sacc * lightUp * 0.6;
-  for (int i = 0; i < 40; i++) {
+  // light falling from the skylight, dust in it
+  float beam = ss(260.0, 0.0, abs(p.x + 0.45 * (p.y - 200.0) + 120.0)) * ss(-500.0, 600.0, p.y);
+  col += vec3(0.05, 0.048, 0.045) * beam;
+  for (int i = 0; i < 30; i++) {
     float fi = float(i);
-    vec3 dp = vec3(hash11(fi) * 1.6 - 0.6, 0.7 + hash11(fi + 3.0) * 1.0, hash11(fi + 7.0) * 1.6 - 0.8);
-    dp += 0.05 * vec3(sin(T * 0.3 + fi), sin(T * 0.21 + fi * 2.0) - T * 0.02, cos(T * 0.25 + fi));
-    float dep; vec2 sp = projP(dp, ro, ta - ro, 0.75, dep);
-    if (dep < 0.2 || dep > t) continue;
-    float dd = length(p - sp);
-    col += vec3(0.9, 0.75, 0.5) * 0.35 * exp(-dd * dd / 6.0) * lightUp * ss(0.6, 0.2, length((dp - vec3(0.9, 1.55, 1.6) - LD * dot(dp - vec3(0.9, 1.55, 1.6), LD)).xy));
+    vec2 dp = vec2(-300.0 + 500.0 * hash11(fi), -300.0 + 1200.0 * fract(hash11(fi + 3.0) - T * 0.01 * (0.5 + hash11(fi + 5.0))));
+    dp.x += -0.45 * (dp.y - 200.0) * 0.0 + 30.0 * sin(T * 0.3 + fi);
+    col += vec3(0.6, 0.55, 0.5) * 0.3 * exp(-dot(p - dp, p - dp) / 5.0) * beam;
   }
-  // keep the verse readable below the balance
-  col *= mix(1.0, 0.55, ss(100.0, -400.0, p.y));
+  col *= mix(1.0, 0.55, ss(80.0, -350.0, p.y) * ss(-750.0, -300.0, p.y));
   return col;
-}
-#undef A
-` };
+}` };
 
 // 8 — في أي صورة ما شاء ركبك. Macro: snow crystals forming on a dark, cold window at night, town lights blurred
 // beyond the glass. Each crystal grows on its own from a speck, and no two have the same form: star, plate,
