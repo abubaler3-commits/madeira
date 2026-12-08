@@ -36,3 +36,13 @@ Open before rendering:
 | outro | — | brand + @nuuralhidayaa | a new outro plate | night |
 
 Repeats in the recitation (if any) get their own plate once the timing shows them.
+
+## Second pass (after the user's review: "many verses are not visualised properly")
+Reviewed every verse at 15/50/90 % of its length. Redrawn full-frame, each with a clear change over the verse:
+1 one great rift tears across the night sky and opens, hairline cracks branching · 2 constellations hold, then every
+star comes loose and falls (tafsir: تساقطت) · 3 from above: a sweet and a salt sea split by an isthmus that breaches,
+plumes mixing (اختلط عذبها بمالحها) · 4 the earth in section: strata buckle and overturn, clods and dust thrown against
+the stars (بُحثت / تُحرَّك فيخرج من فيها) · 5 footprints across night sand light up ahead and behind at once ·
+6 a broad mirage lake mirroring the hills, then gone · 9 a ring of light in the sky, clouds roll in and cover it ·
+10 a sleeping town, a dome of light drawn over it · 11 an open book filling with script-like lines.
+Strengthened: 12 (denser, brighter kept rings), 14 (slow descent, faster flow), 18 (push-in, motes in the light).
