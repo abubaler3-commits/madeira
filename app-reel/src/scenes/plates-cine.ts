@@ -170,10 +170,10 @@ vec3 skyC(vec3 rd) {
   c += vec3(0.10, 0.10, 0.09) * ss(0.3, 0.6, cl) * (1.0 - ss(0.6, 0.9, cl)) * 0.4;
   return c;
 }
-vec3 shade(vec2 p) {
-  float drift = ease_(A);
-  vec3 ro = vec3(-60.0 + 25.0 * drift, 170.0, -260.0 + 40.0 * drift);
-  vec3 rd = camRay(p, vec3(0.12, -0.52, 1.0), 0.0, 1.25);
+vec3 RO; vec3 FW = vec3(0.12, -0.52, 1.0);
+vec3 scene(vec2 p) {
+  vec3 ro = RO;
+  vec3 rd = camRay(p, FW, 0.0, 1.25);
   if (rd.y >= -0.005) {
     vec3 c = skyC(rd);
     // far coast
@@ -224,5 +224,36 @@ vec3 shade(vec2 p) {
   col = mix(col, vec3(0.16, 0.17, 0.18), 1.0 - exp(-t / 1400.0));
   col = (col - 0.03) * 1.15 + 0.03;
   col += vec3(0.04) * pow(max(0.0, snoise(vec2(p.x * 0.25 + p.y * 0.06, p.y * 0.01 + T * 14.0))), 12.0);
+  return col;
+}
+// the seas burst: columns of spray and churned water thrown up where the land is torn open
+vec2 proj(vec3 wp, out float dep) {
+  vec3 f = normalize(FW), r = normalize(cross(vec3(0.0, 1.0, 0.0), f)), u = cross(f, r);
+  vec3 v = wp - RO; dep = dot(v, f);
+  return vec2(dot(v, r), dot(v, u)) / dep / tan(0.625) * 960.0;
+}
+vec3 shade(vec2 p) {
+  float drift = ease_(A);
+  RO = vec3(-60.0 + 25.0 * drift, 170.0, -260.0 + 40.0 * drift);
+  vec3 col = scene(p);
+  for (int i = 0; i < 3; i++) {
+    float fi = float(i), zc = 60.0 + fi * 300.0, t0 = 0.1 + 0.13 * fi;
+    float g = ss(t0, t0 + 0.12, A), tau = max(L - t0 * D, 0.0);
+    if (g <= 0.0) continue;
+    vec2 xz = vec2(0.0, zc); float cx = isth(xz);
+    float dep; vec2 c = proj(vec3(cx, 0.0, zc), dep);
+    float k = 960.0 / tan(0.625) / dep; // px per metre at that depth
+    float hgt = (25.0 + 70.0 * (1.0 - exp(-tau * 1.6))) * k;
+    float wid = (30.0 + 25.0 * fi + 30.0 * tau) * k;
+    vec2 q = (p - c) / vec2(wid, hgt);
+    float body = ss(1.0, 0.0, length(vec2(q.x * (1.0 - 0.35 * q.y), max(q.y - 0.5, 0.0) * 1.4 + max(-q.y, 0.0) * 6.0)));
+    float n = vfbm(vec2((p.x - c.x) / k * 0.12, (p.y - c.y) / k * 0.08 - tau * 1.8) + fi * 5.0, 5);
+    float dens = clamp(body * (0.35 + 1.1 * n) * (1.0 - 0.6 * ss(0.4, 1.0, q.y)), 0.0, 1.0) * g * (0.9 - 0.3 * ss(1.5, 4.0, tau));
+    vec3 mist = vec3(0.46, 0.47, 0.48) * (0.75 + 0.35 * n) - vec3(0.12) * ss(0.2, 0.9, q.y) * 0.5;
+    col = mix(col, mist, dens * 0.9);
+    // droplets thrown out of it
+    float dr = pow(max(0.0, snoise((p - c) * 0.12 / max(k, 0.3) + vec2(fi * 7.0, -tau * 3.0))), 14.0);
+    col += vec3(0.4) * dr * ss(1.6, 0.6, length(q)) * g;
+  }
   return col;
 }` };
