@@ -77,7 +77,7 @@ vec3 milky(vec3 rd, vec3 n, float pxA) {
 // 1 — إذا السماء انفطرت (انشقت). A still night over a salt flat under the Milky Way, mountains on the horizon,
 // a skin of water on the flat mirroring the sky. A hairline tear runs down the sky from the zenith toward the
 // mountains and opens; its edges burn; light pours out of it, lights the mountains and doubles in the water.
-P.s1 = { note: 'cinematic: the night sky over a salt flat tears open, light doubles in the water', glsl: CINE_HEAD + /* glsl */ `
+P.s1 = { note: 'cinematic: the night sky over high snowfields and peaks tears open; the snow takes the light', glsl: CINE_HEAD + /* glsl */ `
 #define A AW_
 
 float riftX(float y) { return 0.06 * y + 0.2 + 0.12 * (vfbm(vec2(y * 2.0, 1.3), 4) - 0.5) + 0.02 * (vfbm(vec2(y * 12.0, 4.1), 3) - 0.5); }
@@ -108,52 +108,49 @@ vec3 above(vec3 rd, vec3 ro, float pxA) {
   sky = mix(sky * (1.0 - 0.6 * exp(-e / 0.006) * wide), lt, inside) + rim * m * (1.0 - inside);
   sky += vec3(0.22, 0.2, 0.18) * LA * exp(-e / 0.3) * m * 0.22;
   vec3 col = sky;
-  float az = atan(rd.x, rd.z);
-  vec3 Ldir = normalize(vec3(riftX(0.8), 0.8, 1.0));
-  for (int i = 2; i >= 0; i--) {
-    float fi = float(i), dist = fi == 0.0 ? 900.0 : (fi == 1.0 ? 2600.0 : 7000.0);
-    float sc = fi == 2.0 ? 2.5 : 4.5;
-    float r0 = ridged(vec2(az * sc + fi * 7.0, fi), 6);
-    float hgt = (fi == 2.0 ? 650.0 : (fi == 1.0 ? 260.0 : 50.0)) * r0 + 3.0;
-    float top = atan(hgt - ro.y, dist);
-    if (el < top) {
-      float haze = 1.0 - exp(-dist / 5000.0);
-      float dh = top - el;
-      // the light is behind the ranges: dark silhouettes, glowing rims, lit haze between them
-      float near = exp(-abs(az - atan(riftX(0.3), 1.0)) / 0.5);
-      vec3 rock = vec3(0.006, 0.006, 0.008) * (0.7 + 0.6 * vfbm(vec2(az * 60.0, el * 60.0) + fi, 4));
-      rock += LA * vec3(0.9, 0.6, 0.35) * exp(-dh / 0.0012) * (0.25 + 0.75 * near) * (fi == 2.0 ? 0.5 : 0.0);
-      rock += LA * vec3(0.05, 0.04, 0.03) * exp(-dh / 0.02) * near;
-      vec3 hz = vec3(0.010, 0.012, 0.02) + LA * vec3(0.09, 0.07, 0.05) * (0.35 + 0.65 * near);
-      col = mix(rock, hz, clamp(haze * 0.75 + 0.35 * exp(-dh / 0.012) * (fi == 2.0 ? 0.3 : 1.0), 0.0, 1.0));
-    }
-  }
   return col;
+}
+// a valley of snow running toward high peaks: gentle floor near, ridged ranges rising with distance
+float terr(vec2 xz) {
+  float dist = length(xz - vec2(0.0, -200.0));
+  float valley = ss(250.0, 2500.0, dist + 300.0 * (vfbm(xz * 0.0008, 3) - 0.5));
+  float big = ridged(xz * 0.00045 + vec2(3.0, 7.0), 7);
+  float h = 1800.0 * big * big * valley + 40.0 * vfbm(xz * 0.004, 4) + 6.0 * vfbm(xz * 0.03, 3);
+  return h;
 }
 vec3 shade(vec2 p) {
   AW_ = warpA(0.04, 1, 0.36, 2);
   LA = ease_(ss(0.3, 1.0, A));
   float drift = ease_(A);
-  vec3 ro = vec3(0.0, 1.6, -drift * 8.0);
-  vec3 rd = camRay(p, vec3(0.0, -0.2 + 0.03 * drift, 1.0), 0.0, 1.3);
-  float pxA = 2.0 * tan(0.65) / (1920.0 * 0.6);
-  if (rd.y >= 0.0) return above(rd, ro, pxA);
-  float t = ro.y / -rd.y; vec3 w = ro + rd * t;
-  vec2 xz = w.xz;
-  // the flat: dry salt crust in polygons, a skin of water between them
-  float wet = ss(0.42, 0.55, vfbm(xz * 0.05 + 3.0, 4));
-  float poly = abs(vn(xz * 0.9) - vn(xz * 0.9 + 0.5));
-  vec2 rip = vec2(vfbm(xz * 1.5 + vec2(T * 0.2, 0.0), 3), vfbm(xz * 1.5 + 5.0 - vec2(0.0, T * 0.2), 3)) - 0.5;
-  vec3 n = normalize(vec3(rip.x * 0.06, 1.0, rip.y * 0.06));
-  vec3 rr = reflect(rd, n); rr.y = max(rr.y, 0.001);
-  float fres = 0.02 + 0.98 * pow(1.0 - max(dot(-rd, n), 0.0), 5.0);
-  vec3 refl = above(normalize(rr), vec3(ro.x, -ro.y, ro.z), pxA);
-  vec3 crust = vec3(0.16, 0.15, 0.14) * (0.8 + 0.3 * vfbm(xz * 3.0, 3)) * (0.85 + 0.3 * ss(0.0, 0.05, poly));
-  vec3 Ldir = normalize(vec3(-0.06, 0.8, 1.0));
-  vec3 dry = crust * (vec3(0.006, 0.007, 0.012) + LA * vec3(0.10, 0.085, 0.065) * (0.4 + 0.6 * max(0.0, dot(n, Ldir))));
-  vec3 water = refl * (0.25 + 0.6 * fres) + vec3(0.002, 0.003, 0.005);
-  vec3 col = mix(dry, water, wet);
-  col = mix(col, vec3(0.010, 0.012, 0.02) + vec3(0.06, 0.05, 0.04) * LA, 1.0 - exp(-t / 1500.0));
+  vec3 ro = vec3(0.0, 0.0, -drift * 30.0);
+  ro.y = terr(ro.xz) + 3.0;
+  vec3 rd = camRay(p, vec3(0.0, 0.02 + 0.02 * drift, 1.0), 0.0, 1.25);
+  float pxA = 2.0 * tan(0.625) / (1920.0 * 0.6);
+  vec3 sky = above(rd, ro, pxA);
+  // march the snow-covered range
+  float t = 2.0, hit = 0.0;
+  for (int i = 0; i < 140; i++) {
+    vec3 w = ro + rd * t;
+    float d = w.y - terr(w.xz);
+    if (d < 0.0015 * t) { hit = 1.0; break; }
+    t += max(d * 0.45, 0.01 * t);
+    if (t > 14000.0) break;
+  }
+  if (hit < 0.5) return sky;
+  vec3 w = ro + rd * t;
+  float e = 0.5 + 0.0015 * t;
+  vec3 n = normalize(vec3(terr(w.xz - vec2(e, 0.0)) - terr(w.xz + vec2(e, 0.0)), 2.0 * e, terr(w.xz - vec2(0.0, e)) - terr(w.xz + vec2(0.0, e))));
+  // snow on everything not too steep; dark rock on cliffs and ribs
+  float snowM = ss(0.55, 0.75, n.y + 0.15 * (vfbm(w.xz * 0.02, 3) - 0.5));
+  vec3 alb = mix(vec3(0.05, 0.048, 0.05), vec3(0.82, 0.86, 0.95), snowM);
+  vec3 Ld = normalize(vec3(riftX(0.6) * 0.8, 0.55, 1.0));
+  float dif = max(dot(n, Ld), 0.0);
+  float rim = pow(1.0 - max(dot(n, -rd), 0.0), 3.0) * max(dot(n, Ld), 0.0);
+  vec3 col = alb * (vec3(0.022, 0.026, 0.042) * (0.4 + 0.6 * n.y) + LA * vec3(0.45, 0.36, 0.26) * dif) + LA * vec3(0.5, 0.35, 0.2) * rim * 0.4 * snowM;
+  float gl = pow(hash12(floor(p * 0.7) + floor(T * 6.0)), 60.0) * dif * LA * snowM;
+  col += vec3(1.0, 0.9, 0.75) * gl * 0.5 * ss(300.0, 20.0, t);
+  // night air between the ranges, warming as the light grows
+  col = mix(col, vec3(0.012, 0.014, 0.024) + LA * vec3(0.08, 0.06, 0.045), 1.0 - exp(-t / 9000.0));
   return col;
 }
 #undef A
@@ -621,107 +618,167 @@ vec3 shade(vec2 p) {
 #undef A
 ` };
 
-// 7 — الذي خلقك فسواك فعدلك. A potter's wheel in a dim workshop under a skylight; no hands, no potter. At «خلقك» a
-// lump of wet clay sits spinning on the wheel; at «فسواك» it rises and takes shape, belly, shoulder and neck; at
-// «فعدلك» its last wobble dies and it runs perfectly true: proportioned and balanced.
-P.s7 = { note: 'cinematic: on a turning potter\'s wheel, clay rises by itself into a perfectly true vessel', glsl: CINE_HEAD + /* glsl */ `
-float GROW, FORM, TRUE_;
-vec2 ECC;
-const vec3 LD = vec3(-0.35, 0.85, -0.4);
-// outer radius of the clay at height y
-float prof(float y, out float H) {
-  H = mix(0.07, 0.36, GROW);
-  float u = clamp(y / H, 0.0, 1.0);
-  float lump = 0.12 * sqrt(max(1.0 - u * u, 0.0)) + 0.01;
-  float cyl = 0.085;
-  float belly = 0.07 + 0.07 * sin(3.1416 * clamp(u / 0.78, 0.0, 1.0)) * (1.0 - ss(0.7, 0.85, u));
-  float neck = mix(belly, 0.038, ss(0.7, 0.86, u));
-  float lip = neck + 0.012 * ss(0.94, 0.99, u);
-  float vase = lip + 0.03 * ss(0.12, 0.0, u);
-  float r = mix(mix(lump, cyl, ss(0.0, 0.6, GROW)), vase, FORM);
-  return r;
+// 7 — الذي خلقك فسواك فعدلك (أي جعلك سوياً مستقيماً معتدل القامة منتصبها، في أحسن الهيئات والأشكال).
+// Dawn on a high ridge, the sun not yet up. On the crest, seen from behind and against the light, a dark human
+// silhouette with no face, realistic, not glowing: at «خلقك» it is there, folded and curled on the rock; at
+// «فسواك» it unfolds and kneels up; at «فعدلك» it stands fully upright and straight. Inside it a faint
+// X-ray of the spine: the vertebrae, bent in a C at first, come into a straight, balanced column; a plumb line
+// confirms it.
+P.s7 = { note: 'cinematic: at dawn on a ridge a faceless silhouette rises from curled to upright; its spine comes straight', glsl: CINE_HEAD + /* glsl */ `
+// pose: 0 ankle, 1 knee, 2 hip, 3 spine bend control, 4 neck, 5 head, 6 shoulder, 7 elbow, 8 hand (local px, ground y=0)
+vec2 PZ[9];
+void poseAt(float s1, float s2) {
+  vec2 a[9]; vec2 b[9]; vec2 c[9];
+  // curled: crouched on the feet, knees drawn to the chest, arms round them, head down on the knees
+  a[0] = vec2(-5.0, 12.0); a[1] = vec2(50.0, 118.0); a[2] = vec2(-55.0, 62.0); a[3] = vec2(-92.0, 178.0);
+  a[4] = vec2(2.0, 236.0); a[5] = vec2(44.0, 226.0); a[6] = vec2(-6.0, 214.0); a[7] = vec2(58.0, 156.0); a[8] = vec2(70.0, 84.0);
+  // kneeling up, the back still bent, head bowed
+  b[0] = vec2(-120.0, 14.0); b[1] = vec2(16.0, 22.0); b[2] = vec2(-18.0, 178.0); b[3] = vec2(-46.0, 290.0);
+  b[4] = vec2(4.0, 382.0); b[5] = vec2(34.0, 410.0); b[6] = vec2(-6.0, 362.0); b[7] = vec2(22.0, 280.0); b[8] = vec2(36.0, 204.0);
+  // standing upright and straight
+  c[0] = vec2(0.0, 12.0); c[1] = vec2(2.0, 148.0); c[2] = vec2(0.0, 290.0); c[3] = vec2(-4.0, 405.0);
+  c[4] = vec2(0.0, 512.0); c[5] = vec2(2.0, 556.0); c[6] = vec2(0.0, 492.0); c[7] = vec2(2.0, 392.0); c[8] = vec2(4.0, 300.0);
+  for (int i = 0; i < 9; i++) PZ[i] = mix(mix(a[i], b[i], s1), c[i], s2);
 }
-float sdCylY(vec3 p, float r, float h) { vec2 d = abs(vec2(length(p.xz), p.y)) - vec2(r, h); return min(max(d.x, d.y), 0.0) + length(max(d, 0.0)); }
-float map(vec3 p, out float mat) {
-  mat = 0.0;
-  vec3 q = p - vec3(ECC.x, 0.0, ECC.y);
-  float H; float r = prof(q.y, H);
-  float rad = length(q.xz);
-  float clay = max(rad - r, max(-q.y, q.y - H)) * 0.7;
-  // hollow once it has become a vessel
-  float inner = max(rad - (r - 0.008), -(q.y - 0.03)) ;
-  clay = mix(clay, max(clay, -inner), ss(0.4, 0.8, FORM));
-  float d = clay;
-  // wheel head, splash pan, the bench
-  float head = sdCylY(p - vec3(0.0, -0.012, 0.0), 0.17, 0.012);
-  if (head < d) { d = head; mat = 1.0; }
-  float pan = max(abs(length(p.xz) - 0.3) - 0.01, abs(p.y + 0.02) - 0.06);
-  pan = min(pan, sdCylY(p - vec3(0.0, -0.08, 0.0), 0.31, 0.005));
-  if (pan < d) { d = pan; mat = 2.0; }
+float sdSeg2(vec2 p, vec2 a, vec2 b, float ra, float rb) {
+  vec2 pa = p - a, ba = b - a; float h = clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0);
+  return length(pa - ba * h) - mix(ra, rb, h);
+}
+float smn7(float a, float b, float k) { float h = clamp(0.5 + 0.5 * (b - a) / k, 0.0, 1.0); return mix(b, a, h) - k * h * (1.0 - h); }
+vec2 bez(vec2 a, vec2 c, vec2 b, float t) { return mix(mix(a, c, t), mix(c, b, t), t); }
+// the body silhouette, seen from behind and a little to the side
+float body(vec2 q) {
+  vec2 hip = PZ[2], neck = PZ[4], ctl = PZ[3];
+  float d = 1e5;
+  // torso: discs along the spine curve, a little forward of it, broad at the shoulders and the pelvis
+  for (int i = 0; i <= 8; i++) {
+    float t = float(i) / 8.0;
+    vec2 s = bez(hip, ctl, neck, t), tg = normalize(bez(hip, ctl, neck, t + 0.01) - s + 1e-4);
+    vec2 nf = vec2(tg.y, -tg.x);
+    float r = 36.0 + 6.0 * exp(-pow(t / 0.15, 2.0)) + 11.0 * exp(-pow((t - 0.72) / 0.16, 2.0)) - 5.0 * exp(-pow((t - 0.38) / 0.12, 2.0)) - 8.0 * ss(0.85, 1.0, t);
+    d = smn7(d, length(q - s - nf * 14.0) - r, 14.0);
+  }
+  vec2 hipF = hip + vec2(6.0, 0.0);
+  // seat and shoulder blade, on the back side of the spine
+  vec2 tg0 = normalize(ctl - hip + 1e-4), bk0 = vec2(-tg0.y, tg0.x);
+  d = smn7(d, length(q - hip - bk0 * 8.0 + tg0 * 6.0) - 36.0, 12.0);
+  vec2 sb = bez(hip, ctl, neck, 0.74), tg1 = normalize(bez(hip, ctl, neck, 0.75) - sb + 1e-4);
+  d = smn7(d, length(q - sb - vec2(-tg1.y, tg1.x) * 4.0) - 33.0, 14.0);
+  d = smn7(d, sdSeg2(q, hipF, PZ[1], 40.0, 25.0), 10.0);
+  d = smn7(d, sdSeg2(q, PZ[1], PZ[0], 24.0, 14.0), 6.0);
+  vec2 k2 = PZ[1] + vec2(-10.0, 0.0), a2 = PZ[0] + vec2(-16.0, 0.0);
+  if (PZ[0].y < 13.0 && PZ[1].y > 100.0 && PZ[0].x > -30.0) { d = smn7(d, sdSeg2(q, k2, a2, 23.0, 13.0), 6.0); d = smn7(d, sdSeg2(q, hipF + vec2(-6.0, 0.0), k2, 36.0, 23.0), 8.0); }
+  vec2 calf = mix(PZ[1], PZ[0], 0.3), sh = normalize(PZ[0] - PZ[1] + 1e-4);
+  d = smn7(d, length(q - calf - vec2(-sh.y, sh.x) * 6.0) - 22.0, 10.0);
+  d = smn7(d, sdSeg2(q, PZ[0], PZ[0] + vec2(34.0, -6.0), 11.0, 8.0), 6.0);
+  d = smn7(d, sdSeg2(q, neck, mix(neck, PZ[5], 0.5), 15.0, 15.0), 8.0);
+  vec2 hd = PZ[5] - neck; float ang = atan(hd.x, hd.y);
+  vec2 hq = rot2(ang) * (q - PZ[5]);
+  d = smn7(d, length(hq / vec2(25.0, 31.0)) * 25.0 - 25.0, 8.0);
+  d = smn7(d, sdSeg2(q, PZ[6], PZ[7], 15.0, 12.0), 8.0);
+  d = smn7(d, sdSeg2(q, PZ[7], PZ[8], 11.0, 9.0), 5.0);
   return d;
 }
-float mapD(vec3 p) { float m; return map(p, m); }
-vec3 nrm(vec3 p) { vec2 e = vec2(0.0007, 0.0); return normalize(vec3(mapD(p + e.xyy) - mapD(p - e.xyy), mapD(p + e.yxy) - mapD(p - e.yxy), mapD(p + e.yyx) - mapD(p - e.yyx))); }
+// the ridge the figure kneels on, and far ranges in the dawn haze
+float crest(float x) { return 150.0 - 2.2e-4 * x * x - 60.0 * ss(150.0, 540.0, abs(x)) + 26.0 * (vfbm(vec2(x * 0.012, 3.1), 4) - 0.5) + 6.0 * (vn(vec2(x * 0.08, 1.0)) - 0.5); }
+float range(float x, float k) { return 230.0 + 40.0 * k + 120.0 * (1.0 - 0.45 * k) * ridged(vec2(x * (0.0022 - 0.0004 * k) + 7.0 * k, k * 3.0), 5) - 40.0 * k; }
 vec3 shade(vec2 p) {
-  GROW = ss(WS[1] - 0.1, WS[2] + 0.2, L);
-  FORM = ease_(ss(WS[2] - 0.1, WS[3] + 0.1, L));
-  TRUE_ = ss(WS[3] - 0.05, WS[3] + 0.6, L);
-  float wob = 0.012 * (1.0 - TRUE_) * (0.5 + 0.5 * (1.0 - FORM));
-  float spin = T * 9.0;
-  ECC = wob * vec2(cos(spin), sin(spin));
-  vec3 ro = vec3(0.0, 0.62, -1.9 + 0.1 * ease_(A));
-  vec3 ta = vec3(0.0, -0.06, 0.0);
-  vec3 rd = camRay(p, ta - ro, 0.0, 0.62);
-  vec3 ld = normalize(LD);
-  // the dark workshop beyond: a soft wall, a shelf of pots out of focus, the skylight's haze
-  vec3 col = vec3(0.022, 0.018, 0.015) * (0.7 + 0.5 * vfbm(p * 0.004, 3));
-  float shelf = ss(0.02, 0.0, abs(p.y - 520.0) / 400.0 - 0.0) ;
-  for (int k = 0; k < 7; k++) {
-    float fk = float(k); vec2 c = vec2(-480.0 + fk * 160.0 + 30.0 * hash11(fk), 600.0);
-    vec2 q = (p - c) / vec2(40.0 + 20.0 * hash11(fk + 2.0), 70.0 + 30.0 * hash11(fk + 4.0));
-    col += 0.0 * ss(1.0, 0.6, length(q * vec2(1.0, 0.8 + 0.4 * ss(-1.0, 1.0, q.y))));
+  float s0 = ss(WS[1] - 0.25, WS[1] + 0.35, L);            // «خلقك»: the figure is there
+  float s1 = ease_(ss(WS[2] - 0.1, WS[2] + 0.75, L));      // «فسواك»: it unfolds and kneels up
+  float s2 = ease_(ss(WS[3] - 0.15, WS[3] + 0.85, L));     // «فعدلك»: it stands, upright and straight
+  float dawn = ss(0.0, 1.0, L / max(D, 1.0));
+  // a slow push toward the figure
+  float zoom = 1.0 + 0.06 * ease_(ss(0.0, D, L));
+  vec2 v = p / zoom + vec2(0.0, 20.0);
+  // sky: deep blue overhead, through grey violet to a band of orange behind the far ranges; the sun just below
+  float h = (v.y - 150.0) / 800.0;
+  vec3 sunP = vec3(260.0, 205.0, 0.0);
+  vec3 col = mix(vec3(0.75, 0.33, 0.10), vec3(0.30, 0.22, 0.30), ss(0.0, 0.28, h));
+  col = mix(col, vec3(0.06, 0.08, 0.16), ss(0.18, 0.75, h));
+  col = mix(col, vec3(0.018, 0.025, 0.06), ss(0.6, 1.15, h));
+  float sg = length((v - sunP.xy) * vec2(1.0, 1.6));
+  col += vec3(1.0, 0.55, 0.22) * (0.55 * exp(-sg / 120.0) + 0.25 * exp(-sg / 420.0)) * (0.7 + 0.5 * dawn);
+  col *= 0.75 + 0.35 * dawn;
+  // thin high cloud catching the first light
+  float cl = vfbm(vec2(v.x * 0.0016 + T * 0.004, v.y * 0.0065), 5);
+  float band = ss(0.5, 0.75, cl) * ss(300.0, 480.0, v.y) * ss(900.0, 620.0, v.y);
+  col = mix(col, mix(vec3(0.5, 0.22, 0.12), vec3(1.1, 0.55, 0.28), ss(700.0, 360.0, v.y)) * (0.7 + 0.5 * dawn), band * 0.7);
+  // the last stars, going out
+  vec3 rd = normalize(vec3(v / 960.0, 1.0));
+  col += skyStars(rd, 0.0011) * 0.5 * ss(0.55, 1.0, h) * (1.0 - 0.8 * dawn);
+  // far ranges, three layers, the near ones darker
+  for (int k = 0; k < 3; k++) {
+    float fk = float(k);
+    float y = range(v.x + 30.0 * fk * (zoom - 1.0) * 20.0, fk);
+    float m = ss(1.5, -1.5, v.y - y);
+    vec3 haze = mix(vec3(0.42, 0.24, 0.20), vec3(0.16, 0.12, 0.16), fk / 2.0) * (0.75 + 0.35 * dawn);
+    vec3 lit = haze * (0.85 + 0.15 * vfbm(v * 0.01 + fk, 3));
+    col = mix(col, lit * (1.0 - 0.12 * ss(0.0, 200.0, y - v.y)), m);
+    // mist pooled in the valleys between the ranges
+    col = mix(col, vec3(0.62, 0.38, 0.30) * (0.7 + 0.4 * dawn), 0.4 * ss(60.0, 0.0, abs(v.y - (y - 30.0))) * m * (1.0 - fk / 3.0) * vfbm(vec2(v.x * 0.004 + T * 0.01, fk), 3));
   }
-  col += vec3(0.07, 0.065, 0.06) * exp(-length(p - vec2(-350.0, 960.0)) / 500.0);
-  float t = 0.3, hit = 0.0, mat = 0.0;
-  for (int i = 0; i < 100; i++) {
-    float m; float h = map(ro + rd * t, m);
-    if (h < 0.0004 * t) { hit = 1.0; mat = m; break; }
-    t += h; if (t > 4.0) break;
-  }
-  if (hit > 0.5) {
-    vec3 w = ro + rd * t, n = nrm(w);
-    float dif = max(dot(n, ld), 0.0);
-    float sky = 0.5 + 0.5 * n.y;
-    vec3 h = normalize(ld - rd);
-    if (mat < 0.5) {
-      // wet clay: throwing ridges spiralling with the turn, a slick sheen
-      vec3 q = w - vec3(ECC.x, 0.0, ECC.y);
-      float ang = atan(q.z, q.x) + spin;
-      float ridges = sin(q.y * 260.0 + 0.6 * sin(ang)) * FORM;
-      vec3 nn = normalize(n + vec3(0.0, ridges * 0.12, 0.0));
-      float dif2 = max(dot(nn, ld), 0.0);
-      vec3 alb = vec3(0.42, 0.25, 0.16) * (0.85 + 0.25 * vfbm(vec2(ang * 3.0, q.y * 40.0), 3));
-      float insideV = step(length(q.xz), 0.0) ;
-      col = alb * (0.05 * sky + 1.25 * dif2) + vec3(0.6, 0.55, 0.5) * pow(max(dot(nn, h), 0.0), 60.0) * 0.6;
-    } else if (mat < 1.5) {
-      float ang = atan(w.z, w.x) + spin;
-      col = vec3(0.12, 0.12, 0.13) * (0.1 + dif) + vec3(0.5) * pow(max(dot(n, h), 0.0), 40.0) * 0.3;
-      col *= 0.85 + 0.15 * sin(length(w.xz) * 400.0);
-      col = mix(col, vec3(0.3, 0.18, 0.12) * (0.1 + dif), ss(0.5, 0.8, vfbm(vec2(ang * 4.0, length(w.xz) * 30.0), 3)) * 0.6);
-    } else {
-      col = vec3(0.06, 0.05, 0.045) * (0.15 + dif) * (0.8 + 0.4 * vfbm(w.xz * 30.0, 3));
+  // the near crest: black rock, a warm rim where the dawn grazes its edge
+  float cy = crest(v.x);
+  float onRock = ss(1.2, -1.2, v.y - cy);
+  vec3 rock = vec3(0.012, 0.011, 0.013) * (0.7 + 0.6 * vfbm(v * vec2(0.02, 0.05), 4));
+  rock += vec3(0.5, 0.25, 0.1) * 0.18 * exp(-max(cy - v.y, 0.0) / 5.0) * (0.6 + 0.4 * dawn);
+  col = mix(col, rock, onRock);
+  // the figure
+  vec2 base = vec2(-40.0, crest(-40.0) - 6.0);
+  poseAt(s1, s2);
+  vec2 q = (v - base) / 0.86;
+  float d = body(q) * 0.86;
+  float e = 1.5;
+  float dx = body(q + vec2(e, 0.0)) - body(q - vec2(e, 0.0)), dy = body(q + vec2(0.0, e)) - body(q - vec2(0.0, e));
+  vec2 n = normalize(vec2(dx, dy) + 1e-5);
+  vec2 sunDir = normalize(sunP.xy - v);
+  float fig = ss(1.0, -1.0, d) * s0;
+  vec3 skin = vec3(0.010, 0.009, 0.010);
+  // backlit rim: the edge facing the dawn picks up a fine warm line, as a real body against the light does
+  float rim = ss(-7.0, 0.0, d) * pow(max(dot(n, sunDir), 0.0), 1.5);
+  skin += vec3(0.85, 0.42, 0.16) * 0.32 * rim * (0.6 + 0.4 * dawn);
+  // fine transmitted glow at the very edge of thin parts (hair, fingers) from the low sun: subtle
+  skin += vec3(0.5, 0.2, 0.08) * 0.05 * ss(-3.0, 0.0, d);
+  // the spine within, as on an X-ray: 24 vertebrae along the curve, the column bent then straight
+  vec3 xr = vec3(0.0);
+  {
+    vec2 hip = PZ[2], neck = PZ[4], ctl = PZ[3];
+    float vis = s0 * (0.55 + 0.45 * ss(WS[2] - 0.2, WS[2] + 0.3, L)) * (1.0 - 0.35 * ss(WS[3] + 1.2, D, L));
+    float best = 1e5, bi = 0.0;
+    for (int i = 0; i < 24; i++) {
+      float t = (float(i) + 0.5) / 24.0;
+      vec2 s = bez(hip, ctl, neck, t * 1.04 - 0.02), tg = normalize(bez(hip, ctl, neck, t * 1.04 - 0.01) - s + 1e-4);
+      vec2 nb = vec2(-tg.y, tg.x);
+      vec2 lq = vec2(dot(q - s, nb) + 3.0, dot(q - s, tg));
+      float w = mix(12.0, 6.0, t), hh = mix(7.0, 4.6, t);
+      // body of the vertebra and its spinous process pointing back
+      float bd = length(lq / vec2(w * 0.8, hh)) * hh - hh;
+      float sp = sdSeg2(lq, vec2(w * 0.5, 0.0), vec2(w + 6.0, -4.0), 2.6, 1.2);
+      float vd = min(bd, sp);
+      if (vd < best) { best = vd; bi = t; }
     }
-    col = mix(col, vec3(0.02, 0.018, 0.016), 1.0 - exp(-max(t - 1.0, 0.0) * 1.2));
+    float bone = ss(1.0, -1.0, best);
+    float edge = ss(2.0, 0.0, abs(best + 1.5));
+    vec3 bc = vec3(0.30, 0.27, 0.22);
+    xr = bc * (0.16 * bone + 0.10 * edge) * vis;
+    // the column comes into line: once straight, a faint warm wash runs up it from the sacrum to the skull
+    float run = ss(WS[3] + 0.45, WS[3] + 1.4, L);
+    xr += vec3(0.42, 0.30, 0.18) * 0.09 * bone * ss(0.12, 0.0, bi - run) * s2;
   }
-  // light falling from the skylight, dust in it
-  float beam = ss(260.0, 0.0, abs(p.x + 0.45 * (p.y - 200.0) + 120.0)) * ss(-500.0, 600.0, p.y);
-  col += vec3(0.05, 0.048, 0.045) * beam;
-  for (int i = 0; i < 30; i++) {
-    float fi = float(i);
-    vec2 dp = vec2(-300.0 + 500.0 * hash11(fi), -300.0 + 1200.0 * fract(hash11(fi + 3.0) - T * 0.01 * (0.5 + hash11(fi + 5.0))));
-    dp.x += -0.45 * (dp.y - 200.0) * 0.0 + 30.0 * sin(T * 0.3 + fi);
-    col += vec3(0.6, 0.55, 0.5) * 0.3 * exp(-dot(p - dp, p - dp) / 5.0) * beam;
+  vec3 figc = skin + xr * ss(0.0, -10.0, d);
+  col = mix(col, figc, fig);
+  // the plumb line of a true stance: heel, hip and crown on one vertical
+  float pl = ss(WS[3] + 0.5, WS[3] + 1.1, L) * (1.0 - 0.6 * ss(WS[3] + 1.8, D, L));
+  float pdx = abs(q.x - 1.0);
+  float pin = step(-30.0, q.y) * step(q.y, 620.0) * (1.0 - fig * 0.6);
+  col += vec3(0.8, 0.62, 0.35) * 0.12 * ss(1.4, 0.3, pdx) * pin * pl;
+  // tick marks at heel, hip and crown
+  for (int k = 0; k < 3; k++) {
+    float ty = k == 0 ? 12.0 : (k == 1 ? 290.0 : 586.0);
+    col += vec3(0.8, 0.62, 0.35) * 0.14 * ss(1.2, 0.2, abs(q.y - ty)) * ss(14.0, 10.0, abs(q.x)) * pl;
   }
+  // a breath of ground mist in front of the crest
+  col = mix(col, vec3(0.20, 0.13, 0.12) * (0.7 + 0.4 * dawn), 0.25 * ss(cy - 10.0, cy - 160.0, v.y) * ss(-400.0, cy - 100.0, v.y) * vfbm(vec2(v.x * 0.003 - T * 0.02, v.y * 0.01), 3));
   col *= mix(1.0, 0.55, ss(80.0, -350.0, p.y) * ss(-750.0, -300.0, p.y));
   return col;
 }` };
