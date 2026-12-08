@@ -1005,3 +1005,116 @@ vec3 shade(vec2 p) {
   col *= mix(1.0, 0.65, ss(80.0, -350.0, p.y) * ss(-750.0, -300.0, p.y));
   return col;
 }` };
+
+// 11 — كراماً كاتبين. An old book lies open on a desk in lamplight. Line after line, right to left, ink appears
+// on the pages, script-like but unreadable, with no hand and no pen. When both pages are full, a leaf lifts and
+// turns over, and the writing begins again on the fresh page.
+P.s11 = { note: 'cinematic: an open book in lamplight fills line by line with ink, then a leaf turns', glsl: CINE_HEAD + /* glsl */ `
+const float PW = 0.2, PH = 0.28;
+vec3 RO; vec3 TA = vec3(0.0, 0.0, 0.0);
+const vec3 LAMP = vec3(-0.45, 0.42, 0.25);
+float pageH(float x) { float ax = abs(x); return 0.03 * exp(-ax / 0.035) + 0.012 * ss(0.0, PW, ax) * (1.0 - ss(0.75 * PW, PW, ax)) + 0.006; }
+// pseudo-script on a page: returns ink coverage. u: 0 at spine .. 1 outer edge, v: 0 top .. 1 bottom; fill 0..1
+float script(vec2 uv, float fill, float seed) {
+  float rows = 14.0;
+  if (uv.y < 0.08 || uv.y > 0.92 || uv.x < 0.12 || uv.x > 0.9) return 0.0;
+  float r = floor((uv.y - 0.08) / 0.84 * rows), fy = fract((uv.y - 0.08) / 0.84 * rows);
+  float rowFill = clamp((fill * 1.02 - r / rows) * rows, 0.0, 1.0);
+  float xr = (0.9 - uv.x) / 0.78;
+  if (xr > rowFill) return 0.0;
+  float x = uv.x * 160.0; // letter-scale coordinate
+  // words: runs of connected letters with gaps
+  float wn = vn(vec2(x * 0.09, r * 4.7 + seed));
+  float inWord = ss(0.3, 0.36, wn);
+  float base = 0.6 + 0.04 * (vn(vec2(x * 0.05, r + seed)) - 0.5);
+  // the connecting baseline stroke, thicker and thinner like a reed pen
+  float th = 0.035 + 0.035 * pow(vn(vec2(x * 0.7, r * 3.0 + seed)), 2.0);
+  float ink = ss(th, th * 0.4, abs(fy - base)) * inWord;
+  // letter bodies: small loops and teeth sitting on the line
+  float cell = floor(x * 0.55), fx = fract(x * 0.55);
+  float kind = h21(vec2(cell, r * 13.0 + seed));
+  vec2 lp = vec2((fx - 0.5) * 1.6, (fy - base) * 3.2);
+  if (kind < 0.25) ink = max(ink, ss(0.16, 0.08, abs(length(lp - vec2(0.0, 0.32)) - 0.3)) * inWord);       // loop (و ه ف)
+  else if (kind < 0.42) ink = max(ink, ss(0.12, 0.05, abs(lp.x)) * step(0.0, lp.y) * step(lp.y, 0.55) * inWord); // tooth
+  else if (kind < 0.52) ink = max(ink, ss(0.1, 0.04, abs(lp.x - 0.1 * lp.y)) * step(0.0, lp.y) * step(lp.y, 1.9) * inWord); // alif / lam
+  else if (kind < 0.62) ink = max(ink, ss(0.14, 0.06, abs(length(lp * vec2(0.7, 1.0) - vec2(0.0, -0.05)) - 0.55)) * step(lp.y, -0.05) * inWord); // descending bowl
+  // dots above or below
+  float dk = h21(vec2(cell, r * 7.0 + seed + 2.0));
+  if (dk > 0.8) ink = max(ink, ss(0.13, 0.06, length(lp - vec2(0.0, dk > 0.9 ? 1.1 : -0.9))) * inWord);
+  return clamp(ink, 0.0, 1.0);
+}
+vec3 shade(vec2 p) {
+  RO = vec3(0.04 - 0.02 * ease_(A), 0.78, -0.5 + 0.04 * ease_(A));
+  vec3 rd = camRay(p, vec3(0.0, 0.0, -0.11) - RO, 0.0, 0.88);
+  // desk plane y=0
+  vec3 col = vec3(0.0);
+  float tD = RO.y / -rd.y; vec3 wd = RO + rd * tD;
+  float grain = vfbm(vec2(wd.x * 6.0, wd.z * 80.0 + 3.0 * vfbm(wd.xz * 4.0, 3)), 4);
+  vec3 desk = mix(vec3(0.04, 0.022, 0.012), vec3(0.09, 0.05, 0.026), grain);
+  vec3 L = LAMP - wd; float ld = length(L);
+  col = desk * (0.04 + 1.4 * max(normalize(L).y, 0.0) / (1.0 + ld * ld * 9.0));
+  col += vec3(0.4, 0.28, 0.14) * pow(max(dot(reflect(rd, vec3(0.0, 1.0, 0.0)), normalize(L)), 0.0), 30.0) * 0.08 / (1.0 + ld * ld * 9.0);
+  // the book's soft shadow on the desk
+  vec2 sp = wd.xz - vec2(0.03, -0.02);
+  col *= 1.0 - 0.7 * ss(0.04, 0.0, max(abs(sp.x) - PW - 0.01, abs(sp.y) - PH * 0.5 - 0.01));
+  // the leaf that turns (left page lifts over the spine to the right) in the last part
+  float turn = ease_(ss(0.78, 1.0, A));
+  float fill1 = ss(0.03, 0.42, A), fill2 = ss(0.42, 0.78, A), fill3 = ss(0.92, 1.4, A);
+  // pages: march the curved surface (a few fixed-point steps on y = pageH(x))
+  float t = (RO.y - 0.02) / -rd.y;
+  for (int i = 0; i < 6; i++) { vec3 w = RO + rd * t; t = (RO.y - pageH(w.x)) / -rd.y; }
+  vec3 w = RO + rd * t;
+  float onPage = step(abs(w.x), PW) * step(abs(w.z), PH * 0.5);
+  // covers and page block edges
+  float cover = step(abs(w.x), PW + 0.012) * step(abs(w.z), PH * 0.5 + 0.012) * (1.0 - onPage);
+  if (cover > 0.5) {
+    float tc = (RO.y - 0.004) / -rd.y; vec3 wc = RO + rd * tc;
+    col = vec3(0.09, 0.03, 0.02) * (0.5 + 0.5 * vfbm(wc.xz * 200.0, 3)) * (0.3 + 1.2 / (1.0 + length(LAMP - wc) * length(LAMP - wc) * 9.0));
+  }
+  if (onPage > 0.5) {
+    float e = 0.002;
+    vec3 n = normalize(vec3(-(pageH(w.x + e) - pageH(w.x - e)) / (2.0 * e), 1.0, 0.0));
+    vec3 Lw = LAMP - w; float lw = length(Lw);
+    float dif = max(dot(n, normalize(Lw)), 0.0) / (1.0 + lw * lw * 9.0);
+    vec3 paper = vec3(0.86, 0.76, 0.58) * (0.9 + 0.1 * vfbm(w.xz * 300.0, 3)) * (0.92 + 0.08 * vfbm(w.xz * 30.0, 3));
+    // gutter shade near the spine and page-edge stack lines
+    float gut = ss(0.0, 0.03, abs(w.x));
+    vec2 uv = vec2(abs(w.x) / PW, (w.z + PH * 0.5) / PH);
+    uv.y = 1.0 - uv.y;
+    bool right = w.x > 0.0;
+    float ink = right ? script(uv, fill1, 1.0) : (turn > 0.002 ? 0.0 : script(uv, fill2, 7.0));
+    // once the leaf has turned, the right page is fresh
+    if (right && turn > 0.998) ink = script(uv, fill3, 13.0);
+    vec3 c = paper * (0.03 + 1.9 * dif) * (0.35 + 0.65 * gut);
+    c = mix(c, vec3(0.03, 0.02, 0.015) * (0.3 + dif), ink * 0.92);
+    col = c;
+  }
+  // the turning leaf: a flat page rotating about the spine (z axis), left to right
+  float ang = mix(3.1416, 0.0, turn) ; // angle from +x
+  if (turn > 0.001 && turn < 0.999) {
+    vec3 ax = vec3(cos(ang), sin(ang), 0.0), nn = vec3(-sin(ang), cos(ang), 0.0);
+    vec3 o = vec3(0.0, 0.02, 0.0);
+    float tl = dot(o - RO, nn) / dot(rd, nn);
+    if (tl > 0.0 && tl < t + 0.001) {
+      vec3 q = RO + rd * tl - o;
+      float u = dot(q, ax);
+      // the leaf bends a little as it turns
+      if (u > 0.0 && u < PW && abs(q.z) < PH * 0.5) {
+        vec3 Lw = LAMP - (RO + rd * tl); float lw = length(Lw);
+        float fside = sign(dot(-rd, nn));
+        float dif = abs(dot(nn * fside, normalize(Lw))) / (1.0 + lw * lw * 9.0);
+        vec3 paper = vec3(0.86, 0.76, 0.58) * (0.9 + 0.1 * vfbm(q.xz * 300.0, 3));
+        vec2 uv = vec2(u / PW, 1.0 - (q.z + PH * 0.5) / PH);
+        // front of the leaf (the old right page) carries the writing; its back is blank
+        float ink = fside > 0.0 ? 0.0 : script(uv, 1.0, 7.0);
+        vec3 c = paper * (0.05 + 1.6 * dif);
+        c = mix(c, vec3(0.03, 0.02, 0.015), ink * 0.9);
+        col = c;
+      }
+    }
+  }
+  // lamp glow from off-frame left, warm haze
+  col += vec3(0.08, 0.05, 0.02) * exp(-length(p - vec2(-700.0, 700.0)) / 600.0);
+  col *= mix(1.0, 0.4, ss(120.0, -250.0, p.y) * ss(-800.0, -350.0, p.y));
+  return col;
+}` };
