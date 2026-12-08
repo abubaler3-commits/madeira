@@ -404,3 +404,107 @@ vec3 shade(vec2 p) {
   }
   return col;
 }` };
+
+// 5 — علمت نفس ما قدمت وأخرت. Moonlit dunes seen from a crest. One line of footprints runs from beside the camera
+// down the slope, across the valley and over the next crests to the horizon. The prints light in gold from both
+// ends at once, the nearest and the farthest, toward the middle, until the whole road is visible: what was sent
+// ahead and what was left behind.
+P.s5 = { note: 'cinematic: a line of footprints across moonlit dunes lights up from both ends', glsl: CINE_HEAD + /* glsl */ `
+vec3 RO; vec3 FW = vec3(0.0, -0.3, 1.0);
+const vec3 MD = vec3(-0.88, 0.3, 0.25);
+float pathX(float z) { return 3.0 * sin(z * 0.02 + 0.6) + 14.0 * ss(10.0, 60.0, z) * (1.0 - 0.6 * ss(60.0, 160.0, z)) + 10.0 * (vfbm(vec2(z * 0.006, 2.0), 3) - 0.5); }
+float duneH(vec2 xz) {
+  float w = xz.y * 0.045 + 2.6 * vfbm(xz * 0.006, 3) + xz.x * 0.03;
+  float s = fract(w / 6.2831 + 0.25);
+  // gentle windward slope, steeper lee face, rounded crest
+  float up = ss(0.0, 0.78, s), dn = ss(1.0, 0.8, s);
+  float crest = up * dn;
+  crest = crest * crest * (3.0 - 2.0 * crest);
+  float mound = 16.0 * exp(-dot(xz - vec2(0.0, -6.0), xz - vec2(0.0, -6.0)) / 900.0);
+  return mound + 7.0 * crest * (0.75 + 0.5 * vfbm(xz * 0.01 + 3.0, 2)) * ss(20.0, 70.0, length(xz));
+}
+float ripples(vec2 xz, float t) {
+  float r = sin(xz.y * 7.0 + xz.x * 2.0 + 6.0 * vfbm(xz * 0.35, 3));
+  return (0.008 * r + 0.006 * vfbm(xz * 2.0, 2)) * ss(60.0, 8.0, t) * (0.4 + 0.6 * vfbm(xz * 0.15 + 9.0, 2));
+}
+const float STEP = 0.74;
+const float NPR = 330.0;
+// footprint field for the print nearest xz: (depth 0..1, lit 0..1, rim 0..1)
+vec3 prints(vec2 xz) {
+  float i = floor(xz.y / STEP + 0.5);
+  vec3 r = vec3(0.0);
+  for (int k = -1; k <= 1; k++) {
+    float j = i + float(k);
+    if (j < 0.0 || j > NPR) continue;
+    float z = j * STEP, side = mod(j, 2.0) < 0.5 ? -1.0 : 1.0;
+    float dx = pathX(z + 0.5) - pathX(z - 0.5);
+    vec2 dir = normalize(vec2(dx, 1.0)), nrm = vec2(dir.y, -dir.x);
+    vec2 c = vec2(pathX(z), z) + nrm * side * 0.13 + vec2(hash11(j) - 0.5, hash11(j + 7.0) - 0.5) * 0.05;
+    vec2 q = xz - c; q = vec2(dot(q, nrm), dot(q, dir));
+    // a foot: heel and ball as two soft ovals, sunk into the sand with a pushed-up rim
+    float heel = length((q - vec2(0.0, -0.08)) / vec2(0.045, 0.06));
+    float ball = length((q - vec2(side * 0.01, 0.07)) / vec2(0.055, 0.075));
+    float d = min(heel, ball) + 0.15 * (vn(q * 60.0 + j) - 0.5);
+    float pit = ss(1.15, 0.6, d), rim = ss(0.9, 1.25, d) * ss(1.9, 1.25, d);
+    float u = j / NPR, sx = min(u, 1.0 - u) * 2.0;
+    float pr = ease_(ss(0.1, 0.8, A)) * 1.03;
+    float l = ss(sx - 0.03, sx + 0.01, pr);
+    if (pit + rim > r.x + r.z) r = vec3(pit, l, rim);
+  }
+  return r;
+}
+float H(vec2 xz, float t) { return duneH(xz) + ripples(xz, t); }
+float Hp(vec2 xz, float t) { vec3 f = prints(xz); return H(xz, t) - 0.035 * f.x + 0.012 * f.z; }
+vec3 skyC(vec3 rd) {
+  vec3 md = normalize(MD);
+  vec3 c = mix(vec3(0.03, 0.034, 0.05), vec3(0.004, 0.005, 0.012), ss(0.0, 0.45, rd.y));
+  float mg = max(dot(rd, md), 0.0);
+  c += vec3(0.12, 0.12, 0.13) * pow(mg, 8.0) * 0.4;
+  float pxA = 2.0 * tan(0.65) / 1152.0;
+  c += skyStars(rd, pxA) * 0.7 * ss(0.97, 0.8, mg);
+  c += milky(rd, normalize(vec3(0.5, 0.45, -0.6)), pxA) * 0.9;
+  return c;
+}
+vec3 shade(vec2 p) {
+  RO = vec3(pathX(-1.0) + 0.45, 0.0, -1.0 + 3.0 * ease_(A));
+  RO.y = duneH(RO.xz) + 1.7;
+  vec3 rd = camRay(p, FW, 0.0, 1.3);
+  vec3 md = normalize(MD);
+  vec3 col = skyC(rd);
+  // march the dune heightfield
+  float t = 0.5, hit = 0.0;
+  for (int k = 0; k < 90; k++) {
+    vec3 w = RO + rd * t;
+    float d = w.y - duneH(w.xz);
+    if (d < 0.003 * t) { hit = 1.0; break; }
+    t += max(d * 0.5, 0.004 * t);
+    if (t > 2500.0) break;
+  }
+  if (hit > 0.5) {
+    // one secant refinement
+    vec3 w = RO + rd * t; vec2 xz = w.xz;
+    float near = ss(140.0, 50.0, t);
+    vec3 pf = near > 0.0 ? prints(xz) : vec3(0.0);
+    float e = 0.012 + 0.003 * t;
+    float hc = near > 0.0 ? Hp(xz, t) : H(xz, t);
+    float hx = near > 0.0 ? Hp(xz + vec2(e, 0.0), t) : H(xz + vec2(e, 0.0), t);
+    float hz = near > 0.0 ? Hp(xz + vec2(0.0, e), t) : H(xz + vec2(0.0, e), t);
+    vec3 n = normalize(vec3(-(hx - hc) / e, 1.0, -(hz - hc) / e));
+    float dif = max(0.0, dot(n, md));
+    vec3 alb = vec3(0.21, 0.175, 0.135) * (0.88 + 0.24 * vfbm(xz * 0.9, 3));
+    col = alb * (vec3(0.05, 0.05, 0.065) * (0.5 + 0.5 * n.y) + vec3(1.6, 1.56, 1.48) * pow(dif, 1.2));
+    // the lit prints: warm light pooled in the pit, the rim catching it
+    vec3 gold = vec3(1.0, 0.62, 0.22);
+    float fl = 0.9 + 0.1 * sin(T * 2.3 + xz.y * 0.7);
+    col = mix(col, col * 0.6, pf.y * ss(0.0, 0.4, pf.x));
+    col += gold * (pf.x * 1.9 + pf.z * 0.45) * pf.y * fl * (0.7 + 0.3 * ss(4.0, 30.0, t));
+    // far prints are sub-pixel: add their light as a soft line along the path
+    float pd = abs(xz.x - pathX(xz.y));
+    float u = xz.y / (STEP * NPR), sx = min(u, 1.0 - u) * 2.0;
+    float lf = ss(sx - 0.03, sx + 0.01, ease_(ss(0.1, 0.8, A)) * 1.03) * step(0.0, u) * step(u, 1.0);
+    col += gold * lf * exp(-pd * pd / (2.0e-6 * t * t + 0.02)) * 0.35 * ss(40.0, 120.0, t);
+    float fog = 1.0 - exp(-t / 450.0);
+    col = mix(col, vec3(0.022, 0.025, 0.038), fog);
+  }
+  return col;
+}` };
