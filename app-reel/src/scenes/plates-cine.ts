@@ -818,3 +818,66 @@ vec3 shade(vec2 p) {
   col *= mix(1.0, 0.55, ss(80.0, -350.0, p.y) * ss(-700.0, -300.0, p.y));
   return col;
 }` };
+
+// 9 — كلا بل تكذبون بالدين. A clear sign in the night: the full moon with its great ring (the 22° halo)
+// standing over dark hills. Heavy cloud banks roll in from both sides and close over it until only a dull
+// glow is left behind them. Denial shown as covering over (التكذيب: the truth is there; it is covered).
+P.s9 = { note: 'cinematic: a moon halo over dark hills, cloud banks close over it from both sides', glsl: CINE_HEAD + /* glsl */ `
+const vec2 MOON = vec2(0.0, 300.0);
+// one cloud bank advancing from a side (side = -1 left, +1 right): returns (mask, lit)
+vec2 bank(vec2 p, float side, float prog) {
+  float front = side * mix(600.0, -280.0, prog);
+  vec2 cq = p * vec2(0.0012, 0.0015) + vec2(-side * L * 0.06, side * 3.0);
+  float big = vfbm(vec2(p.y * 0.0021, side * 5.0 + L * 0.05), 4);
+  float edge = front - side * (220.0 * (big - 0.5) + 140.0 * (vfbm(cq * 2.0, 4) - 0.5));
+  float inside = side < 0.0 ? edge - p.x : p.x - edge;
+  float m = ss(-40.0, 90.0, inside);
+  float dn = vfbm(cq, 5);
+  float dn2 = vfbm(cq + vec2(-side * 0.06, 0.03), 5);
+  float lit = clamp((dn - dn2) * 5.0 + 0.4, 0.0, 1.0);
+  // the leading edge is lumpy and catches more light
+  lit = mix(lit, 1.0, ss(160.0, 0.0, inside) * 0.5);
+  return vec2(m * (0.75 + 0.35 * dn), lit);
+}
+vec3 shade(vec2 p) {
+  float prog = ss(0.0, 0.8, A);
+  vec3 rd = camRay(p, vec3(0.0, 0.25, 1.0), 0.0, 1.3);
+  float pxA = 2.0 * tan(0.65) / 1152.0;
+  // sky
+  vec3 col = mix(vec3(0.012, 0.016, 0.03), vec3(0.004, 0.006, 0.014), ss(-400.0, 960.0, p.y));
+  col += skyStars(rd, pxA) * 0.6;
+  vec2 dm = p - MOON; float r = length(dm);
+  // moon and its glow
+  col += vec3(0.5, 0.55, 0.62) * 0.12 * exp(-r / 160.0) + vec3(0.3, 0.33, 0.4) * 0.05 * exp(-r / 600.0);
+  float disk = ss(34.0, 31.0, r);
+  float maria = 0.75 + 0.25 * vfbm(dm * 0.05 + 3.0, 4);
+  col = mix(col, vec3(1.3, 1.28, 1.2) * maria, disk);
+  // the 22° halo: a sharp reddish inner edge, a soft bluish outer fall-off, darker sky inside
+  float R = 470.0;
+  float inner = ss(R - 30.0, R - 6.0, r);
+  float halo = inner * exp(-max(r - R, 0.0) / 55.0);
+  vec3 hc = mix(vec3(0.36, 0.28, 0.24), vec3(0.3, 0.34, 0.44), ss(R - 6.0, R + 70.0, r));
+  col *= mix(0.75, 1.0, inner);
+  col += hc * halo * 0.11 * (0.85 + 0.15 * vfbm(vec2(atan(dm.y, dm.x) * 4.0, 1.0), 3));
+  // hills
+  float hx = p.x * 0.0012;
+  float hill = -720.0 + 90.0 * vfbm(vec2(hx * 2.0, 1.0), 4) + 60.0 * vfbm(vec2(hx * 6.0, 4.0), 3);
+  float hill2 = -790.0 + 70.0 * vfbm(vec2(hx * 3.0 + 9.0, 2.0), 4);
+  // clouds from both sides
+  vec2 bl = bank(p, -1.0, prog), br = bank(p, 1.0, prog);
+  float cl = clamp(max(bl.x, br.x), 0.0, 1.0);
+  float lit = (bl.x * bl.y + br.x * br.y) / max(bl.x + br.x, 0.001);
+  float near = exp(-r / 380.0);
+  vec3 cc = mix(vec3(0.008, 0.009, 0.014), vec3(0.026, 0.028, 0.036), lit);
+  cc += vec3(0.42, 0.43, 0.47) * near * lit * 0.4;
+  float edgeL = ss(0.0, 0.5, cl) * ss(1.0, 0.5, cl);
+  cc += vec3(0.7, 0.72, 0.76) * edgeL * exp(-r / 280.0) * 0.6;
+  col = mix(col, cc, cl);
+  // once closed: only a dull glow behind the deck
+  col += vec3(0.08, 0.085, 0.1) * exp(-r / 180.0) * ss(0.6, 1.0, cl) * ss(0.7, 1.0, prog);
+  // hills over everything
+  if (p.y < hill) col = vec3(0.006, 0.007, 0.01) + vec3(0.03, 0.032, 0.04) * exp(-(hill - p.y) / 8.0) * (1.0 - cl * 0.7);
+  if (p.y < hill2) col = vec3(0.003, 0.004, 0.006);
+  col *= mix(1.0, 0.7, ss(80.0, -350.0, p.y) * ss(-750.0, -300.0, p.y));
+  return col;
+}` };
