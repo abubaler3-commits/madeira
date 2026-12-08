@@ -20,6 +20,12 @@ float vn(vec2 x) { vec2 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(h21(i), h21(i + vec2(1.0, 0.0)), f.x), mix(h21(i + vec2(0.0, 1.0)), h21(i + vec2(1.0, 1.0)), f.x), f.y); }
 float vfbm(vec2 x, int o) { float s = 0.0, a = 0.5; for (int i = 0; i < 7; i++) { if (i >= o) break; s += a * vn(x); x = rot2(0.7) * x * 2.02 + 3.1; a *= 0.5; } return s; }
 float ridged(vec2 x, int o) { float s = 0.0, a = 0.5, w = 1.0; for (int i = 0; i < 7; i++) { if (i >= o) break; float n = 1.0 - abs(2.0 * vn(x) - 1.0); n *= n; s += a * n * w; w = clamp(n * 1.5, 0.0, 1.0); x = rot2(0.6) * x * 2.05 + 1.7; a *= 0.5; } return s; }
+// project a world point to screen px for a camera (ro, fw, vertical fov); dep = depth along the view axis
+vec2 projP(vec3 wp, vec3 ro, vec3 fw, float fovY, out float dep) {
+  vec3 f = normalize(fw), r = normalize(cross(vec3(0.0, 1.0, 0.0), f)), u = cross(f, r);
+  vec3 v = wp - ro; dep = dot(v, f);
+  return vec2(dot(v, r), dot(v, u)) / max(dep, 0.01) / tan(fovY * 0.5) * 960.0;
+}
 // stars on the sky sphere: crisp points, magnitude-weighted, slight colour
 vec3 skyStars(vec3 rd, float pxA) {
   vec3 acc = vec3(0.0);
@@ -254,6 +260,147 @@ vec3 shade(vec2 p) {
     // droplets thrown out of it
     float dr = pow(max(0.0, snoise((p - c) * 0.12 / max(k, 0.3) + vec2(fi * 7.0, -tau * 3.0))), 14.0);
     col += vec3(0.4) * dr * ss(1.6, 0.6, length(q)) * g;
+  }
+  return col;
+}` };
+
+// 2 — وإذا الكواكب انتثرت (تساقطت). Open sea at night, no land, a low camera; the sky full of clear constellations.
+// One by one the stars come loose and fall in long burning arcs into the sea, each strike a brief flash doubled in
+// the water; the sky behind them empties.
+P.s2 = { note: 'cinematic: over the open night sea the stars fall in arcs and the sky empties', glsl: CINE_HEAD + /* glsl */ `
+const float HOR = 150.0;
+vec3 fallers(vec2 p, float refl) {
+  vec3 acc = vec3(0.0);
+  for (int i = 0; i < 34; i++) {
+    float fi = float(i);
+    vec2 s0 = vec2((h21(vec2(fi, 1.0)) - 0.5) * 1000.0, HOR + 180.0 + 600.0 * h21(vec2(fi, 2.0)));
+    float t0 = D * (0.05 + 0.75 * h21(vec2(fi, 3.0)));
+    float dur = 0.5 + 0.5 * h21(vec2(fi, 4.0));
+    float u = clamp((L - t0) / dur, 0.0, 1.0);
+    float br = 0.5 + 1.4 * pow(h21(vec2(fi, 5.0)), 2.0);
+    vec3 tint = mix(vec3(0.8, 0.88, 1.1), vec3(1.2, 0.9, 0.6), h21(vec2(fi, 6.0)));
+    float vx = (h21(vec2(fi, 7.0)) - 0.5) * 300.0;
+    vec2 e = vec2(s0.x + vx, HOR);
+    vec2 pos = mix(s0, e, u * u) + vec2(0.0, 0.0);
+    if (L < t0) { // still in its place, twinkling
+      float d = length(p - s0);
+      acc += tint * br * (exp(-d * d / 3.0) * 1.4 + exp(-d / 9.0) * 0.05) * (0.85 + 0.15 * sin(T * 3.0 + fi));
+    } else if (u < 1.0) {
+      vec2 back = mix(s0, e, max(u - 0.45, 0.0) * max(u - 0.45, 0.0));
+      float ds = sdSegment(p, back, pos);
+      float al = clamp(dot(p - back, pos - back) / max(dot(pos - back, pos - back), 1.0), 0.0, 1.0);
+      acc += tint * br * (exp(-ds * ds / 3.0) * al * al * 1.8 + exp(-ds / 12.0) * al * 0.12);
+      float dh = length(p - pos); acc += vec3(1.4, 1.2, 0.9) * br * exp(-dh * dh / 6.0) * 1.5;
+    }
+    float since = L - t0 - dur;
+    if (since > 0.0 && since < 0.8) { // the strike on the water
+      float fl = exp(-since * 5.0);
+      vec2 q = (p - e) * vec2(2.2, 0.6);
+      acc += vec3(1.2, 0.95, 0.7) * br * fl * (exp(-dot(q, q) / 400.0) * 1.5 + exp(-length(q) / 90.0) * 0.2);
+    }
+  }
+  return acc;
+}
+vec3 skyAt(vec2 p, vec3 rd) {
+  float pxA = 2.0 * tan(0.65) / (1920.0 * 0.6);
+  float el = rd.y;
+  vec3 c = mix(vec3(0.012, 0.016, 0.03), vec3(0.0015, 0.002, 0.006), ss(0.0, 0.6, el));
+  c += vec3(0.02, 0.022, 0.03) * exp(-max(el, 0.0) * 10.0);
+  c += (milky(rd, normalize(vec3(-0.7, 0.35, -0.6)), pxA) + skyStars(rd, pxA)) * (1.0 - 0.85 * ease_(ss(0.15, 1.0, A)));
+  return c;
+}
+vec3 shade(vec2 p) {
+  vec3 fw = vec3(0.0, 0.04 * 1.0 + 0.03, 1.0);
+  vec3 rd = camRay(p, vec3(0.0, -0.11, 1.0), 0.0, 1.3);
+  float hor = 0.11 / tan(0.65) * 960.0; // screen y of the horizon
+  if (p.y >= hor) return skyAt(p, rd) + fallers(p - vec2(0.0, hor - HOR), 0.0);
+  float k = hor - p.y;
+  float z = 1.0 / max(-rd.y, 1e-3);
+  vec2 xz = rd.xz * z * 3.0;
+  vec2 w = vec2(vfbm(xz * 0.5 + vec2(T * 0.25, 0.0), 4), vfbm(xz * 0.5 + 7.0 - vec2(0.0, T * 0.2), 4)) - 0.5;
+  w += 0.6 * (vec2(vfbm(xz * 0.08 + T * 0.05, 3), vfbm(xz * 0.08 + 3.0, 3)) - 0.5);
+  vec3 n = normalize(vec3(w.x * 0.18, 1.0, w.y * 0.18));
+  vec3 rr = reflect(rd, n); rr.y = abs(rr.y) + 0.002;
+  float fres = 0.02 + 0.98 * pow(1.0 - max(dot(-rd, n), 0.0), 5.0);
+  vec2 mp = vec2(p.x + n.x * 160.0 * ss(0.0, 400.0, k), hor + k + n.z * 40.0);
+  vec3 refl = skyAt(mp, rr) + fallers(mp - vec2(0.0, hor - HOR), 1.0);
+  vec3 col = vec3(0.002, 0.003, 0.006) + refl * (0.15 + 0.85 * fres);
+  return col;
+}` };
+
+// 4 — وإذا القبور بعثرت (بُحثت / تُحرَّك فيخرج من فيها). A wide field at night, the moon low behind a far ridge.
+// The ground heaves in long rolls, splits and is turned over as by a plough no one drives; clods and dust are
+// thrown up into the moonlight and hang there, backlit. No graves, no bodies: only the earth giving up its contents.
+P.s4 = { note: 'cinematic: a moonlit field heaves and is turned over; clods and dust backlit', glsl: CINE_HEAD + /* glsl */ `
+vec3 RO; vec3 FW = vec3(0.0, -0.26, 1.0);
+float turned(vec2 xz) { // how far the turning has reached (a front moving away from the camera)
+  float thr = mix(0.0, 1.1, ease_(ss(0.03, 0.75, A)));
+  float n = vfbm(xz * vec2(0.25, 0.12) + 4.0, 4) * 0.75 + 0.25 * vfbm(xz * 0.8, 3);
+  return ss(1.0 - thr - 0.04, 1.0 - thr + 0.04, n);
+}
+float hf(vec2 xz) {
+  float tu = turned(xz);
+  float furrow = pow(abs(sin(xz.x * 1.3 + 3.0 * vfbm(xz * 0.08, 3))), 0.6);
+  float roll = sin(xz.y * 0.18 - T * 2.5) * 0.5 + 0.5;
+  return 0.15 * vfbm(xz * 0.4, 4) + tu * (0.0 * furrow * (0.6 + 0.6 * vfbm(xz * 0.3, 3)) + 0.5 * vfbm(xz * 1.5, 4) + 0.4 * roll * ss(0.2, 0.9, A));
+}
+vec3 skyC(vec3 rd) {
+  float el = rd.y; vec3 md = normalize(vec3(0.55, 0.3, 0.75));
+  float mg = max(dot(rd, md), 0.0);
+  vec3 c = mix(vec3(0.03, 0.035, 0.05), vec3(0.003, 0.004, 0.01), ss(0.0, 0.5, el));
+  c += vec3(0.25, 0.24, 0.22) * pow(mg, 120.0) * 0.4 + vec3(0.08, 0.08, 0.08) * pow(mg, 12.0) * 0.4;
+  c += skyStars(rd, 2.0 * tan(0.65) / 1152.0) * ss(0.95, 0.85, mg) * 0.6;
+  return c;
+}
+vec3 shade(vec2 p) {
+  RO = vec3(0.0, 1.5, -ease_(A) * 3.0);
+  vec3 rd = camRay(p, FW, 0.0, 1.3);
+  vec3 md = normalize(vec3(0.55, 0.3, 0.75));
+  vec3 col;
+  // the far ridge with the moon's glow behind it
+  float az = atan(rd.x, rd.z);
+  float ridge = atan(40.0 * ridged(vec2(az * 3.0, 4.0), 5) + 8.0 - RO.y, 1500.0);
+  if (rd.y > ridge) col = skyC(rd);
+  else if (rd.y > -0.0005) col = vec3(0.006, 0.007, 0.01) + vec3(0.06, 0.06, 0.06) * exp(-(ridge - rd.y) / 0.002) * pow(max(dot(rd, md), 0.0), 8.0);
+  else {
+    float t = RO.y / -rd.y; vec3 w = RO + rd * t; vec2 xz = w.xz;
+    float h = hf(xz), e = 0.05;
+    vec3 n = normalize(vec3(-(hf(xz + vec2(e, 0.0)) - h) / e, 1.0, -(hf(xz + vec2(0.0, e)) - h) / e));
+    float tu = turned(xz);
+    float clump = vfbm(xz * 6.0, 4);
+    vec3 alb = mix(vec3(0.12, 0.11, 0.10) * (0.6 + 0.8 * vfbm(xz * 2.5, 5)), vec3(0.085, 0.066, 0.05) * (0.35 + 1.3 * clump * clump), tu);
+    float dif = max(0.0, dot(n, md)), back = pow(max(0.0, 1.0 - n.y), 1.5);
+    col = alb * (vec3(0.03, 0.034, 0.05) + vec3(1.6, 1.55, 1.45) * pow(dif, 1.4)) + vec3(0.03) * back * tu;
+    col = mix(col, vec3(0.02, 0.022, 0.03), 1.0 - exp(-t / 300.0));
+  }
+  // dust: sheets lifted where the ground turns, backlit by the moon
+  float mg = pow(max(dot(rd, md), 0.0), 3.0);
+  float dz = 0.0;
+  for (int i = 0; i < 3; i++) {
+    float fi = float(i), zz = 8.0 + fi * 18.0;
+    float t = (zz - RO.z) / max(rd.z, 0.05); vec3 w = RO + rd * t;
+    float lift = turned(vec2(w.x, zz)) * ss(0.15, 0.6, A);
+    float dn = vfbm(vec2(w.x * 0.15, w.y * 0.3 - T * 0.8) + fi * 3.0, 5) * ss(4.0 + 2.0 * fi, 0.0, w.y) * ss(-0.5, 0.6, w.y);
+    float col_ = ss(0.55, 0.72, vfbm(vec2(w.x * 0.12, fi * 4.0 + floor(T * 0.0)), 3));
+    dz += dn * lift * col_ * 0.6;
+  }
+  col = mix(col, vec3(0.07, 0.068, 0.07) + vec3(0.3, 0.28, 0.26) * mg, clamp(dz, 0.0, 0.6));
+  // clods thrown up into the moonlight
+  for (int i = 0; i < 56; i++) {
+    float fi = float(i);
+    vec2 g0 = vec2((h21(vec2(fi, 1.0)) - 0.5) * 16.0, 3.5 + 40.0 * pow(h21(vec2(fi, 2.0)), 1.5));
+    float t0 = D * (0.1 + 0.8 * h21(vec2(fi, 3.0)));
+    if (turned(g0) < 0.5 || L < t0) continue;
+    float tau = L - t0, v = 3.0 + 4.5 * h21(vec2(fi, 4.0));
+    if (tau > 2.0 * v / 9.8) continue;
+    vec3 wp = vec3(g0.x + (h21(vec2(fi, 5.0)) - 0.5) * 2.0 * tau, v * tau - 4.9 * tau * tau, g0.y);
+    float dep; vec2 sp = projP(wp, RO, FW, 1.3, dep);
+    float rad = (0.04 + 0.11 * h21(vec2(fi, 6.0))) / dep / tan(0.65) * 960.0;
+    vec2 dq = p - sp; float an = atan(dq.y, dq.x) + tau * 3.0 * (h21(vec2(fi, 8.0)) - 0.5);
+    float d = length(dq) / (0.75 + 0.35 * vn(vec2(an * 1.6 + fi, fi)) + 0.15 * vn(vec2(an * 4.0, fi + 3.0)));
+    float m = ss(rad + 0.7, rad - 0.7, d);
+    vec2 lp = (p - sp) / max(rad, 0.5);
+    col = mix(col, vec3(0.012, 0.011, 0.01) + vec3(0.2, 0.19, 0.18) * ss(0.2, 1.0, dot(lp, normalize(vec2(0.55, 0.4)))), m);
   }
   return col;
 }` };
