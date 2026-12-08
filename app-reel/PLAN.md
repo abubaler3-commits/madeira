@@ -63,4 +63,4 @@ plate (`src/scenes/plates.ts`) and a new typography layer (`src/scenes/reel-ui.t
 
 ## Render
 `bun scripts/render.ts video --lang ar|da --q 0.6 ...` (q = plate resolution; text is always full res).
-Software GL here: about 0.4 s per frame → ~50 min per edition at 1 sample.
+Software GL here: about 0.4 s per frame → ~50 min per edition at 1 sample (both editions ~1.5–2 h).

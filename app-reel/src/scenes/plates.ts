@@ -3,6 +3,7 @@
 // returning linear HDR. Uniforms: T (song s), A (0..1 through the slot), L (s since slot start), D (slot length).
 // The art's focus sits in the upper half (p.y ≈ 150..450); the text lives below p.y ≈ -80 under a scrim.
 // Rules: no figures of any kind, no reused picture, one time of day per verse.
+import { P2 } from './plates2';
 export interface Plate { glsl: string; note: string }
 
 export const PLATE_HEAD = /* glsl */ `
@@ -185,6 +186,7 @@ vec3 shade(vec2 p) {
     col += heat(em * 0.9) * em * 2.4;
     col += vec3(0.4, 0.08, 0.02) * exp(-k / 60.0) * fire;
     col *= ss(0.0, 2.0, k) * 0.7 + 0.3;
+    col *= mix(0.3, 1.0, ss(-350.0, 150.0, p.y));
   }
   return col;
 }` };
@@ -250,8 +252,8 @@ P.s17 = { note: 'night settling over desert mesas; stars kindle', glsl: /* glsl 
 float butte(float x, float cx, float w, float H, float sd) {
   float d = abs(x - cx);
   float top = H + 10.0 * fbm(vec2(x * 0.03, sd), 3) - 25.0 * ss(w * 0.6, w, d);
-  float cliff = ss(w + 40.0 + 25.0 * fbm(vec2(x * 0.02, sd + 4.0), 2), w, d);
-  float talus = 0.38 * H * ss(w + 260.0, w + 20.0, d);
+  float cliff = ss(w + 70.0 + 35.0 * fbm(vec2(x * 0.02, sd + 4.0), 2), w - 10.0, d);
+  float talus = 0.45 * H * pow(ss(w + 300.0, w + 30.0, d), 1.6);
   return max(top * cliff, talus * (0.85 + 0.15 * fbm(vec2(x * 0.01, sd + 9.0), 2)));
 }
 float mesa(float x) {
@@ -384,4 +386,5 @@ vec3 shade(vec2 p) {
   return col;
 }` };
 
+Object.assign(P, P2);
 export const PLATES = P;
