@@ -1605,75 +1605,96 @@ vec3 shade(vec2 p) {
   return col;
 }` };
 
-// 14 — وإن الفجار لفي جحيم. Night, at the lip of a black chasm. At first only darkness and a faint red breath
-// from below; the camera tips forward and down, and far below rivers of molten rock move along the floor,
-// lighting the walls from beneath. Smoke climbs out of the depth.
-P.s14 = { note: 'cinematic: the camera tips over the edge of a black chasm; magma rivers far below', glsl: CINE_HEAD + /* glsl */ `
-#define A AW_
-
-const float DEP = 900.0;
-float W(vec3 p) { return 70.0 + 0.06 * -p.y + 45.0 * vfbm(vec2(p.y * 0.006, p.z * 0.004), 4) + 18.0 * vfbm(vec2(p.y * 0.03, p.z * 0.03) + 5.0, 3); }
-float map(vec3 p) {
-  float wall = W(p) - abs(p.x);
-  float d = min(max(p.y, wall), p.y + DEP);
-  return d;
-}
-float magma(vec2 xz, out float flow) {
-  vec2 q = xz * 0.006;
-  float n = vfbm(q + vec2(0.0, T * 0.03), 5);
-  float ch = 1.0 - abs(n - 0.5) * 2.0;
-  flow = vfbm(xz * 0.03 + vec2(0.0, -T * 0.6), 4);
-  return ss(0.82, 0.97, ch);
-}
+// 14 — وإن الفجار لفي جحيم (ثم ذكر ما يصير إليه الفجار من الجحيم والعذاب المقيم). Night on a barren plain under a low, smoky
+// sky. At «الفجار» a crowd of dark figures stands with bowed heads, seen from behind, faceless, before a broad edge;
+// at «لفي» the ground ahead of them cracks with red light and falls away; at «جحيم» a vast pit of fire opens below and
+// its flames rise into the sky; the crowd stands black against it.
+P.s14 = { note: 'cinematic: a bowed crowd from behind; the ground ahead falls away into a vast pit of fire', glsl: CINE_HEAD + /* glsl */ `
+const float F = 1983.0, HC = 4.2, HY = 560.0, ZE = 22.0;
 vec3 shade(vec2 p) {
-  AW_ = warpA(0.08, 1, 0.45, 3);
-  float tip = ease_(ss(0.08, 0.75, A));
-  vec3 ro = vec3(-30.0, 25.0, -40.0 + 30.0 * A);
-  vec3 fw = normalize(vec3(0.15, mix(-0.12, -2.2, tip), 1.0));
-  vec3 rd = camRay(p, fw, 0.0, 1.0);
-  vec3 col = vec3(0.006, 0.005, 0.008) + vec3(0.02, 0.015, 0.02) * ss(0.0, -0.3, -rd.y) * 0.0;
-  // night sky above the rim: very dark, a few stars, a red cast low
-  col += skyStars(rd, 2.0 * tan(0.5) / 1152.0) * 0.4 * ss(0.0, 0.2, rd.y);
-  float t = 1.0, hit = 0.0;
-  for (int i = 0; i < 110; i++) {
-    float d = map(ro + rd * t);
-    if (d < 0.002 * t) { hit = 1.0; break; }
-    t += d * 0.6;
-    if (t > 4000.0) break;
-  }
-  if (hit > 0.5) {
-    vec3 w = ro + rd * t;
-    vec2 e = vec2(0.5 + 0.001 * t, 0.0);
-    vec3 n = normalize(vec3(map(w + e.xyy) - map(w - e.xyy), map(w + e.yxy) - map(w - e.yxy), map(w + e.yyx) - map(w - e.yyx)));
-    float depth = clamp(-w.y / DEP, 0.0, 1.0);
-    if (w.y < -DEP + 2.0) {
-      float fl; float m = magma(w.xz, fl);
-      vec3 crust = vec3(0.02, 0.012, 0.01) * (0.5 + vfbm(w.xz * 0.05, 4));
-      vec3 hot = mix(vec3(1.4, 0.3, 0.04), vec3(2.6, 1.3, 0.35), ss(0.4, 0.8, fl));
-      col = mix(crust + vec3(0.25, 0.05, 0.01) * ss(0.5, 0.8, 1.0 - abs(vfbm(w.xz * 0.006, 5) - 0.5) * 2.0), hot * (0.7 + 0.5 * fl), m);
-    } else {
-      // rock walls: dark basalt, lit from below by the glow (stronger the deeper), with strata
-      float strata = 0.7 + 0.3 * vfbm(vec2(w.y * 0.08, w.z * 0.01), 3);
-      vec3 rock = vec3(0.05, 0.04, 0.035) * strata * (0.6 + 0.6 * vfbm(w.yz * 0.1, 4));
-      float up = max(-n.y, 0.0) * 0.6 + 0.4 * max(dot(n, normalize(vec3(-sign(w.x), -0.6, 0.0))), 0.0);
-      vec3 glow = vec3(1.2, 0.32, 0.06) * pow(depth, 3.0) * (0.25 + 0.9 * up);
-      col = rock * (0.03 + glow * 2.0) + rock * vec3(0.03, 0.03, 0.04) * max(n.y, 0.0);
+  float crowd = ss(WS[1] - 0.25, WS[1] + 0.35, L);
+  float crack = ss(WS[2] - 0.15, WS[2] + 0.35, L);
+  float fall = ease_(ss(WS[2] + 0.05, WS[3] + 0.35, L));
+  float fire = ease_(ss(WS[3] - 0.1, WS[3] + 0.9, L));
+  float zFront = mix(ZE, 150.0, fall);
+  float glow = 0.15 * crack + 0.85 * fire;
+  // sky: low smoke, lit from below by the fire as it rises
+  float hy = (p.y - HY) / 440.0;
+  vec3 col = mix(vec3(0.030, 0.022, 0.024), vec3(0.008, 0.008, 0.012), ss(0.0, 1.0, hy));
+  float sm = vfbm(vec2(p.x * 0.0022 + T * 0.01, p.y * 0.003 - T * 0.05), 5);
+  col += vec3(0.55, 0.16, 0.05) * glow * sm * sm * exp(-max(p.y - HY, 0.0) / 380.0) * 0.6;
+  // the plain, and beyond the edge the pit as it opens
+  float yFar = HY - F * HC / 150.0;
+  if (p.y < HY) {
+    float z = F * HC / (HY - p.y), X = p.x * z / F;
+    vec3 g = vec3(0.028, 0.024, 0.022) * (0.7 + 0.6 * vfbm(vec2(X, z) * 0.35, 4));
+    // dry cracked crust everywhere; beyond the edge the cracks begin to burn at «لفي»
+    float cr = ridged(vec2(X, z) * 0.22 + 3.0, 4);
+    float crk = ss(0.62, 0.8, cr);
+    g *= 1.0 - 0.4 * crk;
+    float beyond = ss(ZE - 1.0, ZE + 1.0, z);
+    g += vec3(1.0, 0.35, 0.08) * crk * crack * beyond * 0.6 * ss(zFront + 25.0, zFront, z);
+    // the ground glows faintly red toward the pit, then strongly
+    g += vec3(0.3, 0.06, 0.02) * glow * exp(-max(ZE - z, 0.0) / 8.0) * 0.6;
+    col = g;
+    // the pit: everything between the edge and the collapse front has fallen away
+    if (z > ZE && z < zFront) {
+      // the far wall, lit from the fire below; at the bottom the fire itself
+      float depth = (z - ZE) / max(zFront - ZE, 1.0);
+      float tur = vfbm(vec2(p.x * 0.004, p.y * 0.012 - T * 1.6), 5);
+      vec3 inner = mix(vec3(0.35, 0.05, 0.01), vec3(1.5, 0.65, 0.18), ss(0.35, 0.8, tur) * fire);
+      inner = mix(vec3(0.12, 0.02, 0.01) * crack, inner, fire);
+      col = inner * (0.6 + 0.6 * tur);
     }
-    // heat haze / smoke absorption with depth
-    col = mix(col, vec3(0.05, 0.015, 0.008), (1.0 - exp(-t / 2500.0)) * 0.5);
   }
-  // smoke climbing out of the depth: soft columns, lit red from below
-  float sm = 0.0;
-  for (int k = 0; k < 3; k++) {
-    float fk = float(k);
-    vec2 q = p * vec2(0.002, 0.0012) + vec2(fk * 3.1, -T * (0.05 + 0.02 * fk));
-    float n = vfbm(q + vfbm(q * 2.0 + fk, 3) * 0.6, 5);
-    sm += ss(0.5, 0.8, n) * (0.4 - 0.1 * fk);
+  // flames rising out of the pit at «جحيم», over its far rim and into the smoke
+  if (fire > 0.0 && p.y > HY - F * HC / ZE) {
+    float base = HY - F * HC / zFront;
+    float f1 = vfbm(vec2(p.x * 0.005, p.y * 0.006 - T * 1.4), 5);
+    float f2 = vfbm(vec2(p.x * 0.013 + 3.0, p.y * 0.01 - T * 2.2), 4);
+    float hgt = (120.0 + 300.0 * f1) * fire;
+    float m = ss(hgt, hgt * 0.3, p.y - base) * ss(0.25, 0.6, f2 + 0.3 * (1.0 - (p.y - base) / max(hgt, 1.0)));
+    vec3 fc = mix(vec3(0.6, 0.08, 0.02), vec3(1.6, 0.8, 0.25), ss(0.4, 0.9, f2) * ss(hgt, 0.0, p.y - base));
+    col = mix(col, fc, m * step(base - 20.0, p.y));
   }
-  vec3 smc = mix(vec3(0.03, 0.025, 0.025), vec3(0.3, 0.08, 0.03), ss(-960.0, 400.0, -p.y) * tip);
-  col = mix(col, smc, clamp(sm, 0.0, 0.7) * (0.35 + 0.4 * tip));
-  col *= mix(1.0, 0.65, ss(80.0, -350.0, p.y) * ss(-750.0, -300.0, p.y));
+  // embers rising
+  for (int i = 0; i < 40; i++) {
+    float fi = float(i);
+    float ph = fract(hash11(fi) + T * (0.08 + 0.1 * hash11(fi + 1.0)));
+    vec2 ep = vec2(-560.0 + 1120.0 * hash11(fi + 2.0) + 40.0 * sin(T * 1.3 + fi), HY - 160.0 + ph * 900.0);
+    col += vec3(1.4, 0.55, 0.15) * fire * (1.0 - ph) * exp(-dot(p - ep, p - ep) / 5.0);
+  }
+  // the crowd, seen from behind, heads bowed, far rows first
+  if (crowd > 0.0) {
+    for (int k = 8; k >= 0; k--) {
+      float fk = float(k);
+      float z = 7.5 + fk * 1.3 + 0.4 * hash11(fk * 3.1);
+      float sc = F / z, yb = HY - F * HC / z;
+      float ht = 1.7 * sc;
+      float qy = (p.y - yb) / ht;
+      if (qy < -0.05 || qy > 1.05) continue;
+      float X = p.x / sc, sp = 0.95;
+      float off = hash11(fk * 7.7) * sp;
+      float j0 = floor((X - off) / sp + 0.5);
+      for (int jj = -1; jj <= 1; jj++) {
+        float j = j0 + float(jj);
+        float hj = hash12(vec2(j, fk));
+        if (abs(j * sp) > 9.0 || hj < 0.12) continue;
+        float Xj = j * sp + off + 0.25 * (hj - 0.5);
+        float hs = 0.9 + 0.15 * hash11(hj * 31.0);
+        vec2 q = vec2((p.x - Xj * sc) / (ht * hs), (p.y - yb) / (ht * hs));
+        if (abs(q.x) > 0.4) continue;
+        float sway = 0.8 * sin(T * 0.8 + hj * 20.0);
+        float d = robeSD(q, sway, 0.75 + 0.25 * hj, 0.0);
+        float aa = ss(1.0 / (ht * hs), -1.0 / (ht * hs), d) * crowd;
+        vec3 fcol = vec3(0.012, 0.010, 0.010) * (0.8 + 0.4 * hj);
+        // rim of firelight round the heads and shoulders
+        fcol += vec3(1.0, 0.35, 0.08) * (0.02 + 0.08 * crack + 0.5 * fire) * ss(-0.015, 0.0, d) * ss(0.4, 0.9, q.y);
+        col = mix(col, fcol, aa);
+      }
+    }
+  }
+  col *= mix(1.0, 0.55, ss(80.0, -350.0, p.y) * ss(-750.0, -300.0, p.y));
   return col;
-}
-#undef A
-` };
+}` };
+
