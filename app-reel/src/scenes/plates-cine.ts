@@ -1954,7 +1954,133 @@ vec3 shade(vec2 p) {
   return col;
 }` };
 
-//@@17-19
+// 17 — وما أدراك ما يوم الدين (تعظيم لشأن يوم القيامة). No people: magnitude. Close over the curve of the Earth, its thin
+// blue air at the rim, the sun about to rise along its edge. The camera draws back and back: the whole world becomes a
+// small sphere hung in the dark. What is the Day of Judgement, beside which this is small.
+P.s17 = { note: 'cinematic (new style): drawing back from the curve of the Earth until it is a small sphere in the dark', glsl: CINE_HEAD + /* glsl */ `
+const vec3 SUNV = vec3(0.86, 0.18, 0.47);
+float land(vec3 n) { return fbm(n * 1.6 + 2.0, 5) + 0.15 * fbm(n * 6.0, 3); }
+vec3 shade(vec2 p) {
+  float back = ease_(ss(-0.2, D + 0.3, L));
+  float dist = mix(1.45, 11.0, back * back * 0.6 + back * 0.4);
+  vec3 sv = normalize(SUNV);
+  vec3 ro = vec3(0.0, 0.0, -dist);
+  vec3 ta = mix(vec3(0.25, 0.95, 0.0), vec3(0.0, 0.0, 0.0), ss(0.0, 0.6, back));
+  vec2 pp = p - vec2(0.0, mix(0.0, 350.0, ss(0.0, 0.7, back)));
+  vec3 rd = camRay(pp, ta - ro, 0.0, 0.75);
+  float pxA = 0.75 / 1920.0;
+  vec3 col = skyStars(rd, pxA * 1.4) * 0.6 + milky(rd, normalize(vec3(0.3, 0.8, -0.5)), pxA) * 1.2;
+  // the planet
+  float b = dot(ro, rd), c = dot(ro, ro) - 1.0, h = b * b - c;
+  float tmin = -b; vec3 cp = ro + rd * tmin; float dmin = length(cp);
+  if (h > 0.0 && -b - sqrt(h) > 0.0) {
+    float t = -b - sqrt(h);
+    vec3 n = normalize(ro + rd * t);
+    // slow turning of the globe
+    vec3 nr = n; nr.xz = rot2(T * 0.01) * nr.xz;
+    float lnd = land(nr);
+    float isL = ss(-0.02, 0.03, lnd) * (1.0 - ss(0.82, 0.95, abs(nr.y)));
+    float ice = ss(0.78, 0.9, abs(nr.y) + 0.1 * lnd);
+    float ndl = dot(n, sv);
+    float day = ss(-0.08, 0.12, ndl);
+    vec3 ocean = vec3(0.01, 0.035, 0.09);
+    vec3 ground = mix(vec3(0.07, 0.10, 0.04), vec3(0.28, 0.22, 0.13), ss(0.05, 0.35, lnd + 0.15 * fbm(nr * 8.0, 2)));
+    vec3 alb = mix(ocean, ground, isL);
+    alb = mix(alb, vec3(0.8, 0.85, 0.9), ice);
+    float cl = ss(0.05, 0.45, fbm(nr * 3.2 + vec3(T * 0.004, 0.0, 0.0), 5) + 0.25 * fbm(nr * 9.0, 3));
+    alb = mix(alb, vec3(0.85, 0.87, 0.9), cl * 0.85);
+    vec3 cc = alb * max(ndl, 0.0) * 1.6 * day;
+    // the sun's glint on the ocean
+    vec3 hv = normalize(sv - rd);
+    cc += vec3(1.0, 0.85, 0.6) * pow(max(dot(n, hv), 0.0), 60.0) * (1.0 - isL) * (1.0 - cl) * day * 1.5;
+    // the night side: the lights of towns along the coasts and rivers, faint
+    float towns = ss(0.75, 0.95, vn(nr.xy * 180.0 + nr.z * 90.0)) * isL * ss(0.1, 0.35, lnd) * (1.0 - cl * 0.8);
+    // the air seen from above: blue haze on the lit face, thicker toward the rim
+    float mu = max(dot(n, -rd), 0.0);
+    cc = mix(cc, vec3(0.3, 0.5, 0.95) * day * 0.6, (1.0 - mu) * 0.55 * day + 0.06);
+    col = cc;
+    col += mix(vec3(1.0, 0.45, 0.15), vec3(0.35, 0.6, 1.0), ss(-0.1, 0.35, ndl)) * pow(1.0 - mu, 6.0) * ss(-0.3, 0.1, ndl) * 0.8;
+  }
+  // the rim of the atmosphere: a thin luminous band, blue where the sun reaches, warm at the terminator
+  float alt = dmin - 1.0;
+  float facing = dot(normalize(cp), sv);
+  bool hitP = h > 0.0 && -b - sqrt(h) > 0.0;
+  float band = hitP ? 0.0 : exp(-max(alt, 0.0) / 0.014) * step(0.0, tmin);
+  vec3 rimC = mix(vec3(1.0, 0.45, 0.15), vec3(0.35, 0.6, 1.0), ss(-0.1, 0.35, facing));
+  col += rimC * band * ss(-0.35, 0.15, facing) * 1.3;
+  // the sun itself, just breaking the rim
+  float sd = max(dot(rd, sv), 0.0);
+  col += vec3(1.0, 0.85, 0.65) * (pow(sd, 3000.0) * 8.0 + pow(sd, 200.0) * 0.4) * (h > 0.0 && -b - sqrt(h) > 0.0 ? 0.0 : 1.0);
+  col = col / (1.0 + 0.3 * col);
+  col *= mix(1.0, 0.5, ss(80.0, -350.0, p.y) * ss(-750.0, -300.0, p.y));
+  return col;
+}` };
+
+// 18 — ثم ما أدراك ما يوم الدين (ثم أكده). The question again, stronger: the scale again, far greater. A spiral galaxy fills
+// the frame, its arms of blue stars, its dust lanes, its warm core. The camera draws back without stopping: the galaxy
+// becomes one among many, then one among countless; at «يوم الدين» the deep field of galaxies fills everything.
+P.s18 = { note: 'cinematic (new style): from one spiral galaxy back to a deep field of countless galaxies', glsl: CINE_HEAD + /* glsl */ `
+vec3 galaxy(vec2 q, float r0, float ang, float tiltc, float seed, float pxs) {
+  // q relative to the centre, r0 the radius; a tilted disc with arms, lanes, a core
+  q = rot2(ang) * q; q.y /= tiltc;
+  float r = length(q) / r0, a = atan(q.y, q.x);
+  if (r > 1.6) return vec3(0.0);
+  float wind = 2.6 + 1.2 * hash11(seed);
+  float arms = 0.5 + 0.5 * cos(2.0 * (a - log(r + 0.02) * wind) + seed);
+  arms = pow(arms, 3.0);
+  float detail = pxs < 0.02 ? vfbm(q / r0 * 9.0 + seed, 4) : 0.5;
+  float disc = exp(-r / 0.28);
+  float core = exp(-r * r / 0.006) * 1.6 + exp(-r / 0.09) * 0.6;
+  float lanes = pxs < 0.02 ? ss(0.55, 0.75, vfbm(vec2(a * 3.0 - log(r + 0.02) * wind * 3.0, r * 6.0) + seed, 4)) * arms : 0.0;
+  vec3 c = vec3(1.0, 0.78, 0.5) * core;
+  c += vec3(0.55, 0.65, 1.0) * disc * (0.25 + 1.6 * arms * (0.6 + 0.8 * detail)) * (1.0 - 0.7 * lanes);
+  c += vec3(1.0, 0.45, 0.6) * disc * arms * ss(0.72, 0.85, detail) * 1.2;
+  c *= 1.0 - 0.65 * lanes * ss(0.05, 0.3, r);
+  return c * ss(1.6, 1.0, r);
+}
+vec3 field(vec2 q, float S) {
+  // the deep field: galaxies of every size and shape, laid in cells at several scales
+  vec3 c = vec3(0.0);
+  for (int l = 0; l < 3; l++) {
+    float cs = 70.0 * pow(3.2, float(l));
+    vec2 g = q / cs; vec2 gi = floor(g);
+    for (int j = 0; j < 4; j++) {
+      vec2 o = vec2(float(j / 2), float(j - 2 * (j / 2))) - 0.5 + step(0.5, fract(g)) - 0.5;
+      vec2 ci = gi + o;
+      float h = hash12(ci + float(l) * 17.0);
+      if (h > 0.55) continue;
+      vec2 cpos = (ci + 0.2 + 0.6 * hash22(ci + float(l) * 5.0)) * cs;
+      float rr = cs * (0.06 + 0.12 * hash12(ci + 3.0)) * (l == 0 ? 0.7 : 1.0);
+      if (length(q - cpos) > rr * 1.7) continue;
+      float kind = hash12(ci + 9.0);
+      float pxs = 1.0 / (rr * S);
+      vec3 gc;
+      if (kind < 0.55) gc = galaxy(q - cpos, rr, hash12(ci + 4.0) * 6.28, 0.25 + 0.75 * hash12(ci + 6.0), h * 40.0, pxs);
+      else { vec2 e = rot2(hash12(ci + 4.0) * 6.28) * (q - cpos); e.y /= 0.4 + 0.6 * hash12(ci + 7.0); float rd = length(e) / rr; gc = vec3(1.0, 0.8, 0.55) * (exp(-rd * rd * 6.0) * 1.2 + exp(-rd * 3.0) * 0.3) * ss(1.6, 1.0, rd); }
+      c += gc * (0.5 + 0.8 * hash12(ci + 8.0));
+    }
+  }
+  return c;
+}
+vec3 shade(vec2 p) {
+  float A = ss(0.0, D, L);
+  float S = exp(mix(0.0, 4.2, ease_(A) * 0.6 + A * 0.4));           // the zoom: S grows ~65×
+  float stp = ss(WS[4] - 0.2, WS[5] + 0.6, L);
+  vec2 pp = (p - vec2(0.0, 330.0));
+  vec2 q = pp * S / 60.0;                                             // world units: the main galaxy has radius 15
+  q = rot2(0.15 * A) * q;
+  vec3 col = vec3(0.0);
+  // the near foreground stars of our own galaxy, thinning away
+  col += stars(p * 1.0, 1.0) * 0.25 * (1.0 - ss(0.0, 0.35, A));
+  col += galaxy(q, 15.0, 0.6, 0.55, 2.0, 1.0 / (15.0 * 60.0 / S));
+  col += field(q + vec2(400.0, 300.0), 60.0 / S) * ss(0.05, 0.3, A) * (0.8 + 0.5 * stp);
+  col *= 0.75;
+  col = col / (1.0 + 0.35 * col);
+  col *= mix(1.0, 0.5, ss(80.0, -350.0, p.y) * ss(-750.0, -300.0, p.y));
+  return col;
+}` };
+
+//@@19
 
 // INTRO — نور الهداية. Night in the desert, deep and still under the stars. On the sand close to us stands an old brass
 // oil lamp, cold. A spark; the wick catches; the small flame steadies and its light spreads out over the ripples of the
