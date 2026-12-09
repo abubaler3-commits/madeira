@@ -2384,3 +2384,131 @@ vec3 shade(vec2 p) {
   col *= mix(1.0, 0.6, ss(80.0, -350.0, p.y) * ss(-750.0, -300.0, p.y));
   return col;
 }` };
+
+// ════════ new style, round 3: intro, basmala, 1–12, outro ════════
+
+// INTRO — نور الهداية. First light: high on a peak above a sea of cloud before sunrise. The sun's rim comes up over the far
+// edge of the cloud; its light runs out across the cloud tops toward us, gilding them; a few dark summits stand out of it.
+P.intro = { note: 'cinematic (new style): above a sea of cloud, the sun rises and its light runs across the cloud tops', glsl: CINE_HEAD + /* glsl */ `
+vec3 SUND; float RISE;
+float billowI(vec2 x) { float s = 0.0, a = 0.5; for (int i = 0; i < 5; i++) { s += a * (1.0 - abs(2.0 * vn(x) - 1.0)); x = rot2(0.7) * x * 2.03 + 3.1; a *= 0.5; } return s; }
+float cloudH(vec2 xz) { return 2.6 * billowI(xz * 0.035 + vec2(T * 0.004, 0.0)) + 0.35 * billowI(xz * 0.2); }
+float peaksH(vec2 xz) { return 16.0 * pow(ridged(xz * 0.006 + 3.0, 5), 4.0) - 2.5 + (xz.y < 60.0 ? -100.0 : 0.0); }
+vec3 skyI(vec3 rd) {
+  float el = rd.y;
+  vec3 c = mix(vec3(1.0, 0.58, 0.3), vec3(0.22, 0.26, 0.48), ss(0.0, 0.22, el));
+  c = mix(c, vec3(0.07, 0.1, 0.22), ss(0.2, 0.8, el));
+  float sg = max(dot(rd, SUND), 0.0);
+  c += vec3(1.0, 0.6, 0.3) * (0.5 * pow(sg, 10.0) + 0.8 * pow(sg, 120.0)) * (0.4 + 0.6 * RISE);
+  c += vec3(3.0, 2.4, 1.6) * ss(0.99975, 0.99985, sg) * RISE;
+  return c;
+}
+vec3 shade(vec2 p) {
+  RISE = ease_(ss(0.3, 2.6, L));
+  SUND = normalize(vec3(0.0, mix(-0.012, 0.02, RISE), 1.0));
+  vec3 ro = vec3(0.0, 5.5, T * 0.4);
+  vec2 pp = p - vec2(0.0, 380.0);
+  vec3 rd = camRay(pp, vec3(0.0, -0.06, 1.0), 0.0, 0.8);
+  vec3 col = skyI(rd);
+  // march the cloud deck and the summits through it
+  float t = 0.5; bool hit = false; float hm = 0.0;
+  for (int i = 0; i < 70; i++) {
+    vec3 x = ro + rd * t;
+    float hc = cloudH(x.xz), hp = peaksH(x.xz);
+    float h = max(hc, hp);
+    float d = x.y - h;
+    if (d < 0.002 * t) { hit = true; hm = hp > hc ? 1.0 : 0.0; break; }
+    t += max(d * 0.6, 0.02 + 0.01 * t);
+    if (t > 400.0) break;
+  }
+  if (hit) {
+    vec3 x = ro + rd * t; vec2 e = vec2(0.03 + 0.002 * t, 0.0);
+    float h0 = max(cloudH(x.xz), peaksH(x.xz));
+    vec3 n = normalize(vec3(h0 - max(cloudH(x.xz + e), peaksH(x.xz + e)), e.x, h0 - max(cloudH(x.xz + e.yx), peaksH(x.xz + e.yx))));
+    // the light front: the sun's light runs across the cloud from the far edge toward us
+    float front = ss(0.0, 1.0, (x.z - ro.z) / 250.0 + RISE * 1.4 - 0.5);
+    float sunL = max(dot(n, normalize(SUND + vec3(0.0, 0.08, 0.0))), 0.0);
+    vec3 c;
+    if (hm > 0.5) c = vec3(0.02, 0.02, 0.03) + vec3(0.9, 0.45, 0.2) * 0.3 * sunL * front;
+    else {
+      c = vec3(0.07, 0.08, 0.15) * (0.4 + 0.6 * n.y);
+      c += vec3(1.0, 0.62, 0.34) * pow(sunL, 1.5) * 1.6 * front;
+      c += vec3(1.0, 0.65, 0.4) * 0.3 * front * ss(1.6, 2.4, cloudH(x.xz));
+      c += vec3(1.0, 0.6, 0.3) * 0.25 * front * pow(1.0 - max(n.y, 0.0), 2.0);
+    }
+    c = mix(c, vec3(0.8, 0.5, 0.32) * (0.4 + 0.6 * RISE), 1.0 - exp(-t / 1200.0));
+    col = c;
+  }
+  col = pow(col, vec3(1.15)) * 0.85;
+  col *= mix(1.0, 0.55, ss(80.0, -350.0, p.y) * ss(-750.0, -300.0, p.y));
+  return col;
+}` };
+
+// BASMALA — بسم الله الرحمن الرحيم. Macro at dawn: a broad green leaf, four drops of dew along its central vein, the world
+// behind soft and out of focus. With each word, one more drop catches the first sun and kindles: four words, four drops.
+P.basmala = { note: 'cinematic (new style): macro of dew on a leaf; one drop kindles with each word of the basmala', glsl: CINE_HEAD + /* glsl */ `
+vec3 bokehBG(vec2 p) {
+  vec3 c = mix(vec3(0.02, 0.04, 0.02), vec3(0.30, 0.26, 0.14), ss(-600.0, 1000.0, p.y + 0.3 * p.x));
+  for (int i = 0; i < 18; i++) {
+    float fi = float(i);
+    vec2 bc = vec2((hash11(fi * 3.3) - 0.5) * 1300.0, (hash11(fi * 7.9) - 0.2) * 1700.0);
+    float r = 50.0 + 90.0 * hash11(fi * 1.7);
+    float d = length(p - bc) - r;
+    c += mix(vec3(0.5, 0.55, 0.25), vec3(1.0, 0.8, 0.45), hash11(fi * 5.0)) * 0.12 * ss(4.0, -4.0, d) * (0.7 + 0.3 * ss(-r, 0.0, d));
+  }
+  return c;
+}
+vec3 shade(vec2 p) {
+  vec2 pp = p - vec2(0.0, 300.0);
+  // slow push in
+  pp /= 1.0 + 0.06 * L;
+  vec3 col = bokehBG(p);
+  // the leaf: a broad blade lying diagonally, its midrib and side veins, light coming through it
+  vec2 q = rot2(-0.42) * pp;
+  float w = 520.0 * sqrt(max(1.0 - pow(q.x / 1100.0, 2.0), 0.0));
+  float leaf = abs(q.y + 0.00008 * q.x * q.x) - w;
+  float lm = ss(2.0, -2.0, leaf);
+  if (lm > 0.0) {
+    float qy = q.y + 0.00008 * q.x * q.x;
+    float mid = abs(qy);
+    float side = abs(fract((q.x - abs(qy) * 0.9) / 95.0) - 0.5) * 95.0;
+    float veins = ss(6.0, 0.0, mid) + 0.5 * ss(2.5, 0.0, side) * ss(10.0, 30.0, mid);
+    float cells = vfbm(q * 0.012, 4);
+    vec3 lc = mix(vec3(0.02, 0.06, 0.012), vec3(0.16, 0.30, 0.05), cells * 0.5 + 0.5 * ss(-w, w * 0.6, qy)) * (0.6 + 0.6 * ss(-900.0, 600.0, q.x));
+    lc += vec3(0.45, 0.55, 0.18) * 0.18 * veins;
+    lc *= 0.8 + 0.25 * ss(0.0, w, mid);
+    col = mix(col, lc, lm);
+  }
+  // the four drops along the midrib; drop k kindles at word k
+  for (int k = 0; k < 4; k++) {
+    float fk = float(k);
+    vec2 dc0 = vec2(-420.0 + 290.0 * fk, 0.00008 * pow(-420.0 + 290.0 * fk, 2.0) * -1.0 + 6.0);
+    vec2 dc = rot2(0.42) * dc0;
+    float R = 62.0 + 18.0 * hash11(fk * 3.0);
+    vec2 v = (pp - dc) / R;
+    float r = length(v);
+    float on = ss(WS[k] - 0.05, WS[k] + 0.25, L);
+    // shadow of the drop on the leaf
+    col *= 1.0 - 0.35 * ss(1.25, 0.9, length(v - vec2(0.18, -0.22)));
+    if (r < 1.0) {
+      float z = sqrt(1.0 - r * r);
+      // the world seen through the drop: refracted, flipped, brighter
+      vec3 inside = bokehBG(dc * vec2(1.0, 1.0) - v * R * 3.5) * 1.4;
+      inside = mix(inside, vec3(0.25, 0.4, 0.12), 0.25);
+      vec3 c = inside * (0.55 + 0.45 * z);
+      c *= mix(0.4, 1.0, ss(0.98, 0.7, r));                     // dark rim
+      c += vec3(1.0, 0.95, 0.85) * 0.9 * exp(-length(v - vec2(-0.32, 0.38)) * 9.0);   // the window highlight
+      // the kindling: the sun caught in the drop, a warm caustic at its foot
+      c += vec3(1.0, 0.75, 0.4) * on * (0.6 * exp(-length(v - vec2(0.2, -0.45)) * 5.0) + 0.25 * z);
+      col = mix(col, c, ss(1.0, 0.96, r));
+    }
+    // the sparkle: a small star of light on the drop's crown
+    vec2 sp = pp - (dc + vec2(-0.32, 0.38) * R);
+    float star = (exp(-abs(sp.x) / 2.0) * exp(-abs(sp.y) / 60.0) + exp(-abs(sp.y) / 2.0) * exp(-abs(sp.x) / 60.0)) * 0.5 + exp(-length(sp) / 8.0);
+    col += vec3(1.0, 0.9, 0.7) * star * on * (0.8 + 0.2 * sin(T * 6.0 + fk));
+    col += vec3(1.0, 0.75, 0.4) * on * 0.12 * exp(-length(pp - dc) / 160.0);
+  }
+  col *= 0.85;
+  col *= mix(1.0, 0.5, ss(80.0, -350.0, p.y) * ss(-750.0, -300.0, p.y));
+  return col;
+}` };
