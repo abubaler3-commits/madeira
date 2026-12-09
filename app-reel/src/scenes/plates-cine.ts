@@ -432,114 +432,130 @@ vec3 shade(vec2 p) {
 #undef A
 ` };
 
-// 5 — علمت نفس ما قدمت وأخرت. Moonlit dunes seen from a crest. One line of footprints runs from beside the camera
-// down the slope, across the valley and over the next crests to the horizon. The prints light in gold from both
-// ends at once, the nearest and the farthest, toward the middle, until the whole road is visible: what was sent
-// ahead and what was left behind.
-P.s5 = { note: 'cinematic: a line of footprints across moonlit dunes lights up from both ends', glsl: CINE_HEAD + /* glsl */ `
-vec3 RO; vec3 FW = vec3(0.0, -0.3, 1.0);
-const vec3 MD = vec3(-0.88, 0.3, 0.25);
-float pathX(float z) { return 3.0 * sin(z * 0.02 + 0.6) + 14.0 * ss(10.0, 60.0, z) * (1.0 - 0.6 * ss(60.0, 160.0, z)) + 10.0 * (vfbm(vec2(z * 0.006, 2.0), 3) - 0.5); }
-float duneH(vec2 xz) {
-  float w = xz.y * 0.045 + 2.6 * vfbm(xz * 0.006, 3) + xz.x * 0.03;
-  float s = fract(w / 6.2831 + 0.25);
-  // gentle windward slope, steeper lee face, rounded crest
-  float up = ss(0.0, 0.78, s), dn = ss(1.0, 0.8, s);
-  float crest = up * dn;
-  crest = crest * crest * (3.0 - 2.0 * crest);
-  float mound = 16.0 * exp(-dot(xz - vec2(0.0, -6.0), xz - vec2(0.0, -6.0)) / 900.0);
-  return mound + 7.0 * crest * (0.75 + 0.5 * vfbm(xz * 0.01 + 3.0, 2)) * ss(20.0, 70.0, length(xz));
+// 5 — علمت نفس ما قدمت وأخرت. Night on a steep mountain face, low cloud filling the valley below. A switchback
+// path zigzags up the face from beneath us to the ridge. No one walks it. At «قدمت» small lamps along the path
+// ahead, from the middle up to the ridge, catch light one after another: what was sent ahead. At «وأخرت» the
+// lamps behind, from the middle back down to our feet, light in turn: what was left behind. Both stay lit;
+// the whole road is seen at once.
+P.s5 = { note: 'cinematic: a switchback mountain path at night; lamps light ahead at قدمت, behind at وأخرت', glsl: CINE_HEAD + /* glsl */ `
+const float SLOPE = 0.84, Z0 = 300.0, Y0 = -150.0, ZR = 885.0;
+// the switchbacks on the slope, in (x across, z up the slope) metres
+vec2 PP(int k) {
+  float z = 330.0 + float(k) * 75.0;
+  float sx = (k - (k / 2) * 2) == 0 ? -1.0 : 1.0;
+  return vec2(sx * (55.0 + 0.1 * (z - 300.0)) + 14.0 * (hash11(float(k) * 3.7) - 0.5), z + 10.0 * (hash11(float(k) + 9.0) - 0.5));
 }
-float ripples(vec2 xz, float t) {
-  float r = sin(xz.y * 7.0 + xz.x * 2.0 + 6.0 * vfbm(xz * 0.35, 3));
-  return (0.008 * r + 0.006 * vfbm(xz * 2.0, 2)) * ss(60.0, 8.0, t) * (0.4 + 0.6 * vfbm(xz * 0.15 + 9.0, 2));
+const int NK = 8;
+float slopeY(vec2 xz) {
+  // gullies running down the fall line, buttresses between them, ledges, scree grain
+  float g = ridged(vec2(xz.x * 0.012, xz.y * 0.003) + 3.0, 5);
+  return SLOPE * (xz.y - Z0) + Y0 - 26.0 * g + 14.0 * (vfbm(xz * 0.01, 4) - 0.5) + 1.5 * vfbm(xz * 0.12, 3);
 }
-const float STEP = 0.74;
-const float NPR = 330.0;
-// what was sent ahead (the far half) lights at «قدمت», from the horizon back toward the middle;
-// what was left behind (the near half) lights at «وأخرت», from our feet forward. Both stay lit.
-float lit5(float u) {
-  float ahead = ease_(clamp((L - WS[3] + 0.1) / max(WS[4] - WS[3], 0.4), 0.0, 1.0));
-  float behind = ease_(clamp((L - WS[4] + 0.1) / max(WE[4] - WS[4] + 0.3, 0.5), 0.0, 1.0));
-  float sa = (1.0 - u) * 2.0, sb = u * 2.0;
-  return u > 0.5 ? ss(sa - 0.04, sa + 0.01, ahead * 1.04) : ss(sb - 0.04, sb + 0.01, behind * 1.04);
-}
-// footprint field for the print nearest xz: (depth 0..1, lit 0..1, rim 0..1)
-vec3 prints(vec2 xz) {
-  float i = floor(xz.y / STEP + 0.5);
-  vec3 r = vec3(0.0);
-  for (int k = -1; k <= 1; k++) {
-    float j = i + float(k);
-    if (j < 0.0 || j > NPR) continue;
-    float z = j * STEP, side = mod(j, 2.0) < 0.5 ? -1.0 : 1.0;
-    float dx = pathX(z + 0.5) - pathX(z - 0.5);
-    vec2 dir = normalize(vec2(dx, 1.0)), nrm = vec2(dir.y, -dir.x);
-    vec2 c = vec2(pathX(z), z) + nrm * side * 0.13 + vec2(hash11(j) - 0.5, hash11(j + 7.0) - 0.5) * 0.05;
-    vec2 q = xz - c; q = vec2(dot(q, nrm), dot(q, dir));
-    // a foot: heel and ball as two soft ovals, sunk into the sand with a pushed-up rim
-    float heel = length((q - vec2(0.0, -0.08)) / vec2(0.045, 0.06));
-    float ball = length((q - vec2(side * 0.01, 0.07)) / vec2(0.055, 0.075));
-    float d = min(heel, ball) + 0.15 * (vn(q * 60.0 + j) - 0.5);
-    float pit = ss(1.15, 0.6, d), rim = ss(0.9, 1.25, d) * ss(1.9, 1.25, d);
-    float u = j / NPR;
-    float l = lit5(u);
-    if (pit + rim > r.x + r.z) r = vec3(pit, l, rim);
-  }
-  return r;
-}
-float H(vec2 xz, float t) { return duneH(xz) + ripples(xz, t); }
-float Hp(vec2 xz, float t) { vec3 f = prints(xz); return H(xz, t) - 0.035 * f.x + 0.012 * f.z; }
-vec3 skyC(vec3 rd) {
-  vec3 md = normalize(MD);
-  vec3 c = mix(vec3(0.03, 0.034, 0.05), vec3(0.004, 0.005, 0.012), ss(0.0, 0.45, rd.y));
-  float mg = max(dot(rd, md), 0.0);
-  c += vec3(0.12, 0.12, 0.13) * pow(mg, 8.0) * 0.4;
-  float pxA = 2.0 * tan(0.65) / 1152.0;
-  c += skyStars(rd, pxA) * 0.7 * ss(0.97, 0.8, mg);
-  c += milky(rd, normalize(vec3(0.5, 0.45, -0.6)), pxA) * 0.9;
-  return c;
+// lamp lighting time for arc fraction s (0 at our feet, 1 at the ridge); 0..1
+float lampOn(float s) {
+  float ahead = ss(0.0, 0.18, L - (WS[3] - 0.05 + 0.75 * (s - 0.5) / 0.5)) * step(0.5, s);
+  float behind = ss(0.0, 0.18, L - (WS[4] - 0.05 + 0.85 * (0.5 - s) / 0.5)) * step(s, 0.5);
+  return max(ahead, behind);
 }
 vec3 shade(vec2 p) {
-  RO = vec3(pathX(-1.0) + 0.45, 0.0, -1.0 + 3.0 * ease_(A));
-  RO.y = duneH(RO.xz) + 1.7;
-  vec3 rd = camRay(p, FW, 0.0, 1.3);
-  vec3 md = normalize(MD);
-  vec3 col = skyC(rd);
-  // march the dune heightfield
-  float t = 0.5, hit = 0.0;
-  for (int k = 0; k < 90; k++) {
-    vec3 w = RO + rd * t;
-    float d = w.y - duneH(w.xz);
-    if (d < 0.003 * t) { hit = 1.0; break; }
-    t += max(d * 0.5, 0.004 * t);
-    if (t > 2500.0) break;
+  // total path length
+  float tot = 0.0;
+  for (int k = 0; k < NK - 1; k++) tot += length(PP(k + 1) - PP(k));
+  float drift = ease_(ss(0.0, D, L));
+  vec3 ro = vec3(6.0 - 12.0 * drift, 0.0, 10.0 * drift);
+  vec3 fw = vec3(0.0, 0.03, 1.0);
+  float fov = 0.95;
+  vec3 rd = camRay(p, fw, 0.0, fov);
+  float pxA = tan(fov * 0.5) / 960.0;
+  // sky over the ridge: deep blue night, cloud lit faintly from below by the valley
+  vec3 col = mix(vec3(0.030, 0.040, 0.070), vec3(0.008, 0.011, 0.024), ss(0.35, 0.9, rd.y));
+  float cl = vfbm(rd.xz / max(rd.y, 0.1) * 1.4 + vec2(T * 0.01, 0.0), 5);
+  col = mix(col, vec3(0.05, 0.055, 0.075), ss(0.45, 0.8, cl) * 0.8);
+  col += skyStars(rd, pxA * 1.2) * 0.35 * (1.0 - ss(0.4, 0.75, cl));
+  // the slope: march a few steps for the displaced plane (it is gentle, so a short refine is enough)
+  float den = SLOPE * rd.z - rd.y;
+  float t = den > 0.0 ? (ro.y - Y0 - SLOPE * (ro.z - Z0)) / den : -1.0;
+  if (t > 0.0) {
+    for (int i = 0; i < 8; i++) { vec3 w = ro + rd * t; float g = w.y - slopeY(w.xz); t += g / max(den, 0.05); }
   }
-  if (hit > 0.5) {
-    // one secant refinement
-    vec3 w = RO + rd * t; vec2 xz = w.xz;
-    float near = ss(140.0, 50.0, t);
-    vec3 pf = near > 0.0 ? prints(xz) : vec3(0.0);
-    float e = 0.012 + 0.003 * t;
-    float hc = near > 0.0 ? Hp(xz, t) : H(xz, t);
-    float hx = near > 0.0 ? Hp(xz + vec2(e, 0.0), t) : H(xz + vec2(e, 0.0), t);
-    float hz = near > 0.0 ? Hp(xz + vec2(0.0, e), t) : H(xz + vec2(0.0, e), t);
-    vec3 n = normalize(vec3(-(hx - hc) / e, 1.0, -(hz - hc) / e));
-    float dif = max(0.0, dot(n, md));
-    vec3 alb = vec3(0.21, 0.175, 0.135) * (0.88 + 0.24 * vfbm(xz * 0.9, 3));
-    col = alb * (vec3(0.05, 0.05, 0.065) * (0.5 + 0.5 * n.y) + vec3(1.6, 1.56, 1.48) * pow(dif, 1.2));
-    // the lit prints: warm light pooled in the pit, the rim catching it
-    vec3 gold = vec3(1.0, 0.62, 0.22);
-    float fl = 0.9 + 0.1 * sin(T * 2.3 + xz.y * 0.7);
-    col = mix(col, col * 0.6, pf.y * ss(0.0, 0.4, pf.x));
-    col += gold * (pf.x * 1.9 + pf.z * 0.45) * pf.y * fl * (0.7 + 0.3 * ss(4.0, 30.0, t));
-    // far prints are sub-pixel: add their light as a soft line along the path
-    float pd = abs(xz.x - pathX(xz.y));
-    float u = xz.y / (STEP * NPR);
-    float lf = lit5(u) * step(0.0, u) * step(u, 1.0);
-    col += gold * lf * exp(-pd * pd / (2.0e-6 * t * t + 0.02)) * 0.35 * ss(40.0, 120.0, t);
-    float fog = 1.0 - exp(-t / 450.0);
-    col = mix(col, vec3(0.022, 0.025, 0.038), fog);
+  vec3 w = ro + rd * t;
+  // the ridge: beyond ZR the face rounds over; a jagged skyline
+  float ridgeZ = ZR + 20.0 * (vfbm(vec2(w.x * 0.01, 1.0), 4) - 0.5) + 14.0 * ridged(vec2(w.x * 0.03, 4.0), 4);
+  if (t > 0.0 && w.z < ridgeZ) {
+    vec2 xz = w.xz;
+    float e = 0.4;
+    vec3 n = normalize(vec3(slopeY(xz - vec2(e, 0.0)) - slopeY(xz + vec2(e, 0.0)), 2.0 * e, slopeY(xz - vec2(0.0, e)) - slopeY(xz + vec2(0.0, e))));
+    // scree and outcrops: grain, darker ledges, scattered boulders
+    float rk = vfbm(xz * 0.25, 5), bould = ss(0.72, 0.8, vn(xz * 0.35 + 7.0));
+    vec3 alb = mix(vec3(0.20, 0.20, 0.22), vec3(0.10, 0.10, 0.12), rk) * (1.0 - 0.6 * bould);
+    // sky light, faint
+    vec3 sk = vec3(0.05, 0.065, 0.11);
+    col = alb * sk * (0.4 + 0.6 * n.y) * (0.9 + 0.2 * vfbm(xz * 2.0, 2));
+    // the path: a pale trodden ribbon with a low wall on its outer edge
+    float best = 1e5, arc = 0.0, acc = 0.0, segH = 0.0; int bk = 0;
+    for (int k = 0; k < NK - 1; k++) {
+      vec2 a = PP(k), b = PP(k + 1), ba = b - a; float l = length(ba);
+      float h = clamp(dot(xz - a, ba) / (l * l), 0.0, 1.0);
+      float dd = length(xz - a - ba * h);
+      if (dd < best) { best = dd; arc = (acc + h * l) / tot; bk = k; }
+      acc += l;
+    }
+    float pw = 1.5;
+    float onPath = ss(pw + 0.25 + t * pxA * 1.5, pw - 0.2, best);
+    col = mix(col, vec3(0.30, 0.29, 0.28) * sk * 1.4 * (0.8 + 0.3 * vfbm(xz * 1.5, 3)), onPath);
+    col *= 1.0 - 0.45 * ss(pw + 0.3, pw + 0.6, best) * ss(pw + 1.6, pw + 0.7, best);
+    // the lamps: one every 9 m along the path, each a small flame in a stone niche; pools of warm light on the path
+    float sp = 9.0 / tot;
+    vec3 warm = vec3(1.0, 0.56, 0.22);
+    acc = 0.0;
+    for (int k = 0; k < NK - 1; k++) {
+      vec2 a = PP(k), b = PP(k + 1), ba = b - a; float l = length(ba);
+      float h = clamp(dot(xz - a, ba) / (l * l), 0.0, 1.0);
+      float s = (acc + h * l) / tot;
+      float sl = (floor(s / sp) + 0.5) * sp;
+      for (int j = 0; j < 2; j++) {
+        float sj = sl + (float(j) - 0.5) * sp * sign(s - sl) * -1.0 + (j == 0 ? 0.0 : 0.0);
+        sj = j == 0 ? sl : sl + sp * (s > sl ? 1.0 : -1.0);
+        float hl = (sj * tot - acc) / l;
+        if (hl < 0.0 || hl > 1.0) continue;
+        vec2 lp = a + ba * hl + normalize(vec2(-ba.y, ba.x)) * (pw + 0.4) * ((k - (k / 2) * 2) == 0 ? 1.0 : -1.0);
+        float on = lampOn(sj);
+        float fl = 0.85 + 0.15 * sin(T * 11.0 + sj * 400.0) * sin(T * 7.3 + sj * 91.0);
+        float dl = length(xz - lp);
+        col += warm * alb * 2.6 * on * fl * exp(-dl * dl / 14.0) * (0.6 + 0.4 * n.y);
+      }
+      acc += l;
+    }
+    // valley cloud rolling up the lower face toward us
+    float mist = ss(-95.0, -150.0, w.y + 30.0 * vfbm(xz * 0.01 + vec2(T * 0.02, 0.0), 4));
+    col = mix(col, vec3(0.05, 0.06, 0.085), mist * 0.6);
+    // aerial depth
+    col = mix(col, vec3(0.03, 0.038, 0.06), 1.0 - exp(-t / 2200.0));
   }
+  // lamp flames as points in screen space (sized at least a pixel or two), glowing through the mist a little
+  float acc2 = 0.0;
+  for (int k = 0; k < NK - 1; k++) {
+    vec2 a = PP(k), b = PP(k + 1), ba = b - a; float l = length(ba);
+    vec2 sd = normalize(vec2(-ba.y, ba.x)) * (1.5 + 0.4) * ((k - (k / 2) * 2) == 0 ? 1.0 : -1.0);
+    for (int j = 0; j < 12; j++) {
+      float sj = (floor(acc2 / tot / (9.0 / tot)) + 0.5 + float(j)) * 9.0 / tot;
+      float hl = (sj * tot - acc2) / l;
+      if (hl < 0.0 || hl > 1.0) continue;
+      vec2 lp = a + ba * hl + sd;
+      vec3 wp = vec3(lp.x, slopeY(lp) + 0.5, lp.y);
+      float dep; vec2 sp2 = projP(wp, ro, fw, fov, dep);
+      if (dep <= 0.0) continue;
+      float on = lampOn(sj);
+      if (on <= 0.0) continue;
+      float r = max(0.5 / dep / pxA, 1.2);
+      float dd = length(p - sp2);
+      float fl = 0.85 + 0.15 * sin(T * 11.0 + sj * 400.0) * sin(T * 7.3 + sj * 91.0);
+      float atten = exp(-dep / 2600.0);
+      col += vec3(1.0, 0.62, 0.28) * on * fl * atten * (1.6 * exp(-dd * dd / (r * r)) + 0.06 * exp(-dd / (6.0 * r)));
+    }
+    acc2 += l;
+  }
+  col *= mix(1.0, 0.55, ss(80.0, -350.0, p.y) * ss(-750.0, -300.0, p.y));
   return col;
 }` };
 
@@ -619,167 +635,226 @@ vec3 shade(vec2 p) {
 ` };
 
 // 7 — الذي خلقك فسواك فعدلك (أي جعلك سوياً مستقيماً معتدل القامة منتصبها، في أحسن الهيئات والأشكال).
-// Dawn on a high ridge, the sun not yet up. On the crest, seen from behind and against the light, a dark human
-// silhouette with no face, realistic, not glowing: at «خلقك» it is there, folded and curled on the rock; at
-// «فسواك» it unfolds and kneels up; at «فعدلك» it stands fully upright and straight. Inside it a faint
-// X-ray of the spine: the vertebrae, bent in a C at first, come into a straight, balanced column; a plumb line
-// confirms it.
-P.s7 = { note: 'cinematic: at dawn on a ridge a faceless silhouette rises from curled to upright; its spine comes straight', glsl: CINE_HEAD + /* glsl */ `
-// pose: 0 ankle, 1 knee, 2 hip, 3 spine bend control, 4 neck, 5 head, 6 shoulder, 7 elbow, 8 hand (local px, ground y=0)
-vec2 PZ[9];
-void poseAt(float s1, float s2) {
-  vec2 a[9]; vec2 b[9]; vec2 c[9];
-  // curled: crouched on the feet, knees drawn to the chest, arms round them, head down on the knees
-  a[0] = vec2(-5.0, 12.0); a[1] = vec2(50.0, 118.0); a[2] = vec2(-55.0, 62.0); a[3] = vec2(-92.0, 178.0);
-  a[4] = vec2(2.0, 236.0); a[5] = vec2(44.0, 226.0); a[6] = vec2(-6.0, 214.0); a[7] = vec2(58.0, 156.0); a[8] = vec2(70.0, 84.0);
-  // kneeling up, the back still bent, head bowed
-  b[0] = vec2(-120.0, 14.0); b[1] = vec2(16.0, 22.0); b[2] = vec2(-18.0, 178.0); b[3] = vec2(-46.0, 290.0);
-  b[4] = vec2(4.0, 382.0); b[5] = vec2(34.0, 410.0); b[6] = vec2(-6.0, 362.0); b[7] = vec2(22.0, 280.0); b[8] = vec2(36.0, 204.0);
-  // standing upright and straight
-  c[0] = vec2(0.0, 12.0); c[1] = vec2(2.0, 148.0); c[2] = vec2(0.0, 290.0); c[3] = vec2(-4.0, 405.0);
-  c[4] = vec2(0.0, 512.0); c[5] = vec2(2.0, 556.0); c[6] = vec2(0.0, 492.0); c[7] = vec2(2.0, 392.0); c[8] = vec2(4.0, 300.0);
-  for (int i = 0; i < 9; i++) PZ[i] = mix(mix(a[i], b[i], s1), c[i], s2);
-}
-float sdSeg2(vec2 p, vec2 a, vec2 b, float ra, float rb) {
-  vec2 pa = p - a, ba = b - a; float h = clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0);
-  return length(pa - ba * h) - mix(ra, rb, h);
-}
+// An anatomical CGI shot in the manner of a medical advert, dark studio, the camera moving in and out. The torso is
+// built in place, upright, with no skin and no head: at «خلقك» the vertebrae arrive one by one and stack into a
+// straight column with the pelvis under it; at «فسواك» the ribs grow round from the spine and the organs settle
+// into place among them; at «فعدلك» the vessels run out from the heart, arteries and veins, and the camera pulls
+// back to the whole, upright and balanced.
+P.s7 = { note: 'cinematic CGI: the spine stacks, ribs and organs settle round it, the vessels run out from the heart', glsl: CINE_HEAD + /* glsl */ `
+const float VY0 = 0.06, VSP = 0.031;
+const vec3 HEART = vec3(0.02, 0.43, -0.085);
+float VGROW;
 float smn7(float a, float b, float k) { float h = clamp(0.5 + 0.5 * (b - a) / k, 0.0, 1.0); return mix(b, a, h) - k * h * (1.0 - h); }
-vec2 bez(vec2 a, vec2 c, vec2 b, float t) { return mix(mix(a, c, t), mix(c, b, t), t); }
-// the body silhouette, seen from behind and a little to the side
-float body(vec2 q) {
-  vec2 hip = PZ[2], neck = PZ[4], ctl = PZ[3];
-  float d = 1e5;
-  // torso: discs along the spine curve, a little forward of it, broad at the shoulders and the pelvis
-  for (int i = 0; i <= 8; i++) {
-    float t = float(i) / 8.0;
-    vec2 s = bez(hip, ctl, neck, t), tg = normalize(bez(hip, ctl, neck, t + 0.01) - s + 1e-4);
-    vec2 nf = vec2(tg.y, -tg.x);
-    float r = 36.0 + 6.0 * exp(-pow(t / 0.15, 2.0)) + 11.0 * exp(-pow((t - 0.72) / 0.16, 2.0)) - 5.0 * exp(-pow((t - 0.38) / 0.12, 2.0)) - 8.0 * ss(0.85, 1.0, t);
-    d = smn7(d, length(q - s - nf * 14.0) - r, 14.0);
-  }
-  vec2 hipF = hip + vec2(6.0, 0.0);
-  // seat and shoulder blade, on the back side of the spine
-  vec2 tg0 = normalize(ctl - hip + 1e-4), bk0 = vec2(-tg0.y, tg0.x);
-  d = smn7(d, length(q - hip - bk0 * 8.0 + tg0 * 6.0) - 36.0, 12.0);
-  vec2 sb = bez(hip, ctl, neck, 0.74), tg1 = normalize(bez(hip, ctl, neck, 0.75) - sb + 1e-4);
-  d = smn7(d, length(q - sb - vec2(-tg1.y, tg1.x) * 4.0) - 33.0, 14.0);
-  d = smn7(d, sdSeg2(q, hipF, PZ[1], 40.0, 25.0), 10.0);
-  d = smn7(d, sdSeg2(q, PZ[1], PZ[0], 24.0, 14.0), 6.0);
-  vec2 k2 = PZ[1] + vec2(-10.0, 0.0), a2 = PZ[0] + vec2(-16.0, 0.0);
-  if (PZ[0].y < 13.0 && PZ[1].y > 100.0 && PZ[0].x > -30.0) { d = smn7(d, sdSeg2(q, k2, a2, 23.0, 13.0), 6.0); d = smn7(d, sdSeg2(q, hipF + vec2(-6.0, 0.0), k2, 36.0, 23.0), 8.0); }
-  vec2 calf = mix(PZ[1], PZ[0], 0.3), sh = normalize(PZ[0] - PZ[1] + 1e-4);
-  d = smn7(d, length(q - calf - vec2(-sh.y, sh.x) * 6.0) - 22.0, 10.0);
-  d = smn7(d, sdSeg2(q, PZ[0], PZ[0] + vec2(34.0, -6.0), 11.0, 8.0), 6.0);
-  d = smn7(d, sdSeg2(q, neck, mix(neck, PZ[5], 0.5), 15.0, 15.0), 8.0);
-  vec2 hd = PZ[5] - neck; float ang = atan(hd.x, hd.y);
-  vec2 hq = rot2(ang) * (q - PZ[5]);
-  d = smn7(d, length(hq / vec2(25.0, 31.0)) * 25.0 - 25.0, 8.0);
-  d = smn7(d, sdSeg2(q, PZ[6], PZ[7], 15.0, 12.0), 8.0);
-  d = smn7(d, sdSeg2(q, PZ[7], PZ[8], 11.0, 9.0), 5.0);
+float sdSeg3(vec3 p, vec3 a, vec3 b, float r) { vec3 pa = p - a, ba = b - a; float h = clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0); return length(pa - ba * h) - r; }
+float sdEll(vec3 p, vec3 r) { float k0 = length(p / r), k1 = length(p / (r * r)); return k0 * (k0 - 1.0) / max(k1, 1e-5); }
+// the gentle S of an upright spine: lumbar forward, thoracic back
+float spineZ(float y) { return 0.055 - 0.012 * sin(clamp((y - 0.05) / 0.25, 0.0, 1.0) * 3.1416) + 0.014 * sin(clamp((y - 0.3) / 0.36, 0.0, 1.0) * 3.1416); }
+float vertE(int i) { float ti = WS[1] - 0.05 + 0.62 * float(i) / 21.0; return ease_(ss(ti, ti + 0.2, L)); }
+float vertebra(vec3 p, int i) {
+  float e = vertE(i);
+  if (e < 0.01) return 1e5;
+  float fi = float(i);
+  float y = VY0 + fi * VSP + 0.05 * (1.0 - e);
+  vec3 q = (p - vec3(0.0, y, spineZ(y))) / e;
+  float sz = mix(1.0, 0.62, fi / 21.0);
+  float rb = 0.024 * sz;
+  vec2 dd = abs(vec2(length(q.xz * vec2(1.0, 1.25)), q.y)) - vec2(rb, 0.0098);
+  float body = min(max(dd.x, dd.y), 0.0) + length(max(dd, 0.0)) - 0.002;
+  float arch = sdSeg3(q, vec3(-0.014, 0.0, 0.022) * sz, vec3(0.014, 0.0, 0.022) * sz, 0.006 * sz);
+  float spin = sdSeg3(q, vec3(0.0, 0.0, 0.024) * sz, vec3(0.0, -0.012, 0.05) * sz, 0.005 * sz);
+  float trans = sdSeg3(vec3(abs(q.x), q.yz), vec3(0.012, 0.0, 0.02) * sz, vec3(0.038, 0.004, 0.026) * sz, 0.0045 * sz);
+  return min(body, smn7(arch, min(spin, trans), 0.006)) * e;
+}
+float ribA(float j) { return mix(0.075, 0.145, ss(0.0, 6.0, j)) - 0.012 * ss(8.0, 11.0, j); }
+float ribB(float j) { return mix(0.06, 0.10, ss(0.0, 6.0, j)); }
+float ribF(float j) { return j < 6.5 ? -1.3 : (j < 9.5 ? -0.95 : 0.15); }
+float ribDrop(float th, float j) { return 0.075 * (1.5708 - th) / 2.87; }
+float rib(vec3 p, float j) {
+  if (j < 0.0 || j > 11.0) return 1e5;
+  float g = ease_(ss(WS[2] - 0.15 + 0.035 * j, WS[2] + 0.4 + 0.035 * j, L));
+  if (g < 0.01) return 1e5;
+  float yv = VY0 + (16.0 - j) * VSP;
+  float a = ribA(j), b = ribB(j), zc = spineZ(yv) - b + 0.012;
+  vec2 xz = vec2(abs(p.x), p.z - zc);
+  float th = atan(xz.y / b, xz.x / a);
+  float thMax = 1.30, thMin = mix(thMax, ribF(j), g);
+  float tc = clamp(th, thMin, thMax);
+  vec2 cp = vec2(a * cos(tc), b * sin(tc));
+  float dy = p.y - (yv - ribDrop(tc, j));
+  return length(vec2(length(xz - cp), dy * 0.8)) - 0.0055;
+}
+float ribs(vec3 p) {
+  float yv16 = VY0 + 16.0 * VSP;
+  float a = 0.12, b = 0.09;
+  vec2 xz = vec2(abs(p.x), p.z - (0.06 - b));
+  float th = atan(xz.y / b, xz.x / a);
+  float jf = (yv16 - ribDrop(clamp(th, -1.3, 1.3), 6.0) - p.y) / VSP;
+  float j0 = floor(jf + 0.5);
+  return min(rib(p, j0), min(rib(p, j0 - 1.0), rib(p, j0 + 1.0)));
+}
+float organE(float k) { return ease_(ss(WS[2] - 0.05 + 0.09 * k, WS[2] + 0.5 + 0.09 * k, L)); }
+float organ(vec3 p, vec3 c, vec3 r, vec3 from, float k) {
+  float e = organE(k);
+  if (e < 0.01) return 1e5;
+  vec3 q = (p - c - from * (1.0 - e)) / e;
+  return sdEll(q, r) * e;
+}
+// a vessel segment that is drawn out from the heart: s0 is its path distance from the heart
+float vessel(vec3 p, vec3 a, vec3 b, float r, float s0) {
+  float l = length(b - a), vis = clamp(VGROW - s0, 0.0, l);
+  if (vis <= 0.0) return 1e5;
+  return sdSeg3(p, a, a + (b - a) * (vis / l), r);
+}
+float arteries(vec3 p) {
+  vec3 m = vec3(abs(p.x), p.yz);
+  float d = vessel(p, HEART, vec3(0.005, 0.53, -0.05), 0.011, 0.0);
+  d = min(d, vessel(p, vec3(0.005, 0.53, -0.05), vec3(-0.005, 0.5, 0.02), 0.010, 0.10));
+  d = min(d, vessel(p, vec3(-0.005, 0.5, 0.02), vec3(0.0, 0.08, 0.02), 0.009, 0.17));
+  d = min(d, vessel(m, vec3(0.0, 0.08, 0.02), vec3(0.08, -0.07, -0.01), 0.007, 0.59));
+  d = min(d, vessel(m, vec3(0.01, 0.53, -0.045), vec3(0.022, 0.65, -0.035), 0.005, 0.11));
+  d = min(d, vessel(m, vec3(0.0, 0.25, 0.02), vec3(0.055, 0.245, 0.02), 0.0045, 0.42));
   return d;
 }
-// the ridge the figure kneels on, and far ranges in the dawn haze
-float crest(float x) { return 150.0 - 2.2e-4 * x * x - 60.0 * ss(150.0, 540.0, abs(x)) + 26.0 * (vfbm(vec2(x * 0.012, 3.1), 4) - 0.5) + 6.0 * (vn(vec2(x * 0.08, 1.0)) - 0.5); }
-float range(float x, float k) { return 230.0 + 40.0 * k + 120.0 * (1.0 - 0.45 * k) * ridged(vec2(x * (0.0022 - 0.0004 * k) + 7.0 * k, k * 3.0), 5) - 40.0 * k; }
+float veins(vec3 p) {
+  vec3 m = vec3(abs(p.x), p.yz);
+  float d = vessel(p, HEART + vec3(-0.03, 0.0, 0.01), vec3(-0.03, 0.08, 0.0), 0.010, 0.02);
+  d = min(d, vessel(p, HEART + vec3(-0.03, 0.02, 0.01), vec3(-0.035, 0.62, -0.035), 0.009, 0.02));
+  d = min(d, vessel(m, vec3(0.03, 0.08, 0.0), vec3(0.075, -0.07, -0.015), 0.0065, 0.37));
+  d = min(d, vessel(m, vec3(0.035, 0.6, -0.04), vec3(0.04, 0.65, -0.03), 0.006, 0.2));
+  d = min(d, vessel(m, vec3(0.03, 0.24, 0.005), vec3(0.055, 0.235, 0.015), 0.0045, 0.2));
+  return d;
+}
+float MAT;
+float map7(vec3 p) {
+  float d = 1e5; MAT = 0.0;
+  // spine: only the three nearest levels
+  int i0 = int(clamp(floor((p.y - VY0) / VSP + 0.5), 0.0, 21.0));
+  for (int k = -1; k <= 1; k++) { int i = i0 + k; if (i >= 0 && i <= 21) d = min(d, vertebra(p, i)); }
+  // pelvis: two iliac wings and the sacrum, with the spine's base
+  float pe = ease_(ss(WS[1] + 0.35, WS[1] + 0.75, L));
+  if (pe > 0.01) {
+    vec3 m = vec3(abs(p.x), p.yz);
+    vec3 q = (m - vec3(0.095, 0.02, 0.0) - vec3(0.06, -0.04, 0.0) * (1.0 - pe)) / pe;
+    float wing = abs(sdEll(q, vec3(0.07, 0.06, 0.05))) - 0.0045;
+    wing = max(wing, max(-(q.x + 0.012), abs(q.y + 0.005) - 0.045));
+    wing = max(wing, q.z - 0.035);
+    float sac = sdEll(p - vec3(0.0, 0.0, spineZ(0.0) + 0.005) - vec3(0.0, -0.04, 0.0) * (1.0 - pe), vec3(0.04, 0.05, 0.02) * pe);
+    float pub = sdSeg3(q, vec3(0.0, -0.035, -0.02), vec3(-0.085, -0.055, -0.07), 0.009);
+    d = min(d, min(min(wing * pe, pub * pe), sac));
+  }
+  d = min(d, ribs(p));
+  // sternum and clavicles, with the last ribs
+  float se = ease_(ss(WS[2] + 0.35, WS[2] + 0.75, L));
+  if (se > 0.01) {
+    float st = sdSeg3(p * vec3(1.0, 1.0, 1.0), vec3(0.0, 0.57, -0.125), vec3(0.0, 0.57 - 0.18 * se, -0.135), 0.011);
+    d = min(d, st);
+  }
+  float hit;
+  // organs, settling in order: heart, lungs, liver, stomach, kidneys, gut
+  float o;
+  o = organ(p, HEART, vec3(0.042, 0.052, 0.038), vec3(0.1, 0.05, -0.25), 0.0); if (o < d) { d = o; MAT = 2.0; }
+  vec3 m = vec3(abs(p.x), p.yz);
+  o = organ(m, vec3(0.068, 0.48, -0.035), vec3(0.052, 0.105, 0.068), vec3(0.25, 0.05, -0.1), 1.0);
+  o = max(o, -(p.x * sign(p.x) - 0.03 + 0.0)); // the lungs leave room in the middle
+  o += 0.003 * (vfbm(p.xy * 60.0, 2) - 0.5);
+  if (o < d) { d = o; MAT = 1.0; }
+  o = organ(p, vec3(-0.05, 0.32, -0.06), vec3(0.085, 0.048, 0.065), vec3(-0.25, 0.0, -0.1), 2.0); if (o < d) { d = o; MAT = 3.0; }
+  o = organ(p, vec3(0.06, 0.30, -0.075), vec3(0.045, 0.042, 0.034), vec3(0.25, 0.0, -0.15), 3.0); if (o < d) { d = o; MAT = 4.0; }
+  o = organ(m, vec3(0.06, 0.24, 0.02), vec3(0.022, 0.04, 0.02), vec3(0.2, 0.0, 0.1), 3.5); if (o < d) { d = o; MAT = 5.0; }
+  o = organ(p, vec3(0.0, 0.14, -0.06), vec3(0.092, 0.072, 0.058), vec3(0.0, -0.2, -0.2), 4.2);
+  o += 0.0045 * sin(p.x * 95.0 + 2.0 * sin(p.y * 70.0)) * sin(p.y * 85.0 + 2.0 * sin(p.z * 60.0));
+  if (o < d) { d = o; MAT = 6.0; }
+  // vessels
+  o = arteries(p); if (o < d) { d = o; MAT = 7.0; }
+  o = veins(p); if (o < d) { d = o; MAT = 8.0; }
+  return d;
+}
+vec3 nrm7(vec3 p) { const vec2 e = vec2(0.0006, -0.0006); float m = MAT;
+  vec3 n = normalize(e.xyy * map7(p + e.xyy) + e.yyx * map7(p + e.yyx) + e.yxy * map7(p + e.yxy) + e.xxx * map7(p + e.xxx)); MAT = m; return n; }
+// camera keys: (distance, orbit angle from the front, target height, elevation)
+vec4 camAt(float x) {
+  float kt[6]; vec4 kv[6];
+  kt[0] = 0.0;           kv[0] = vec4(0.55, 1.05, 0.08, 0.10);
+  kt[1] = WS[1] + 0.15;  kv[1] = vec4(0.60, 1.00, 0.12, 0.10);
+  kt[2] = WS[2] - 0.05;  kv[2] = vec4(0.75, 0.80, 0.62, 0.12);
+  kt[3] = WS[3] - 0.15;  kv[3] = vec4(3.3, 0.55, 0.34, 0.14);
+  kt[4] = WS[3] + 0.5;   kv[4] = vec4(2.4, 0.30, 0.44, 0.10);
+  kt[5] = D;             kv[5] = vec4(3.9, 0.10, 0.33, 0.08);
+  vec4 r = kv[0];
+  for (int i = 0; i < 5; i++) if (x >= kt[i]) r = mix(kv[i], kv[i + 1], ease_(clamp((x - kt[i]) / max(kt[i + 1] - kt[i], 1e-3), 0.0, 1.0)));
+  return r;
+}
 vec3 shade(vec2 p) {
-  float s0 = ss(WS[1] - 0.25, WS[1] + 0.35, L);            // «خلقك»: the figure is there
-  float s1 = ease_(ss(WS[2] - 0.1, WS[2] + 0.75, L));      // «فسواك»: it unfolds and kneels up
-  float s2 = ease_(ss(WS[3] - 0.15, WS[3] + 0.85, L));     // «فعدلك»: it stands, upright and straight
-  float dawn = ss(0.0, 1.0, L / max(D, 1.0));
-  // a slow push toward the figure
-  float zoom = 1.0 + 0.06 * ease_(ss(0.0, D, L));
-  vec2 v = p / zoom + vec2(0.0, 20.0);
-  // sky: deep blue overhead, through grey violet to a band of orange behind the far ranges; the sun just below
-  float h = (v.y - 150.0) / 800.0;
-  vec3 sunP = vec3(260.0, 205.0, 0.0);
-  vec3 col = mix(vec3(0.75, 0.33, 0.10), vec3(0.30, 0.22, 0.30), ss(0.0, 0.28, h));
-  col = mix(col, vec3(0.06, 0.08, 0.16), ss(0.18, 0.75, h));
-  col = mix(col, vec3(0.018, 0.025, 0.06), ss(0.6, 1.15, h));
-  float sg = length((v - sunP.xy) * vec2(1.0, 1.6));
-  col += vec3(1.0, 0.55, 0.22) * (0.55 * exp(-sg / 120.0) + 0.25 * exp(-sg / 420.0)) * (0.7 + 0.5 * dawn);
-  col *= 0.75 + 0.35 * dawn;
-  // thin high cloud catching the first light
-  float cl = vfbm(vec2(v.x * 0.0016 + T * 0.004, v.y * 0.0065), 5);
-  float band = ss(0.5, 0.75, cl) * ss(300.0, 480.0, v.y) * ss(900.0, 620.0, v.y);
-  col = mix(col, mix(vec3(0.5, 0.22, 0.12), vec3(1.1, 0.55, 0.28), ss(700.0, 360.0, v.y)) * (0.7 + 0.5 * dawn), band * 0.7);
-  // the last stars, going out
-  vec3 rd = normalize(vec3(v / 960.0, 1.0));
-  col += skyStars(rd, 0.0011) * 0.5 * ss(0.55, 1.0, h) * (1.0 - 0.8 * dawn);
-  // far ranges, three layers, the near ones darker
-  for (int k = 0; k < 3; k++) {
-    float fk = float(k);
-    float y = range(v.x + 30.0 * fk * (zoom - 1.0) * 20.0, fk);
-    float m = ss(1.5, -1.5, v.y - y);
-    vec3 haze = mix(vec3(0.42, 0.24, 0.20), vec3(0.16, 0.12, 0.16), fk / 2.0) * (0.75 + 0.35 * dawn);
-    vec3 lit = haze * (0.85 + 0.15 * vfbm(v * 0.01 + fk, 3));
-    col = mix(col, lit * (1.0 - 0.12 * ss(0.0, 200.0, y - v.y)), m);
-    // mist pooled in the valleys between the ranges
-    col = mix(col, vec3(0.62, 0.38, 0.30) * (0.7 + 0.4 * dawn), 0.4 * ss(60.0, 0.0, abs(v.y - (y - 30.0))) * m * (1.0 - fk / 3.0) * vfbm(vec2(v.x * 0.004 + T * 0.01, fk), 3));
-  }
-  // the near crest: black rock, a warm rim where the dawn grazes its edge
-  float cy = crest(v.x);
-  float onRock = ss(1.2, -1.2, v.y - cy);
-  vec3 rock = vec3(0.012, 0.011, 0.013) * (0.7 + 0.6 * vfbm(v * vec2(0.02, 0.05), 4));
-  rock += vec3(0.5, 0.25, 0.1) * 0.18 * exp(-max(cy - v.y, 0.0) / 5.0) * (0.6 + 0.4 * dawn);
-  col = mix(col, rock, onRock);
-  // the figure
-  vec2 base = vec2(-40.0, crest(-40.0) - 6.0);
-  poseAt(s1, s2);
-  vec2 q = (v - base) / 0.86;
-  float d = body(q) * 0.86;
-  float e = 1.5;
-  float dx = body(q + vec2(e, 0.0)) - body(q - vec2(e, 0.0)), dy = body(q + vec2(0.0, e)) - body(q - vec2(0.0, e));
-  vec2 n = normalize(vec2(dx, dy) + 1e-5);
-  vec2 sunDir = normalize(sunP.xy - v);
-  float fig = ss(1.0, -1.0, d) * s0;
-  vec3 skin = vec3(0.010, 0.009, 0.010);
-  // backlit rim: the edge facing the dawn picks up a fine warm line, as a real body against the light does
-  float rim = ss(-7.0, 0.0, d) * pow(max(dot(n, sunDir), 0.0), 1.5);
-  skin += vec3(0.85, 0.42, 0.16) * 0.32 * rim * (0.6 + 0.4 * dawn);
-  // fine transmitted glow at the very edge of thin parts (hair, fingers) from the low sun: subtle
-  skin += vec3(0.5, 0.2, 0.08) * 0.05 * ss(-3.0, 0.0, d);
-  // the spine within, as on an X-ray: 24 vertebrae along the curve, the column bent then straight
-  vec3 xr = vec3(0.0);
-  {
-    vec2 hip = PZ[2], neck = PZ[4], ctl = PZ[3];
-    float vis = s0 * (0.55 + 0.45 * ss(WS[2] - 0.2, WS[2] + 0.3, L)) * (1.0 - 0.35 * ss(WS[3] + 1.2, D, L));
-    float best = 1e5, bi = 0.0;
-    for (int i = 0; i < 24; i++) {
-      float t = (float(i) + 0.5) / 24.0;
-      vec2 s = bez(hip, ctl, neck, t * 1.04 - 0.02), tg = normalize(bez(hip, ctl, neck, t * 1.04 - 0.01) - s + 1e-4);
-      vec2 nb = vec2(-tg.y, tg.x);
-      vec2 lq = vec2(dot(q - s, nb) + 3.0, dot(q - s, tg));
-      float w = mix(12.0, 6.0, t), hh = mix(7.0, 4.6, t);
-      // body of the vertebra and its spinous process pointing back
-      float bd = length(lq / vec2(w * 0.8, hh)) * hh - hh;
-      float sp = sdSeg2(lq, vec2(w * 0.5, 0.0), vec2(w + 6.0, -4.0), 2.6, 1.2);
-      float vd = min(bd, sp);
-      if (vd < best) { best = vd; bi = t; }
+  VGROW = 1.0 * ease_(ss(WS[3] - 0.05, WS[3] + 1.1, L));
+  vec4 ck = camAt(L);
+  vec3 ta = vec3(0.0, ck.z, 0.0);
+  vec3 ro = ta + ck.x * vec3(sin(ck.y) * cos(ck.w), sin(ck.w), -cos(ck.y) * cos(ck.w));
+  float fov = 0.6;
+  vec2 pp = p - vec2(0.0, 400.0);
+  vec3 rd = camRay(pp, ta - ro, 0.0, fov);
+  // studio: deep blue-black, a soft cone of light from above, a faint floor glow
+  vec3 col = mix(vec3(0.010, 0.014, 0.026), vec3(0.003, 0.004, 0.008), ss(-200.0, 1000.0, p.y));
+  col += vec3(0.03, 0.045, 0.07) * exp(-pow(abs(p.x) / 380.0, 2.0)) * ss(-400.0, 900.0, p.y) * 0.6;
+  col *= 0.9 + 0.15 * vfbm(p * 0.002 + T * 0.02, 3);
+  // ray against the torso's bounding box
+  vec3 bmin = vec3(-0.25, -0.12, -0.2), bmax = vec3(0.25, 0.85, 0.12);
+  vec3 i1 = (bmin - ro) / rd, i2 = (bmax - ro) / rd;
+  vec3 tn = min(i1, i2), tf = max(i1, i2);
+  float t0 = max(max(tn.x, tn.y), max(tn.z, 0.0)), t1 = min(min(tf.x, tf.y), tf.z);
+  float hit = 0.0, t = t0;
+  if (t1 > t0) {
+    for (int i = 0; i < 120; i++) {
+      float h = map7(ro + rd * t);
+      if (h < 0.00025 * t) { hit = 1.0; break; }
+      t += h * 0.8; if (t > t1) break;
     }
-    float bone = ss(1.0, -1.0, best);
-    float edge = ss(2.0, 0.0, abs(best + 1.5));
-    vec3 bc = vec3(0.30, 0.27, 0.22);
-    xr = bc * (0.16 * bone + 0.10 * edge) * vis;
-    // the column comes into line: once straight, a faint warm wash runs up it from the sacrum to the skull
-    float run = ss(WS[3] + 0.45, WS[3] + 1.4, L);
-    xr += vec3(0.42, 0.30, 0.18) * 0.09 * bone * ss(0.12, 0.0, bi - run) * s2;
   }
-  vec3 figc = skin + xr * ss(0.0, -10.0, d);
-  col = mix(col, figc, fig);
-  // the plumb line of a true stance: heel, hip and crown on one vertical
-  float pl = ss(WS[3] + 0.5, WS[3] + 1.1, L) * (1.0 - 0.6 * ss(WS[3] + 1.8, D, L));
-  float pdx = abs(q.x - 1.0);
-  float pin = step(-30.0, q.y) * step(q.y, 620.0) * (1.0 - fig * 0.6);
-  col += vec3(0.8, 0.62, 0.35) * 0.12 * ss(1.4, 0.3, pdx) * pin * pl;
-  // tick marks at heel, hip and crown
-  for (int k = 0; k < 3; k++) {
-    float ty = k == 0 ? 12.0 : (k == 1 ? 290.0 : 586.0);
-    col += vec3(0.8, 0.62, 0.35) * 0.14 * ss(1.2, 0.2, abs(q.y - ty)) * ss(14.0, 10.0, abs(q.x)) * pl;
+  if (hit > 0.5) {
+    vec3 w = ro + rd * t; float mat = MAT;
+    vec3 n = nrm7(w);
+    vec3 kd = normalize(vec3(-0.5, 0.7, -0.6)), rimD = normalize(vec3(0.6, 0.2, 0.9));
+    float dif = max(dot(n, kd), 0.0), fr = pow(1.0 - max(dot(n, -rd), 0.0), 3.0);
+    float ao = clamp(0.4 + 0.6 * map7(w + n * 0.01) / 0.01, 0.0, 1.0); MAT = mat;
+    vec3 h = normalize(kd - rd);
+    vec3 alb; float sp, gl;
+    if (mat < 0.5) { alb = vec3(0.80, 0.74, 0.62) * (0.88 + 0.2 * vfbm(vec2(w.x * 300.0 + w.z * 200.0, w.y * 300.0), 3)); sp = 0.3; gl = 35.0; }
+    else if (mat < 1.5) { alb = vec3(0.62, 0.40, 0.42); sp = 0.35; gl = 60.0; }
+    else if (mat < 2.5) { alb = vec3(0.50, 0.11, 0.12); sp = 0.6; gl = 80.0; }
+    else if (mat < 3.5) { alb = vec3(0.38, 0.13, 0.10); sp = 0.5; gl = 80.0; }
+    else if (mat < 4.5) { alb = vec3(0.66, 0.44, 0.40); sp = 0.45; gl = 70.0; }
+    else if (mat < 5.5) { alb = vec3(0.45, 0.16, 0.13); sp = 0.5; gl = 70.0; }
+    else if (mat < 6.5) { alb = vec3(0.66, 0.46, 0.43); sp = 0.4; gl = 60.0; }
+    else if (mat < 7.5) { alb = vec3(0.85, 0.12, 0.10); sp = 0.7; gl = 90.0; }
+    else { alb = vec3(0.12, 0.22, 0.75); sp = 0.7; gl = 90.0; }
+    float wrap = max((dot(n, kd) + 0.4) / 1.4, 0.0);
+    col = alb * (0.85 * mix(wrap, dif, 0.6) + 0.06 * (0.5 + 0.5 * n.y)) * ao;
+    col += vec3(1.0, 0.97, 0.92) * sp * pow(max(dot(n, h), 0.0), gl);
+    col += vec3(0.35, 0.5, 0.8) * 0.35 * fr * max(dot(n, rimD) + 0.4, 0.0);
+    // the vessels carry a little light of their own at the growing tips and on the organs' surfaces
+    if (mat > 6.5) col += alb * 0.25 + alb * 0.8 * ss(0.06, 0.0, abs(VGROW - length(w - HEART) * 1.6)) * ss(0.98, 0.9, VGROW);
+    if (mat > 0.5 && mat < 6.5) {
+      float cap = ss(0.86, 0.95, ridged(vec2(w.x * 38.0 + w.z * 21.0, w.y * 38.0 - w.z * 17.0), 3));
+      float reach = ss(0.02, 0.0, length(w - HEART) - VGROW * 0.42);
+      col = mix(col, mix(vec3(0.75, 0.10, 0.09), vec3(0.15, 0.22, 0.7), step(0.5, hash12(floor(w.xy * 50.0)))) * 0.7, cap * reach * 0.8);
+    }
+    // the advert's light sweep: a band of light passes over each stage as it completes
+    float sw = 0.0;
+    for (int k = 1; k <= 3; k++) { float ts = WS[k] + 0.55; sw += exp(-pow((w.y + 0.25 * w.x - mix(-0.1, 0.9, (L - ts) / 0.5)) / 0.03, 2.0)) * step(ts, L) * step(L, ts + 0.5); }
+    col += vec3(0.9, 0.9, 1.0) * 0.35 * sw * (0.3 + fr);
   }
-  // a breath of ground mist in front of the crest
-  col = mix(col, vec3(0.20, 0.13, 0.12) * (0.7 + 0.4 * dawn), 0.25 * ss(cy - 10.0, cy - 160.0, v.y) * ss(-400.0, cy - 100.0, v.y) * vfbm(vec2(v.x * 0.003 - T * 0.02, v.y * 0.01), 3));
-  col *= mix(1.0, 0.55, ss(80.0, -350.0, p.y) * ss(-750.0, -300.0, p.y));
+  // before the first word: motes gather toward the base of the spine
+  float gather = 1.0 - ss(WS[1] - 0.1, WS[1] + 0.4, L);
+  if (gather > 0.0) {
+    for (int i = 0; i < 40; i++) {
+      float fi = float(i);
+      vec3 dir = normalize(hash33(vec3(fi, 1.0, 2.0)) - 0.5);
+      float k = ss(0.0, WS[1] + 0.2, L);
+      vec3 wp = vec3(0.0, 0.09, 0.05) + dir * (0.35 * (1.0 - k) + 0.01);
+      float dep; vec2 sp2 = projP(wp, ro, ta - ro, fov, dep) + vec2(0.0, 400.0);
+      if (dep > 0.0) col += vec3(1.0, 0.8, 0.5) * 0.7 * gather * exp(-dot(p - sp2, p - sp2) / 9.0);
+    }
+  }
+  col *= mix(1.0, 0.3, ss(120.0, -250.0, p.y) * ss(-800.0, -400.0, p.y));
   return col;
 }` };
 
