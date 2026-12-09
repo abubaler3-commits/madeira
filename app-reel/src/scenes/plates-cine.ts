@@ -2080,7 +2080,118 @@ vec3 shade(vec2 p) {
   return col;
 }` };
 
-//@@19
+// 19 — يوم لا تملك نفس لنفس شيئا والأمر يومئذ لله (أي لا يقدر أحد على نفع أحد ولا خلاصه مما هو فيه …). Before dawn on a wide
+// sea under heavy cloud. Two small boats, each with its own lamp, tied together by one rope. At «لا تملك» the rope parts;
+// at «نفس لنفس» each boat drifts its own way, its lamp lighting only itself; at «شيئا» they are far apart on the dark.
+// At «والأمر يومئذ لله» the cloud opens and a broad light comes down over the whole sea; everything lies still under it.
+P.s19 = { note: 'cinematic (new style): two lamp-lit boats on a dark sea; the rope parts, they drift apart; light over the whole sea', glsl: CINE_HEAD + /* glsl */ `
+const float F = 1500.0, HC = 2.2, HY = 470.0;
+float CUT, DRIFT, OPEN;
+vec2 toScr(vec3 w) { return vec2(w.x / w.z * F, HY + (w.y - HC) / w.z * F); }
+vec3 boatW(float s) { return vec3(s * (1.05 + 2.3 * DRIFT), 0.0, 11.0 + 3.0 * DRIFT * (s > 0.0 ? 1.0 : 0.4)); }
+float swell(vec2 xz) { return 0.05 * sin(xz.x * 0.6 + T * 0.9) * sin(xz.y * 0.5 + T * 0.7) + 0.03 * sin(xz.x * 1.7 - xz.y * 1.1 + T * 1.3); }
+vec3 skyC(vec2 p) {
+  float el = (p.y - HY) / 900.0;
+  vec2 uv = vec2(p.x / 900.0, 1.0 / max(el + 0.08, 0.03)) * vec2(1.0, 0.25);
+  float cl = vfbm(uv * 1.6 + vec2(T * 0.01, 0.0), 5);
+  vec3 c = mix(vec3(0.055, 0.065, 0.085), vec3(0.025, 0.03, 0.045), ss(0.0, 0.8, el));
+  c *= 0.7 + 0.6 * cl;
+  // the opening: a broad break in the cloud above, its edges silvered, shafts falling from it
+  vec2 oc = vec2(60.0, 1000.0);
+  float od = length((p - oc) * vec2(0.8, 1.6)) - 520.0 * OPEN - 120.0 * OPEN * (cl - 0.5);
+  float hole = ss(250.0, -250.0, od) * OPEN;
+  vec3 bright = vec3(0.62, 0.6, 0.52) * (1.15 - 0.7 * cl);
+  c = mix(c, bright, hole * 0.8 * ss(0.15, 0.6, 1.0 - cl + 0.4 * hole));
+  c += vec3(0.6, 0.55, 0.45) * exp(-abs(od) / 80.0) * OPEN * 0.25 * ss(0.4, 0.7, cl);
+  return c;
+}
+vec3 shade(vec2 p) {
+  CUT = ss(WS[2] - 0.1, WS[2] + 0.15, L);
+  DRIFT = ease_(ss(WS[2], WS[6], L));
+  OPEN = ease_(ss(WS[6] - 0.1, D - 0.2, L));
+  vec3 col;
+  if (p.y > HY) col = skyC(p);
+  else {
+    float z = F * HC / max(HY - p.y, 0.5); float x = p.x * z / F; vec2 xz = vec2(x, z);
+    float e = 0.05 + 0.01 * z;
+    vec2 wq = xz * vec2(1.0, 0.7);
+    float h0 = vfbm(wq * 1.2 + vec2(T * 0.1, T * 0.25), 4) + 0.4 * vfbm(wq * 4.0 + vec2(-T * 0.2, T * 0.5), 3);
+    float hx = vfbm((wq + vec2(e, 0.0)) * 1.2 + vec2(T * 0.1, T * 0.25), 4) + 0.4 * vfbm((wq + vec2(e, 0.0)) * 4.0 + vec2(-T * 0.2, T * 0.5), 3);
+    float hz = vfbm((wq + vec2(0.0, e)) * 1.2 + vec2(T * 0.1, T * 0.25), 4) + 0.4 * vfbm((wq + vec2(0.0, e)) * 4.0 + vec2(-T * 0.2, T * 0.5), 3);
+    vec3 n = normalize(vec3(-(hx - h0) / e * 0.25, 1.0, -(hz - h0) / e * 0.25));
+    vec3 rd = normalize(vec3(x, -HC, z));
+    vec3 r = reflect(rd, n);
+    // reflected sky: look up the sky at the mirrored screen point
+    vec2 rp = vec2(p.x + r.x * 400.0, HY + r.y / max(r.z, 0.05) * F);
+    vec3 refl = skyC(rp) * vec3(0.8, 0.82, 0.86) * mix(1.0, 0.6, OPEN);
+    float fr = 0.03 + 0.97 * pow(1.0 - max(dot(-rd, n), 0.0), 5.0);
+    col = mix(vec3(0.006, 0.01, 0.014), refl, clamp(fr * 1.2 + 0.1, 0.0, 1.0));
+    // the light from the opening lying on the sea, spreading out from beneath it to the whole sea
+    float lit = ss(0.0, 1.0, OPEN * 1.3 - length((xz - vec2(0.5, 40.0)) / vec2(30.0, 45.0)) * 0.9);
+    col += vec3(0.55, 0.52, 0.45) * lit * (0.15 + 0.6 * pow(max(dot(r, normalize(vec3(0.05, 0.8, 0.6))), 0.0), 6.0)) * 0.4;
+    col = mix(col, vec3(0.04, 0.045, 0.055) + vec3(0.3, 0.3, 0.27) * OPEN * 0.35, 1.0 - exp(-z / 260.0));
+    // each lamp's own glitter on the water, straight below it toward us
+    for (int s = 0; s < 2; s++) {
+      float sg = s == 0 ? -1.0 : 1.0;
+      vec3 bw = boatW(sg);
+      vec2 lp = toScr(bw + vec3(0.0, 1.05, 0.0));
+      float dx = (p.x - lp.x) / (F / bw.z);
+      float below = ss(lp.y, lp.y - 40.0, p.y);
+      float gl = exp(-dx * dx / 0.06) * below * exp(-max(lp.y - 40.0 - p.y, 0.0) / 260.0);
+      col += vec3(1.0, 0.62, 0.25) * gl * ss(0.7, 0.95, h0 + 0.35 * n.x + 0.2) * 0.9;
+      col += vec3(1.0, 0.6, 0.25) * 0.06 * exp(-length((xz - bw.xz) / vec2(1.4, 1.0))) ;
+    }
+  }
+  // the rope: from boat to boat, slack and sagging; at تملك it parts and the two ends fall
+  {
+    vec3 a = boatW(-1.0) + vec3(0.42, 0.18, 0.0), b = boatW(1.0) + vec3(-0.42, 0.18, 0.0);
+    vec2 sa = toScr(a), sb = toScr(b);
+    float u = clamp((p.x - sa.x) / max(sb.x - sa.x, 1.0), 0.0, 1.0);
+    float sag = 10.0 + 30.0 * CUT;
+    float yr = mix(sa.y, sb.y, u) - sag * 4.0 * u * (1.0 - u);
+    // after the cut each half hangs from its own boat into the water
+    float gw = 0.03 + 0.42 * DRIFT;
+    float gap = ss(0.5 - gw - 0.01, 0.5 - gw, u) * ss(0.5 + gw + 0.01, 0.5 + gw, u);
+    float vis = (1.0 - CUT * gap) * step(sa.x, p.x) * step(p.x, sb.x);
+    yr = max(yr - CUT * 20.0 * ss(0.15, 0.5, min(u, 1.0 - u)), mix(sa.y, sb.y, u) - 22.0 * (F / 16.0 / 94.0));
+    col = mix(col, vec3(0.32, 0.2, 0.1), ss(2.6, 1.0, abs(p.y - yr)) * vis * 0.95);
+  }
+  // the two boats: small open hulls, a mast with a lamp; the lamp lights its own boat and nothing beyond it
+  for (int s = 0; s < 2; s++) {
+    float sg = s == 0 ? -1.0 : 1.0;
+    vec3 bw = boatW(sg);
+    float sc = F / bw.z;
+    float bob = 0.03 * sin(T * 1.3 + sg * 2.0);
+    vec2 c0 = toScr(bw + vec3(0.0, bob, 0.0));
+    vec2 q = (p - c0) / sc;
+    q = rot2(0.04 * sin(T * 1.1 + sg)) * q;
+    // hull: a shallow crescent, wider at the gunwale
+    float hull = max(abs(q.x) - 0.75 + 0.35 * ss(0.12, -0.1, q.y) * (abs(q.x) / 0.75), max(q.y - 0.22, -q.y - 0.12));
+    hull = max(hull, length(vec2(q.x * 0.55, q.y - 0.9)) - 1.0);
+    float mast = max(abs(q.x - 0.1 * sg) - 0.018, max(q.y - 1.05, -q.y + 0.1));
+    float lamp = length((q - vec2(0.1 * sg, 1.08)) / vec2(0.07, 0.1)) - 1.0;
+    float m = ss(1.0 / sc, -1.0 / sc, min(hull, mast));
+    vec3 hc = vec3(0.025, 0.02, 0.018) + vec3(0.9, 0.5, 0.2) * 0.25 * ss(0.22, 0.0, abs(q.y - 0.2)) * ss(0.8, 0.0, length(q - vec2(0.1 * sg, 0.2)));
+    hc += vec3(0.4, 0.38, 0.33) * OPEN * 0.12;
+    col = mix(col, hc, m);
+    float lm = ss(0.3, -0.3, lamp);
+    col = mix(col, vec3(2.4, 1.6, 0.8), lm);
+    float lr = length(p - toScr(bw + vec3(0.1 * sg, 1.08 + bob, 0.0)));
+    col += vec3(1.0, 0.6, 0.25) * (exp(-lr / (0.12 * sc)) * 0.8 + exp(-lr / (0.6 * sc)) * 0.12);
+  }
+  // shafts of light falling from the opening onto the sea
+  {
+    vec2 oc = vec2(60.0, 1150.0);
+    vec2 dv = p - oc; float ang = atan(dv.x, -dv.y);
+    float sh = (0.5 + 0.5 * vfbm(vec2(ang * 12.0, T * 0.05), 3)) * ss(0.7, 0.0, abs(ang)) * ss(-200.0, 300.0, p.y + 0.0) * ss(1500.0, 300.0, length(dv));
+    col += vec3(0.6, 0.57, 0.5) * 0.2 * sh * OPEN;
+  }
+  col *= 0.9;
+  col = col / (1.0 + 0.3 * col);
+  col *= mix(1.0, 0.5, ss(80.0, -350.0, p.y) * ss(-750.0, -300.0, p.y));
+  return col;
+}` };
+
 
 // INTRO — نور الهداية. Night in the desert, deep and still under the stars. On the sand close to us stands an old brass
 // oil lamp, cold. A spark; the wick catches; the small flame steadies and its light spreads out over the ripples of the
