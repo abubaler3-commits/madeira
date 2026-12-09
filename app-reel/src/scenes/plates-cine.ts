@@ -771,6 +771,60 @@ float map7(vec3 p) {
 }
 vec3 nrm7(vec3 p) { const vec2 e = vec2(0.0006, -0.0006); float m = MAT;
   vec3 n = normalize(e.xyy * map7(p + e.xyy) + e.yyx * map7(p + e.yyx) + e.yxy * map7(p + e.yxy) + e.xxx * map7(p + e.xxx)); MAT = m; return n; }
+// ── seeded recursive vessel trees: 8 roots, binary forks to depth 3, child = 0.72 × parent, golden-angle twist
+vec3 rotAx(vec3 v, vec3 k, float a) { return v * cos(a) + cross(k, v) * sin(a) + k * dot(k, v) * (1.0 - cos(a)); }
+void treeRoot(int r, out vec3 o, out vec3 dr, out float s0, out float red) {
+  if (r == 0) { o = vec3(0.03, 0.47, -0.07); dr = vec3(1.0, 0.5, 0.1); s0 = 0.08; red = 1.0; }
+  else if (r == 1) { o = vec3(-0.02, 0.47, -0.07); dr = vec3(-1.0, 0.5, 0.1); s0 = 0.08; red = 0.0; }
+  else if (r == 2) { o = vec3(-0.02, 0.34, -0.05); dr = vec3(-1.0, -0.2, -0.4); s0 = 0.25; red = 1.0; }
+  else if (r == 3) { o = vec3(0.02, 0.31, -0.05); dr = vec3(1.0, -0.1, -0.5); s0 = 0.30; red = 0.0; }
+  else if (r == 4) { o = vec3(0.0, 0.18, -0.01); dr = vec3(0.7, -0.3, -0.6); s0 = 0.45; red = 1.0; }
+  else if (r == 5) { o = vec3(0.0, 0.16, -0.01); dr = vec3(-0.7, -0.3, -0.6); s0 = 0.47; red = 0.0; }
+  else if (r == 6) { o = vec3(0.025, 0.58, -0.05); dr = vec3(0.4, 1.0, 0.15); s0 = 0.15; red = 1.0; }
+  else { o = vec3(-0.03, 0.58, -0.05); dr = vec3(-0.4, 1.0, 0.15); s0 = 0.17; red = 0.0; }
+  dr = normalize(dr);
+}
+vec3 vesselTrees(vec2 p, vec3 col, vec3 ro, vec3 fw, float fov, float pxA, float hitDep) {
+  for (int r = 0; r < 8; r++) {
+    vec3 o, dr; float s0, red; treeRoot(r, o, dr, s0, red);
+    if (VGROW < s0) continue;
+    vec3 vc = red > 0.5 ? vec3(0.95, 0.14, 0.10) : vec3(0.18, 0.32, 1.0);
+    for (int d = 0; d < 5; d++) {
+      int nseg = d == 0 ? 1 : (d == 1 ? 2 : (d == 2 ? 4 : (d == 3 ? 8 : 16)));
+      for (int i = 0; i < 16; i++) {
+        if (i >= nseg) break;
+        // walk from the root to this segment
+        vec3 a = o, dir = dr; float L = 0.075, s = s0;
+        int div = nseg;
+        for (int l = 0; l < 4; l++) {
+          if (l >= d) break;
+          a += dir * L; s += L;
+          div /= 2;
+          int bit = (i / div) - 2 * (i / (div * 2));
+          vec3 perp = normalize(cross(dir, abs(dir.y) > 0.9 ? vec3(1.0, 0.0, 0.0) : vec3(0.0, 1.0, 0.0)));
+          perp = rotAx(perp, dir, float(l + r) * 2.39996);
+          float h = hash11(float(r * 37 + l * 11 + i));
+          dir = normalize(rotAx(dir, perp, (bit == 0 ? 1.0 : -1.0) * (0.45 + 0.25 * h)));
+          L *= 0.72;
+        }
+        float vis = clamp((VGROW - s) / L, 0.0, 1.0);
+        if (vis <= 0.0) continue;
+        vec3 b = a + dir * L * vis;
+        float da, db; vec2 sa = projP(a, ro, fw, fov, da) + vec2(0.0, 400.0), sb = projP(b, ro, fw, fov, db) + vec2(0.0, 400.0);
+        if (da <= 0.0 || db <= 0.0) continue;
+        vec2 ba = sb - sa; float hh = clamp(dot(p - sa, ba) / max(dot(ba, ba), 1e-4), 0.0, 1.0);
+        float dist = length(p - sa - ba * hh), dep = mix(da, db, hh);
+        float occ = dep > hitDep + 0.004 ? 0.3 : 1.0;
+        float w = max(0.0024 * pow(0.74, float(d)) / dep / pxA, 0.55);
+        float aa = ss(w + 0.9, max(w - 0.4, 0.0), dist);
+        col = mix(col, vc * (0.55 + 0.25 * float(d < 2)), aa * 0.9 * occ);
+        // the growing tip
+        if (vis < 1.0) col += occ * vc * 1.4 * exp(-dot(p - sb, p - sb) / (w * w * 4.0 + 6.0));
+      }
+    }
+  }
+  return col;
+}
 // camera keys: (distance, orbit angle from the front, target height, elevation)
 vec4 camAt(float x) {
   float kt[6]; vec4 kv[6];
@@ -778,7 +832,7 @@ vec4 camAt(float x) {
   kt[1] = WS[1] + 0.15;  kv[1] = vec4(0.60, 1.00, 0.12, 0.10);
   kt[2] = WS[2] - 0.05;  kv[2] = vec4(0.75, 0.80, 0.62, 0.12);
   kt[3] = WS[3] - 0.15;  kv[3] = vec4(3.3, 0.55, 0.34, 0.14);
-  kt[4] = WS[3] + 0.5;   kv[4] = vec4(2.4, 0.30, 0.44, 0.10);
+  kt[4] = WS[3] + 0.5;   kv[4] = vec4(2.7, 0.30, 0.56, 0.10);
   kt[5] = D;             kv[5] = vec4(3.9, 0.10, 0.33, 0.08);
   vec4 r = kv[0];
   for (int i = 0; i < 5; i++) if (x >= kt[i]) r = mix(kv[i], kv[i + 1], ease_(clamp((x - kt[i]) / max(kt[i + 1] - kt[i], 1e-3), 0.0, 1.0)));
@@ -841,6 +895,11 @@ vec3 shade(vec2 p) {
     float sw = 0.0;
     for (int k = 1; k <= 3; k++) { float ts = WS[k] + 0.55; sw += exp(-pow((w.y + 0.25 * w.x - mix(-0.1, 0.9, (L - ts) / 0.5)) / 0.03, 2.0)) * step(ts, L) * step(L, ts + 0.5); }
     col += vec3(0.9, 0.9, 1.0) * 0.35 * sw * (0.3 + fr);
+  }
+  if (VGROW > 0.0) {
+    vec3 fw = normalize(ta - ro);
+    float hitDep = hit > 0.5 ? t * dot(rd, fw) : 1e9;
+    col = vesselTrees(p, col, ro, fw, fov, tan(fov * 0.5) / 960.0, hitDep);
   }
   // before the first word: motes gather toward the base of the spine
   float gather = 1.0 - ss(WS[1] - 0.1, WS[1] + 0.4, L);
