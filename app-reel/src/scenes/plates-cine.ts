@@ -32,10 +32,10 @@ float robeSD(vec2 q, float walk, float bow, float arm) {
   float body = max(abs(q.x - cx) - hw, max(-y, y - 0.88)) * 0.8;
   // sleeves: the arms hang a little apart from the body, a hand's gap at the waist
   vec2 aq = vec2(abs(q.x - cx), y);
-  float sleeve = length(max(abs(aq - vec2(0.142, 0.62)) - vec2(0.008, 0.15), 0.0)) - 0.024 - 0.008 * ss(0.5, 0.75, y);
+  float sleeve = length(max(abs(aq - vec2(0.135 - 0.01 * ss(0.75, 0.5, y), 0.62)) - vec2(0.0, 0.15), 0.0)) - 0.026 - 0.006 * ss(0.5, 0.75, y);
   float d = min(min(body, sleeve), head);
   if (arm > 0.0) {
-    vec2 sh = vec2(cx + 0.11, 0.77), hd = sh + vec2(0.30, -0.18 + 0.32 * arm) * arm;
+    vec2 sh = vec2(cx + 0.11, 0.77), hd = sh + vec2(0.31, -0.20 + 0.14 * arm) * arm;
     vec2 pa = q - sh, ba = hd - sh; float h = clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0);
     d = min(d, length(pa - ba * h) - 0.032);
   }
@@ -1834,6 +1834,174 @@ vec3 shade(vec2 p) {
   // contact shadow / table edge
   float table = ss(c0.y - 1.15 * S + 4.0, c0.y - 1.15 * S - 4.0, p.y);
   col = mix(col, vec3(0.035, 0.02, 0.015) + vec3(0.35, 0.1, 0.03) * 0.25 * vfbm(p * vec2(0.004, 0.05), 3), table);
+  col *= mix(1.0, 0.5, ss(80.0, -350.0, p.y) * ss(-750.0, -300.0, p.y));
+  return col;
+}` };
+
+// 17 — وما أدراك ما يوم الدين (تعظيم لشأن يوم القيامة). A pale, sunless light over a plain. We stand among people, seen from
+// behind, faceless; at «أدراك» the camera begins to rise; at «يوم الدين» it is high above, and the multitude reaches every
+// way to the horizon: the greatness of the Day shown by how many stand in it.
+P.s17 = { note: 'cinematic: rising from among a crowd until the multitude fills the plain to the horizon', glsl: CINE_HEAD + /* glsl */ `
+const float F = 1983.0;
+float H, PH;
+vec2 projW(vec3 w, out float dep) {
+  vec3 v = w - vec3(0.0, H, 0.0);
+  vec3 f = vec3(0.0, -sin(PH), cos(PH)), u = vec3(0.0, cos(PH), sin(PH));
+  dep = dot(v, f);
+  return vec2(v.x, dot(v, u)) * F / max(dep, 0.01);
+}
+vec3 shade(vec2 p) {
+  float rise = ease_(ss(WS[1] - 0.1, WS[4] + 0.7, L));
+  H = mix(1.75, 16.0, rise * rise);
+  PH = mix(0.03, 0.17, rise);
+  vec2 pp = p - vec2(0.0, 330.0);
+  vec3 rd = normalize(vec3(pp.x / F, 0.0, 0.0) + vec3(0.0, -sin(PH), cos(PH)) + vec3(0.0, cos(PH), sin(PH)) * (pp.y / F));
+  // sky: a pale, even, sunless light, brighter toward the horizon
+  vec3 col = mix(vec3(0.62, 0.60, 0.56), vec3(0.24, 0.26, 0.30), ss(0.0, 0.6, rd.y));
+  if (rd.y < 0.0) {
+    float t = -H / rd.y;
+    vec3 w = rd * t;
+    col = mix(vec3(0.26, 0.25, 0.24) * (0.9 + 0.15 * vfbm(w.xz * 0.2, 3)), vec3(0.62, 0.60, 0.56), 1.0 - exp(-t / 900.0));
+    // beyond the drawn rows the multitude goes on as a fine grain to the horizon
+    float far = ss(150.0, 260.0, t);
+    float gr = vn(vec2(w.x * 1.2, w.z * 0.6));
+    col = mix(col, mix(vec3(0.40, 0.39, 0.37), vec3(0.62, 0.60, 0.56), 1.0 - exp(-t / 1400.0)) * (0.92 + 0.12 * gr), far);
+  }
+  // near the camera, while it is low: whole figures, seen from behind, in rows
+  float low = 1.0;
+  {
+    for (int k = 95; k >= 0; k--) {
+      float fk = float(k);
+      float Z = 3.2 * pow(1.042, fk) * (1.0 + 0.03 * (hash11(fk) - 0.5));
+      float dep; vec2 b = projW(vec3(0.0, 0.0, Z), dep);
+      vec2 tp = projW(vec3(0.0, 1.7, Z), dep);
+      float ht = tp.y - b.y;
+      float qy = (pp.y - b.y) / ht;
+      if (qy < -0.05 || qy > 1.05 || ht < 1.5) continue;
+      float sc = F / dep, sp = 0.72, off = hash11(fk * 5.3) * sp;
+      float X = pp.x / sc;
+      float j0 = floor((X - off) / sp + 0.5);
+      for (int jj = -1; jj <= 1; jj++) {
+        float j = j0 + float(jj), hj = hash12(vec2(j, fk + 40.0));
+        if (hj < 0.18) continue;
+        float Xj = j * sp + off + 0.45 * (hash12(vec2(j, fk + 77.0)) - 0.5);
+        float hs = 0.86 + 0.2 * hash12(vec2(j * 1.7, fk));
+        vec2 q = vec2((pp.x - Xj * sc) / (ht * hs), (pp.y - b.y) / (ht * hs));
+        if (abs(q.x) > 0.4) continue;
+        float d = robeSD(q, 0.6 * sin(T * 0.7 + hj * 30.0), 0.15, 0.0);
+        float a = ss(1.0 / (ht * hs), -1.0 / (ht * hs), d) * min(ht / 4.0, 1.0);
+        vec3 rc = mix(vec3(0.58, 0.56, 0.52), vec3(0.42, 0.40, 0.37), hj) * mix(1.05, 0.8, ss(-0.15, 0.15, q.x));
+        rc = mix(rc, vec3(0.62, 0.60, 0.56), 1.0 - exp(-dep / 900.0));
+        col = mix(col, rc, a);
+      }
+    }
+  }
+  col *= 0.72;
+  col *= mix(1.0, 0.5, ss(80.0, -350.0, p.y) * ss(-750.0, -300.0, p.y));
+  return col;
+}` };
+
+// 18 — ثم ما أدراك ما يوم الدين (ثم أكده). The question again, stronger. One person alone on a vast, empty, pale plain,
+// seen from behind, faceless. At «ثم» we are close behind; over «ما أدراك» the camera draws back and back until the figure
+// is a speck in an immensity of ground and sky; at «يوم الدين» the whole horizon, end to end, turns to a line of light.
+P.s18 = { note: 'cinematic: a lone figure on an empty plain; the camera draws far back; the whole horizon turns to light', glsl: CINE_HEAD + /* glsl */ `
+const float F = 1983.0;
+vec3 shade(vec2 p) {
+  float back = ease_(ss(WS[1] - 0.1, WS[4] + 0.2, L));
+  float dist = mix(4.0, 150.0, back * back);
+  float H = mix(1.6, 14.0, back);
+  float line = ease_(ss(WS[4] - 0.1, WS[5] + 0.6, L));
+  float hy = 360.0 + 60.0 * back;
+  vec3 col;
+  if (p.y > hy) {
+    float u = (p.y - hy) / 600.0;
+    col = mix(vec3(0.42, 0.42, 0.44), vec3(0.10, 0.11, 0.14), ss(0.0, 1.0, u));
+    col *= 1.0 - 0.35 * line * ss(0.0, 0.8, u);
+  } else {
+    float z = F * H / max(hy - p.y, 1e-3);
+    col = mix(vec3(0.30, 0.29, 0.28), vec3(0.40, 0.40, 0.41), 1.0 - exp(-z / 3000.0));
+    col *= 0.85 + 0.2 * vfbm(vec2(p.x * z / F, z) * 0.08, 3);
+  }
+  // the horizon becomes a line of light from one end to the other
+  float dy = p.y - hy;
+  col += vec3(1.0, 0.92, 0.75) * line * (1.6 * exp(-dy * dy / 18.0) + 0.35 * exp(-abs(dy) / 70.0));
+  // the figure
+  float sc = F / dist;
+  float yb = hy - F * H / dist;
+  float ht = 1.7 * sc;
+  vec2 q = vec2(p.x - 0.0, p.y - yb) / max(ht, 0.5);
+  if (ht > 1.5) {
+    float d = robeSD(q, 0.0, 0.1, 0.0);
+    float a = ss(1.2 / ht, -1.2 / ht, d);
+    vec3 fc = vec3(0.05, 0.05, 0.06) + vec3(1.0, 0.9, 0.7) * 0.5 * line * ss(-0.02, 0.0, d);
+    col = mix(col, fc, a);
+    col *= 1.0 - 0.3 * exp(-(q.x * q.x / 0.05 + q.y * q.y / 0.0008));
+  } else {
+    col = mix(col, vec3(0.04), 0.95 * exp(-dot(p - vec2(0.0, yb + 1.0), p - vec2(0.0, yb + 1.0)) / 1.2));
+  }
+  col *= mix(1.0, 0.5, ss(80.0, -350.0, p.y) * ss(-750.0, -300.0, p.y));
+  return col;
+}` };
+
+// 19 — يوم لا تملك نفس لنفس شيئا والأمر يومئذ لله (أي لا يقدر أحد على نفع أحد ولا خلاصه مما هو فيه …). A misty grey plain.
+// Two people, faceless, face each other a few paces apart. At «تملك» one reaches out to the other, who reaches back; at
+// «لنفس» the hands come close but do not meet; the gap does not close; at «شيئا» their arms fall. At «والأمر» others
+// stand all across the plain, and at «يومئذ» every head bows and every motion stops; at «لله» a deep, even light comes
+// down over everything from above, and all is still.
+P.s19 = { note: 'cinematic: two people reach for each other and cannot; then all heads bow, all is still, light from above', glsl: CINE_HEAD + /* glsl */ `
+vec3 shade(vec2 p) {
+  float reach = ss(WS[2] - 0.1, WS[3] + 0.3, L);
+  float near_ = ss(WS[3], WS[4] + 0.3, L);
+  float fallA = ss(WS[5] - 0.1, WS[5] + 0.5, L);
+  float others = ss(WS[6] - 0.2, WS[6] + 0.6, L);
+  float bowAll = ease_(ss(WS[7] - 0.1, WS[7] + 0.8, L));
+  float light = ease_(ss(WS[8] - 0.2, WS[8] + 1.2, L));
+  float still = bowAll;
+  float hy = 380.0;
+  vec3 col = mix(vec3(0.34, 0.35, 0.37), vec3(0.10, 0.11, 0.13), ss(hy, 960.0, p.y));
+  if (p.y < hy) col = mix(vec3(0.16, 0.16, 0.17), vec3(0.32, 0.33, 0.35), ss(hy - 500.0, hy, p.y));
+  // mist drifting low over the plain; it stops when everything is stilled
+  float mt = T * (1.0 - still) * 0.04 + WS[7] * still * 0.04;
+  col = mix(col, vec3(0.38, 0.39, 0.41), 0.35 * vfbm(vec2(p.x * 0.002 + mt, p.y * 0.006), 4) * ss(hy + 200.0, hy - 200.0, p.y));
+  // light from above at «لله»: deep and even, no source shown
+  col += vec3(0.55, 0.52, 0.45) * light * (0.06 + 0.3 * ss(hy, 960.0, p.y));
+  // the multitude across the plain, far rows, appearing at «والأمر», bowing at «يومئذ»
+  if (others > 0.0) {
+    for (int k = 6; k >= 0; k--) {
+      float fk = float(k);
+      float yb = hy - 18.0 - fk * 26.0;
+      float ht = 70.0 + fk * 22.0;
+      float sp = 0.75 * ht;
+      float off = hash11(fk) * sp;
+      float j0 = floor((p.x - off) / sp + 0.5);
+      for (int jj = -1; jj <= 1; jj++) {
+        float j = j0 + float(jj), hj = hash12(vec2(j, fk));
+        if (hj < 0.3) continue;
+        float X = j * sp + off + 0.3 * sp * (hj - 0.5);
+        if (abs(X) < 300.0 && k > 3) continue;
+        vec2 q = vec2(p.x - X, p.y - yb) / ht;
+        if (abs(q.x) > 0.4 || q.y < -0.05 || q.y > 1.05) continue;
+        float d = robeSD(q, 0.0, bowAll * (0.8 + 0.2 * hj), 0.0);
+        float a = ss(1.2 / ht, -1.2 / ht, d) * others * ss(0.0, 0.3, others - hj * 0.5);
+        vec3 fc = mix(vec3(0.10, 0.10, 0.11), vec3(0.24, 0.24, 0.26), fk / 6.0) + vec3(0.5, 0.48, 0.42) * 0.25 * light * ss(-0.02, 0.0, d) * ss(0.6, 1.0, q.y);
+        col = mix(col, fc, a);
+      }
+    }
+  }
+  // the two, nearest, face to face
+  for (int s = 0; s < 2; s++) {
+    float sg = s == 0 ? 1.0 : -1.0;
+    float apart = 262.0 - 14.0 * near_ + 50.0 * fallA;
+    vec2 base = vec2(-sg * apart, hy - 300.0);
+    float ht = 520.0;
+    vec2 q = (p - base) / ht; q.x *= sg;
+    float arm = mix(0.0, mix(0.85, 1.0, near_), reach) * (1.0 - fallA);
+    float d = robeSD(q, 0.0, max(0.15 * fallA, bowAll), arm);
+    float a = ss(1.0 / ht, -1.0 / ht, d);
+    vec3 fc = vec3(0.07, 0.07, 0.08) + vec3(0.6, 0.57, 0.5) * 0.3 * (0.3 + light) * ss(-0.012, 0.0, d) * ss(0.4, 1.0, q.y);
+    col = mix(col, fc, a);
+    col *= 1.0 - 0.3 * exp(-(q.x * q.x / 0.04 + q.y * q.y / 0.0006));
+  }
   col *= mix(1.0, 0.5, ss(80.0, -350.0, p.y) * ss(-750.0, -300.0, p.y));
   return col;
 }` };
