@@ -1786,7 +1786,7 @@ float map(vec3 p) {
   d = min(d, sdCyl(p - vec3(0.0, 0.98, 0.0), 0.02, 0.12));
   // the beam, turned by ANG about the pivot
   vec3 b = p - vec3(0.0, 0.86, 0.0);
-  b.xy = rot2(-ANG) * b.xy;
+  b.xy = rot2(ANG) * b.xy;
   float taper = 0.035 - 0.012 * abs(b.x) / 1.25;
   float beam = sdBox3(b, vec3(1.25, taper, 0.03)) - 0.008;
   beam = min(beam, length(vec3(abs(b.x) - 1.25, b.y, b.z)) - 0.05);
@@ -1811,7 +1811,9 @@ vec3 env(vec3 r) {
   // what the brass mirrors: darkness, the fire's glow low down, a faint cool light high behind
   vec3 c = vec3(0.004, 0.003, 0.003);
   c += vec3(1.2, 0.35, 0.06) * HEAT * pow(max(-r.y, 0.0), 1.5) * (0.6 + 0.4 * vfbm(r.xz * 4.0 + T * 0.3, 3));
-  c += vec3(0.25, 0.28, 0.32) * 0.35 * pow(max(dot(r, normalize(vec3(-0.4, 0.8, 0.6))), 0.0), 18.0);
+  c += vec3(0.30, 0.30, 0.32) * 0.6 * pow(max(dot(r, normalize(vec3(-0.4, 0.8, 0.6))), 0.0), 8.0);
+  c += vec3(1.0, 0.5, 0.15) * 0.5 * HEAT * ss(0.2, 0.0, abs(r.y + 0.05)) * (0.5 + 0.5 * vfbm(vec2(atan(r.x, r.z) * 3.0, T * 0.4), 3));
+  c += vec3(0.9, 0.8, 0.7) * 0.25 * pow(max(dot(r, normalize(vec3(0.7, 0.3, 0.4))), 0.0), 30.0);
   return c;
 }
 vec3 shade(vec2 p) {
@@ -1822,9 +1824,9 @@ vec3 shade(vec2 p) {
   E1 = piv + vec3(cos(ANG), sin(ANG), 0.0) * -1.25;
   E2 = piv + vec3(cos(ANG), sin(ANG), 0.0) * 1.25;
   float back = ease_(ss(WS[1] - 0.4, WS[2] + 0.4, L));
-  vec3 ro = mix(vec3(0.55, 0.95, -1.9), vec3(0.9, 0.2, -5.6), back);
-  vec3 ta = mix(vec3(0.0, 0.75, 0.0), vec3(0.0, -0.05, 0.0), back);
-  vec2 pp = p - vec2(0.0, 300.0);
+  vec3 ro = mix(vec3(1.2, 1.4, -5.4), vec3(2.4, 0.9, -11.8), back);
+  vec3 ta = mix(vec3(0.0, 0.55, 0.0), vec3(0.0, 0.0, 0.0), back);
+  vec2 pp = p - vec2(0.0, mix(360.0, 330.0, back));
   vec3 rd = camRay(pp, ta - ro, 0.0, 0.62);
   vec3 col = vec3(0.0);
   // the darkness behind, with heat rising through it
@@ -1835,7 +1837,7 @@ vec3 shade(vec2 p) {
     float d = map(ro + rd * t);
     if (d < 0.0008 * t) { hit = 1.0; break; }
     t += d * 0.9;
-    if (t > 14.0) break;
+    if (t > 20.0) break;
   }
   if (hit > 0.5) {
     vec3 x = ro + rd * t;
@@ -1863,6 +1865,7 @@ vec3 shade(vec2 p) {
     float sz = 1.2 + 2.5 * hash11(fi * 2.9);
     col += vec3(1.8, 0.6, 0.1) * exp(-dot(p - ec, p - ec) / (sz * sz)) * HEAT * (0.5 + 0.5 * sin(T * 7.0 + fi));
   }
+  col *= 1.0 - 0.55 * ss(300.0, 1100.0, length(p * vec2(1.3, 0.75)));
   col = col / (1.0 + 0.4 * col);
   col *= mix(1.0, 0.45, ss(80.0, -350.0, p.y) * ss(-750.0, -300.0, p.y));
   return col;
