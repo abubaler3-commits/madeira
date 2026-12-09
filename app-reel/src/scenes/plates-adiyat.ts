@@ -5,6 +5,7 @@
 // the midst of the host. No riders, no people: the oath is by the horses.
 import type { Plate } from './plates';
 import { CINE_HEAD } from './plates-cine';
+import { LIGHT_GLSL, MESH_PLATE_GLSL } from './horse-mesh';
 
 export const AD: Record<string, Plate> = {};
 const P = AD;
@@ -283,8 +284,11 @@ vec3 shadeHorse(vec3 lq, vec3 lrd, float ph, vec3 sunL, vec3 sunC, vec3 skyC) {
 // configure the globals, then call world(ro, rd)
 int NH; vec3 HP[5]; float HPH[5]; float HHD[5]; float HSC[5];
 vec3 SUNL; vec3 SUNC; vec3 SKYC; float DUSTK; float DUSTH; float HAZE; float SKYS = 1.0; float DT0 = 0.0; float DT1 = 60.0;
+bool SETUP = false; vec3 CRO = vec3(0.0); vec3 CFW = vec3(0.0, 0.0, 1.0); float CFOV = 1.0;
 float NIGHT = 0.0; float MOONR = 0.03; vec3 HORC = vec3(1.0, 0.66, 0.38) * 0.9; vec3 MIDC = vec3(0.32, 0.38, 0.55); vec3 ZENC = vec3(0.1, 0.13, 0.25); vec3 FOGC = vec3(0.5, 0.42, 0.38); vec3 FOGS = vec3(1.0, 0.7, 0.42) * 0.9;
 float ROCKX = -1e5; int GROUNDM = 0; float DUNEK = 0.0; float LODT = 0.0; float SHR = 40.0; vec3 FLASHP = vec3(0.0); float FLASHI = 0.0;
+${LIGHT_GLSL}
+${MESH_PLATE_GLSL}
 vec3 vorI(vec2 x) { vec2 i = floor(x), f = fract(x); float d1 = 9.0, d2 = 9.0, id = 0.0; for (int a = -1; a <= 1; a++) for (int b = -1; b <= 1; b++) { vec2 g = vec2(float(a), float(b)); vec2 o = hash22(i + g) * 0.8 + 0.1; float d = length(g + o - f); if (d < d1) { d2 = d1; d1 = d; id = h21(i + g + 7.7); } else if (d < d2) d2 = d; } return vec3(d1, d2, id); }
 // natural rocky desert: uneven ground, flint stones of many sizes half buried in sand, gravel between
 float rockyH(vec2 xz) {
@@ -403,9 +407,27 @@ float dustD(vec3 x) {
   float n2 = vn(x.xz * 1.6 + vec2(x.y * 0.9, 0.0) - T * 0.5);
   return d * ss(0.25, 0.75, n * 0.8 + n2 * 0.35) * DUSTK;
 }
+// the scanned horse, lit like everything else: black coat, a soft sheen, a hot rim against the light
+vec3 shadeMesh(vec3 x, vec3 n, vec3 alb, vec3 rd) {
+  alb = pow(alb, vec3(2.2));
+  float sh = meshShadow(x + n * 0.04 + SUNL * 0.06);
+  vec3 v = -rd, hv = normalize(SUNL + v);
+  float ndl = dot(n, SUNL), wrap = max((ndl + 0.3) / 1.3, 0.0);
+  float r2 = 0.33 * 0.33, ndh = max(dot(n, hv), 0.0), dd = ndh * ndh * (r2 * r2 - 1.0) + 1.0;
+  float spec = r2 * r2 / (3.14159 * dd * dd) * 0.25 * (0.04 + 0.96 * pow(1.0 - max(dot(hv, v), 0.0), 5.0)) * max(ndl, 0.0);
+  float fres = pow(1.0 - max(dot(n, v), 0.0), 4.0);
+  float back = pow(max(dot(rd, SUNL), 0.0), 3.0);
+  vec3 c = alb * (SUNC * wrap * sh * 1.1 + SKYC * (0.45 + 0.4 * n.y));
+  c += SUNC * spec * sh * 1.4;
+  c += SUNC * fres * (0.06 + 1.1 * back) * mix(0.35, 1.0, sh) + SKYC * fres * 0.25;
+  if (FLASHI > 0.0) { vec3 fl = FLASHP - x; float fd = length(fl); c += (alb + 0.03) * vec3(1.0, 0.5, 0.18) * FLASHI * max(dot(n, fl / fd), 0.0) / (1.0 + fd * fd * 6.0); }
+  return c;
+}
 vec3 world(vec3 ro, vec3 rd, vec2 p) {
   float tH = 1e9; int hi = -1; vec3 lq, lrd, bq, brd;
-  for (int i = 0; i < 5; i++) {
+  vec3 gA, gN; float gT = 0.0, gC = 0.0;
+  bool gb = gbRead(p, gA, gN, gT, gC);
+  if (GBON < 0.5) for (int i = 0; i < 5; i++) {
     if (i >= NH) break;
     float t = traceHorse(ro, rd, HP[i], HHD[i], HSC[i], HPH[i], bq, brd);
     if (t > 0.0 && t < tH) { tH = t; hi = i; lq = bq; lrd = brd; }
@@ -433,7 +455,7 @@ vec3 world(vec3 ro, vec3 rd, vec2 p) {
       alb = mix(alb, mix(crev, stoneC, onStone), rk);
     }
     float dif = max(dot(n, SUNL), 0.0);
-    float sh = tS < SHR ? horseShadow(x + n * 0.02) : 1.0;
+    float sh = GBON > 0.5 ? meshShadow(x + n * 0.02) : (tS < SHR ? horseShadow(x + n * 0.02) : 1.0);
     col = alb * (SUNC * dif * sh * 1.2 + SKYC * (0.35 + 0.25 * n.y));
     if (GROUNDM == 1) col += SUNC * 0.6 * rk * pow(max(dot(reflect(rd, n), SUNL), 0.0), 24.0) * sh;
     if (FLASHI > 0.0) { vec3 fl = FLASHP - x; float fd = length(fl); col += (alb + 0.15) * vec3(1.0, 0.5, 0.18) * FLASHI * max(dot(n, fl / fd), 0.0) / (1.0 + fd * fd * 6.0); }
@@ -441,6 +463,10 @@ vec3 world(vec3 ro, vec3 rd, vec2 p) {
     col += SUNC * glint * 1.2 * sh * ss(12.0, 1.0, tS);
     tEnd = tS;
   } else { col = skyCol(rd); tEnd = 400.0; }
+  if (gb && (tS < 0.0 || gT < tS + 0.05)) {
+    vec3 hc = shadeMesh(ro + rd * gT, gN, gA, rd);
+    col = mix(col, hc, clamp(gC, 0.0, 1.0)); if (gC > 0.5) tEnd = gT;
+  }
   // aerial haze toward the sun
   float fog = (1.0 - exp(-tEnd * HAZE)) * (tEnd > 399.0 ? ss(0.5, 0.0, rd.y * SKYS) * 0.8 : 1.0);
   vec3 fogC = mix(FOGC, FOGS, pow(max(dot(rd, SUNL), 0.0), 6.0));
@@ -538,6 +564,7 @@ vec3 shade(vec2 p) {
   DUSTK = 3.0; DUSTH = 1.4; HAZE = 0.004; SHR = 0.0;
   vec3 ro = vec3(0.0, 1.7, 0.0);
   vec3 fw = normalize(vec3(0.0, 0.009, 1.0));
+  if (SETUP) { CRO = ro; CFW = fw; CFOV = 2.0 * atan((1.0 - 0.04 * k) * tan(0.5 * (0.12))); return vec3(0.0); }
   vec3 rd = camRay(p * (1.0 - 0.04 * k), fw, 0.0, 0.12);
   vec3 col = world(ro, rd, p) * mix(0.35, 0.6, k);
   float dS; vec2 sp = projP(ro + SUNL * 100.0, ro, fw, 0.12, dS);
@@ -592,6 +619,7 @@ vec3 shade(vec2 p) {
     DUSTK = 2.2; DUSTH = 1.0; HAZE = 0.006; SHR = 0.0;
     vec3 ro = vec3(camX - 1.0, 1.4, 0.0);
     vec3 fw = normalize(vec3(0.0, 0.004, 1.0));
+    if (SETUP) { CRO = ro; CFW = fw; CFOV = 2.0 * atan((1.0) * tan(0.5 * (0.16))); return vec3(0.0); }
     vec3 rd = camRay(p, fw, 0.0, 0.16);
     col = world(ro, rd, p) * 0.8;
     float dS; vec2 sp = projP(ro + SUNL * 100.0, ro, fw, 0.16, dS);
@@ -610,13 +638,14 @@ vec3 shade(vec2 p) {
     DUSTK = 1.6; DUSTH = 1.0; HAZE = 0.01; SHR = 0.0;
     vec3 ro = vec3(camX + 0.9, 1.45, 0.4);
     vec3 fw = normalize(vec3(0.05, -0.02, 1.0));
+    if (SETUP) { CRO = ro; CFW = fw; CFOV = 2.0 * atan((1.0) * tan(0.5 * (0.5))); return vec3(0.0); }
     vec3 rd = camRay(p, fw, 0.0, 0.5);
     col = world(ro, rd, p) * 0.75;
     // panting: one hard breath per stride out of the nostrils, blown back, glowing in the backlight
     for (int k = 0; k < 3; k++) {
       float age = (fract(ph + 0.15) + float(k)) / 0.75;
-      vec3 nos = toWorld(0, vec3(0.86, 0.22, -0.035));
-      vec3 cen = nos + vec3(-0.7 * age + 0.18, -0.08 * age, -0.25 * age);
+      vec3 nos = meshNose(0, HPH[0]);
+      vec3 cen = nos + vec3(-0.7 * age + 0.06, -0.08 * age, -0.25 * age);
       float dc; vec2 sc = projP(cen, ro, fw, 0.5, dc);
       float R = (0.05 + 0.35 * sqrt(age)) / dc / tan(0.25) * 960.0;
       vec2 v = (p - sc) / R;
@@ -639,11 +668,11 @@ P.s2 = { note: 'ad 3D: slow-motion tracking at hoof height over flint, sparks at
 vec3 strikes(vec2 p, int h, float rate, vec3 ro, vec3 fw, float fov, vec3 bias, float spd, out vec3 fp, out float fi) {
   vec3 acc = vec3(0.0); fi = 0.0; fp = vec3(0.0);
   for (int i = 0; i < 4; i++) {
-    float offs = i == 0 ? 0.0 : (i == 1 ? 0.09 : (i == 2 ? 0.33 : 0.44));
+    float offs = -hoofOff(i);
     float ph = HPH[h];
     float u = fract(ph + offs);
     float age = u / rate;
-    vec3 c = toWorld(h, hoofL(i, ph - u + 0.004));
+    vec3 c = meshHoof(h, i, ph - u + 0.004);
     c.y = sandH(c.xz) + 0.005;
     float onRock = ROCKX < -1e4 ? 1.0 : step(ROCKX + 0.9, c.x);
     acc += burst(p, c, age * (onRock > 0.5 ? 1.0 : 0.7), floor(ph + offs) * 7.0 + float(i) + float(h) * 31.0, ro, fw, fov, onRock > 0.5 ? bias : bias * 0.3, onRock > 0.5 ? spd : spd * 0.6, onRock) * (onRock > 0.5 ? 1.0 : 0.35);
@@ -671,6 +700,7 @@ vec3 shade(vec2 p) {
     vec3 ro = vec3(camX, 0.16, 0.0);
     vec3 fw = normalize(vec3(0.32, 0.08, 1.0));
     float fov = 0.62;
+    if (SETUP) { CRO = ro; CFW = fw; CFOV = 2.0 * atan((1.0) * tan(0.5 * (fov))); return vec3(0.0); }
     vec3 fp; float fi;
     vec3 sp = strikes(p, 0, rate, ro, fw, fov, vec3(-0.4, 0.0, -0.2), 2.6, fp, fi);
     FLASHP = fp; FLASHI = fi * 1.6;
@@ -693,6 +723,7 @@ vec3 shade(vec2 p) {
     vec3 ro = vec3(0.0, 0.12, -0.6);
     vec3 fw = normalize(vec3(0.15, 0.22, 1.0));
     float fov = 0.95;
+    if (SETUP) { CRO = ro; CFW = fw; CFOV = 2.0 * atan((1.0) * tan(0.5 * (fov))); return vec3(0.0); }
     vec3 fp; float fi;
     vec3 sp = strikes(p, 0, rate, ro, fw, fov, vec3(-0.15, -0.1, -1.1), 3.4, fp, fi);
     FLASHP = fp; FLASHI = fi * 2.2;
@@ -725,6 +756,7 @@ vec3 shade(vec2 p) {
     vec3 ro = vec3(x0 - 14.0 + L * 3.0, 0.0, 14.0); ro.y = 24.0;
     vec3 tgt = vec3(x0 - 6.0, HP[2].y - 1.0, 40.0);
     vec3 fw = normalize(tgt - ro);
+    if (SETUP) { CRO = ro; CFW = fw; CFOV = 2.0 * atan((1.0) * tan(0.5 * (0.62))); return vec3(0.0); }
     vec3 rd = camRay(p, fw, 0.0, 0.62);
     col = world(ro, rd, p) * 0.78;
   } else {
@@ -739,6 +771,7 @@ vec3 shade(vec2 p) {
     DUSTK = 2.2; DUSTH = 1.0; HAZE = 0.006; SHR = 0.0;
     vec3 ro = vec3(0.0, 0.9, 0.0);
     vec3 fw = normalize(vec3(0.0, 0.006, 1.0));
+    if (SETUP) { CRO = ro; CFW = fw; CFOV = 2.0 * atan((1.0) * tan(0.5 * (0.15))); return vec3(0.0); }
     vec3 rd = camRay(p, fw, 0.0, 0.15);
     col = world(ro, rd, p) * 0.7;
     float dS; vec2 sp = projP(ro + SUNL * 100.0, ro, fw, 0.15, dS);
@@ -769,12 +802,13 @@ vec3 shade(vec2 p) {
     vec3 ro = vec3(0.0, 0.0, 0.0); ro.y = sandH(ro.xz) + 0.07;
     vec3 fw = normalize(vec3(0.05, 0.22, 1.0));
     float fov = 1.0;
+    if (SETUP) { CRO = ro; CFW = fw; CFOV = 2.0 * atan((1.0) * tan(0.5 * (fov))); return vec3(0.0); }
     vec3 rd = camRay(p, fw, 0.0, fov);
     col = world(ro, rd, p) * 0.55;
     for (int h = 0; h < 3; h++) for (int i = 0; i < 4; i++) {
-      float offs = i == 0 ? 0.0 : (i == 1 ? 0.09 : (i == 2 ? 0.33 : 0.44));
+      float offs = -hoofOff(i);
       float ph = HPH[h], u = fract(ph + offs);
-      vec3 c = toWorld(h, hoofL(i, ph - u + 0.004)); c.y = sandH(c.xz);
+      vec3 c = meshHoof(h, i, ph - u + 0.004); c.y = sandH(c.xz);
       col += burst(p, c, u / rate * 0.8, floor(ph + offs) * 5.0 + float(i + 4 * h), ro, fw, fov, vec3(-0.6, 0.2, -0.5), 3.5, 0.0) * 0.5;
     }
   } else {
@@ -789,6 +823,7 @@ vec3 shade(vec2 p) {
     DUSTK = 3.6; DUSTH = 6.0; HAZE = 0.005; SHR = 0.0;
     vec3 ro = vec3(0.0, 1.2, 0.0);
     vec3 fw = normalize(vec3(0.0, 0.05, 1.0));
+    if (SETUP) { CRO = ro; CFW = fw; CFOV = 2.0 * atan((1.0 - 0.05 * lt) * tan(0.5 * (0.22))); return vec3(0.0); }
     vec3 rd = camRay(p * (1.0 - 0.05 * lt), fw, 0.0, 0.22);
     col = world(ro, rd, p) * 0.6;
   }
@@ -818,6 +853,7 @@ vec3 shade(vec2 p) {
     DUSTK = 1.8; DUSTH = 0.9; HAZE = 0.0005; SHR = 80.0;
     vec3 ro = vec3(0.0, 13.0 - 1.5 * L, -5.0 + 1.2 * L);
     vec3 fw = normalize(vec3(0.0, 1.0, 0.0) - ro);
+    if (SETUP) { CRO = ro; CFW = fw; CFOV = 2.0 * atan((1.0) * tan(0.5 * (1.0))); return vec3(0.0); }
     vec3 rd = camRay(p, fw, 0.0, 1.0);
     col = world(ro, rd, p) * 0.5;
   } else {
@@ -836,6 +872,7 @@ vec3 shade(vec2 p) {
     vec3 ctr = vec3(camX + 0.5, 1.1, 0.0);
     vec3 ro = ctr + vec3(sin(an) * 10.0, 0.6, -cos(an) * 10.0);
     vec3 fw = normalize(ctr - ro);
+    if (SETUP) { CRO = ro; CFW = fw; CFOV = 2.0 * atan((1.0) * tan(0.5 * (0.62))); return vec3(0.0); }
     vec3 rd = camRay(p, fw, 0.0, 0.62);
     col = world(ro, rd, p) * 0.72;
   }

@@ -11,6 +11,7 @@ import { PLATES, PLATE_HEAD, type Plate } from './plates';
 import { PI } from './plates-infitar';
 import { CINE } from './plates-cine';
 import { AD } from './plates-adiyat';
+import { loadHorse, horseVS, HORSE_FS, shadowVS, SHADOW_FS, type HorseData } from './horse-mesh';
 
 const Q = +(new URLSearchParams(location.search).get('q') ?? '0.6');
 const XF = 0.55; // crossfade length (s), centred on the boundary
@@ -25,6 +26,12 @@ export default class Reel extends Scene {
   rtB = makeRT(W, H, { pxScale: SCALE * Q, depthBuffer: false });
   passes = new Map<string, FSPass>();
   text = new Layer2D();
+  // the scanned horse (al-ʿĀdiyāt): G-buffer and sun shadow map, re-rendered for every plate draw that uses it
+  horse: HorseData | null = null;
+  rtG = new THREE.WebGLRenderTarget(Math.round(W * SCALE * Q), Math.round(H * SCALE * Q), { count: 2, type: THREE.HalfFloatType, samples: 4, depthBuffer: true, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
+  rtS = new THREE.WebGLRenderTarget(2048, 2048, { type: THREE.FloatType, depthBuffer: true, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
+  meshPasses = new Map<string, { g: THREE.Scene; s: THREE.Scene }>();
+  cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
 
   override async init() {
     this.S = await segs(this.ctx.lyrics);
@@ -33,6 +40,23 @@ export default class Reel extends Scene {
     for (let k = 1; k < S.length; k++) b.push({ id: `s${k}`, t: S[k]!.T - LEAD });
     b.push({ id: 'outro', t: out + 0.05 });
     this.slots = b.map((x, i) => ({ id: x.id, t0: x.t, t1: i + 1 < b.length ? b[i + 1]!.t : end }));
+    if (META.id === 'adiyat') this.horse = await loadHorse();
+  }
+
+  meshPass(id: string, p: FSPass, glsl: string) {
+    let m = this.meshPasses.get(id);
+    if (m || !this.horse) return m;
+    const hd = this.horse, u = p.u;
+    const shared = { T: u.T!, A: u.A!, L: u.L!, D: u.D!, WS: u.WS!, WE: u.WE!, NW: u.NW!, ANIM: { value: hd.anim }, H0: { value: hd.h0 }, NF: { value: hd.nf },
+      GB0: { value: null }, GB1: { value: null }, SHM: { value: null }, GBON: { value: 0 } };
+    const mk = (vs: string, fs: string, extra: Record<string, THREE.IUniform>) => {
+      const mat = new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: vs, fragmentShader: fs, uniforms: { ...shared, ...extra }, side: THREE.DoubleSide, depthTest: true, depthWrite: true });
+      const mesh = new THREE.Mesh(hd.geo, mat); mesh.frustumCulled = false;
+      const sc = new THREE.Scene(); sc.add(mesh); return sc;
+    };
+    m = { g: mk(horseVS(glsl, hd.nb), HORSE_FS, { ALB: { value: hd.alb }, NRM: { value: hd.nrm } }), s: mk(shadowVS(glsl, hd.nb), SHADOW_FS, {}) };
+    this.meshPasses.set(id, m);
+    return m;
   }
 
   pass(id: string): FSPass {
@@ -46,7 +70,9 @@ export default class Reel extends Scene {
     const seg = id === 'basmala' ? this.S[0] : id.startsWith('s') ? this.S[+id.slice(1)] : undefined;
     const ws = new Array(12).fill(99), we = new Array(12).fill(99);
     (seg?.words ?? []).slice(0, 12).forEach((w, k) => { ws[k] = w.start - sl.t0; we[k] = w.end - sl.t0; });
-    p = new FSPass(frag, { T: { value: 0 }, A: { value: 0 }, L: { value: 0 }, D: { value: 1 }, WS: { value: ws }, WE: { value: we }, NW: { value: Math.min(seg?.words.length ?? 0, 12) } });
+    p = new FSPass(frag, { T: { value: 0 }, A: { value: 0 }, L: { value: 0 }, D: { value: 1 }, WS: { value: ws }, WE: { value: we }, NW: { value: Math.min(seg?.words.length ?? 0, 12) },
+      GB0: { value: null }, GB1: { value: null }, SHM: { value: null }, GBON: { value: 0 }, ANIM: { value: null }, H0: { value: null }, NF: { value: 32 } });
+    (p as FSPass & { glsl?: string }).glsl = pl.glsl;
     this.passes.set(id, p);
     return p;
   }
@@ -55,6 +81,16 @@ export default class Reel extends Scene {
     const s = this.slots[i]!, p = this.pass(s.id);
     const d = s.t1 - s.t0;
     p.u.T!.value = t; p.u.L!.value = t - s.t0; p.u.D!.value = d; p.u.A!.value = clamp((t - s.t0) / d);
+    const glsl = (p as FSPass & { glsl?: string }).glsl ?? '';
+    const m = glsl.includes('if (SETUP)') ? this.meshPass(s.id, p, glsl) : undefined;
+    if (m && this.horse) {
+      const r = this.ctx.renderer, cc = new THREE.Color(), ca = r.getClearAlpha(); r.getClearColor(cc);
+      r.setRenderTarget(this.rtS); r.setClearColor(new THREE.Color(0, 0, 0), 0); r.clear(); r.render(m.s, this.cam);
+      r.setRenderTarget(this.rtG); r.setClearColor(new THREE.Color(0, 0, 0), 0); r.clear(); r.render(m.g, this.cam);
+      r.setClearColor(cc, ca);
+      p.u.GB0!.value = this.rtG.textures[0]; p.u.GB1!.value = this.rtG.textures[1]; p.u.SHM!.value = this.rtS.texture; p.u.GBON!.value = 1;
+      p.u.ANIM!.value = this.horse.anim; p.u.H0!.value = this.horse.h0;
+    }
     p.render(this.ctx.renderer, rt);
   }
 
