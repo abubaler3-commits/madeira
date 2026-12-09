@@ -605,7 +605,7 @@ vec3 strikes(vec2 p, int h, float rate, vec3 ro, vec3 fw, float fov, vec3 bias, 
     float age = u / rate;
     vec3 c = toWorld(h, hoofL(i, ph - u + 0.004));
     c.y = sandH(c.xz) + 0.005;
-    float onRock = step(0.5, rockM(c.xz));
+    float onRock = ROCKX < -1e4 ? 1.0 : step(ROCKX + 0.9, c.x);
     acc += burst(p, c, age * (onRock > 0.5 ? 1.0 : 0.7), floor(ph + offs) * 7.0 + float(i) + float(h) * 31.0, ro, fw, fov, onRock > 0.5 ? bias : bias * 0.3, onRock > 0.5 ? spd : spd * 0.6, onRock) * (onRock > 0.5 ? 1.0 : 0.35);
     float fl = exp(-age * 16.0) * onRock;
     if (fl > fi) { fi = fl; fp = c + vec3(0.0, 0.05, 0.0); }
@@ -617,7 +617,7 @@ vec3 shade(vec2 p) {
   vec3 col;
   GROUNDM = 1;
   if (L < tc) {
-    float rate = 0.8;
+    float rate = 1.15;
     float camX = T * 3.0;
     NH = 2;
     HP[0] = vec3(camX + 0.6, 0.0, 4.2); HP[1] = vec3(camX - 3.0, 0.0, 7.0);
