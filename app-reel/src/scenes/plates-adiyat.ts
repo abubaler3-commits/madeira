@@ -388,10 +388,14 @@ vec3 skyCol(vec3 rd) {
     float ang = acos(clamp(dot(rd, SUNL), -1.0, 1.0));
     vec3 ax = normalize(cross(SUNL, vec3(0.0, 1.0, 0.0))); vec3 ay = cross(ax, SUNL);
     vec2 mq = vec2(dot(rd, ax), dot(rd, ay)) / MOONR;
-    float mar = vfbm(mq * 2.2 + 3.0, 4);
-    float disc = ss(1.0, 0.985, length(mq));
-    vec3 mc = vec3(0.95, 0.93, 0.86) * (0.75 + 0.35 * ss(0.35, 0.7, mar)) * (1.0 - 0.18 * ss(0.4, 0.62, vfbm(mq * 5.0, 3)));
-    c = mix(c, mc * 0.62, disc);
+    float r2m = dot(mq, mq);
+    float disc = ss(1.0, 0.99, sqrt(r2m));
+    vec2 sq = mq / (0.35 + 0.65 * sqrt(max(1.0 - r2m, 0.0)));
+    float mar = ss(0.46, 0.62, vfbm(sq * 1.4 + 3.0, 5));
+    vec2 cv = vorC(sq * 7.0); float crat = ss(0.08, 0.0, abs(cv.x - 0.22)) * 0.25 - ss(0.2, 0.0, cv.x) * 0.15;
+    float limb = 0.55 + 0.45 * pow(max(1.0 - r2m, 0.0), 0.35);
+    vec3 mc = vec3(1.0, 0.97, 0.9) * limb * (1.0 - 0.24 * mar + crat * (1.0 - mar)) * (0.9 + 0.1 * vn(sq * 40.0));
+    c = mix(c, mc * 1.05, disc);
     c += SUNC * (0.06 * exp(-ang / (MOONR * 1.3)) + 0.03 * exp(-ang / (MOONR * 8.0))) * (1.0 - disc);
   } else {
     c += SUNC * (0.08 * pow(sd, 8.0) + 0.35 * pow(sd, 120.0) + 6.0 * ss(0.99985, 0.99995, sd));
@@ -455,8 +459,8 @@ vec3 world(vec3 ro, vec3 rd, vec2 p) {
     if (GROUNDM == 1) {
       rk = rockM(x.xz);
       float onStone = rockyMask(x.xz);
-      float sid = vorI(rockW(x.xz) * 2.0).z; vec3 stoneC = mix(vec3(0.12, 0.1, 0.09), vec3(0.42, 0.35, 0.28), fract(sid * 17.3) * 0.7 + 0.3 * vn(x.xz * 3.0 + 5.0)) * (0.75 + 0.35 * vn(x.xz * 40.0));
-      stoneC = mix(stoneC, vec3(0.07, 0.055, 0.05), ss(0.55, 0.9, vn(x.xz * 11.0 + 2.0)) * 0.7);
+      float sid = vorI(rockW(x.xz) * 2.0).z; vec3 stoneC = mix(vec3(0.32, 0.28, 0.24), vec3(0.62, 0.54, 0.44), fract(sid * 17.3) * 0.7 + 0.3 * vn(x.xz * 3.0 + 5.0)) * (0.75 + 0.35 * vn(x.xz * 40.0));
+      stoneC = mix(stoneC, vec3(0.1, 0.085, 0.075), ss(0.6, 0.9, vn(x.xz * 11.0 + 2.0)) * 0.35);
       vec3 crev = vec3(0.5, 0.36, 0.24) * (0.8 + 0.25 * h21(floor(x.xz * 250.0)));
       alb = mix(alb, mix(crev, stoneC, onStone), rk);
     }
@@ -619,10 +623,10 @@ vec3 shade(vec2 p) {
     HP[0] = vec3(camX + 0.0, 0.0, 42.0); HP[1] = vec3(camX - 3.2, 0.0, 45.0); HP[2] = vec3(camX + 3.0, 0.0, 47.5); HP[3] = vec3(camX - 6.0, 0.0, 49.0);
     for (int i = 0; i < 4; i++) { float fi = float(i); HSC[i] = 1.6; HPH[i] = fract(T * 2.1 + fi * 0.37); HHD[i] = 0.0;
       HP[i].x += 0.6 * sin(T * 0.6 + fi * 2.0); HP[i].y = sandH(HP[i].xz) + 0.72 * HSC[i]; }
-    setNight(); MOONR = 0.034;
+    setNight(); MOONR = 0.021;
     SUNL = normalize(vec3(0.004, 0.047, 1.0)); SKYS = 6.0; DT0 = 30.0; DT1 = 70.0;
     SUNC = vec3(0.62, 0.74, 1.0) * 1.1; SKYC = vec3(0.12, 0.17, 0.32) * 0.5;
-    DUSTK = 2.2; DUSTH = 1.0; HAZE = 0.006; SHR = 0.0;
+    DUSTK = 1.1; DUSTH = 0.9; HAZE = 0.0022; SHR = 0.0;
     vec3 ro = vec3(camX - 1.0, 1.4, 0.0);
     vec3 fw = normalize(vec3(0.0, 0.004, 1.0));
     if (SETUP) { CRO = ro; CFW = fw; CFOV = 2.0 * atan((1.0) * tan(0.5 * (0.16))); return vec3(0.0); }
@@ -641,7 +645,7 @@ vec3 shade(vec2 p) {
     setNight(); MOONR = 0.05;
     SUNL = normalize(vec3(0.16, 0.1, 1.0)); SKYS = 3.0; DT0 = 2.0; DT1 = 16.0;
     SUNC = vec3(0.62, 0.74, 1.0) * 1.4; SKYC = vec3(0.12, 0.17, 0.32) * 0.5;
-    DUSTK = 1.6; DUSTH = 1.0; HAZE = 0.01; SHR = 0.0;
+    DUSTK = 0.9; DUSTH = 0.9; HAZE = 0.004; SHR = 0.0;
     vec3 ro = vec3(camX + 0.9, 1.45, 0.4);
     vec3 fw = normalize(vec3(0.05, -0.02, 1.0));
     if (SETUP) { CRO = ro; CFW = fw; CFOV = 2.0 * atan((1.0) * tan(0.5 * (0.5))); return vec3(0.0); }
@@ -701,7 +705,7 @@ vec3 shade(vec2 p) {
     setNight(); MOONR = 0.03;
     SUNL = normalize(vec3(0.42, 0.12, 1.0)); SKYS = 3.0; DT0 = 0.5; DT1 = 12.0;
     SUNC = vec3(0.6, 0.72, 1.0) * 0.9; SKYC = vec3(0.1, 0.14, 0.28) * 0.45;
-    DUSTK = 0.8; DUSTH = 0.5; HAZE = 0.02; SHR = 10.0;
+    DUSTK = 0.6; DUSTH = 0.5; HAZE = 0.008; SHR = 10.0;
     ROCKX = (T - L) * 3.0 + 0.6 + 1.9;
     vec3 ro = vec3(camX, 0.16, 0.0);
     vec3 fw = normalize(vec3(0.32, 0.08, 1.0));
@@ -725,7 +729,7 @@ vec3 shade(vec2 p) {
     setNight(); MOONR = 0.06;
     SUNL = normalize(vec3(-0.3, 0.2, 1.0)); SKYS = 3.0; DT0 = 0.3; DT1 = 10.0;
     SUNC = vec3(0.6, 0.72, 1.0) * 0.8; SKYC = vec3(0.1, 0.14, 0.28) * 0.4;
-    DUSTK = 0.6; DUSTH = 0.4; HAZE = 0.03; SHR = 6.0;
+    DUSTK = 0.5; DUSTH = 0.4; HAZE = 0.01; SHR = 6.0;
     vec3 ro = vec3(0.0, 0.12, -0.6);
     vec3 fw = normalize(vec3(0.15, 0.22, 1.0));
     float fov = 0.95;
@@ -846,7 +850,7 @@ vec3 shade(vec2 p) {
   vec3 col;
   if (L < tc) {
     NH = 5;
-    float R = mix(5.5, 1.9, ease_(ss(0.0, tc + 0.4, L)));
+    float R = mix(6.5, 1.9, ease_(ss(0.0, tc + 0.4, L)));
     for (int i = 0; i < 5; i++) { float fi = float(i);
       float a = fi * 1.2566 + 0.3;
       vec2 dir = vec2(cos(a), sin(a));
@@ -857,10 +861,10 @@ vec3 shade(vec2 p) {
     SUNL = normalize(vec3(0.35, 0.9, 0.25)); SKYS = 1.0; DT0 = 25.0; DT1 = 60.0;
     SUNC = vec3(1.0, 0.94, 0.84) * 1.9; SKYC = vec3(0.5, 0.62, 0.85) * 0.6;
     DUSTK = 1.8; DUSTH = 0.9; HAZE = 0.0005; SHR = 80.0;
-    vec3 ro = vec3(0.0, 13.0 - 1.5 * L, -5.0 + 1.2 * L);
+    vec3 ro = vec3(0.0, 12.5 - 1.2 * L, -8.5 + 1.0 * L);
     vec3 fw = normalize(vec3(0.0, 1.0, 0.0) - ro);
-    if (SETUP) { CRO = ro; CFW = fw; CFOV = 2.0 * atan((1.0) * tan(0.5 * (1.0))); return vec3(0.0); }
-    vec3 rd = camRay(p, fw, 0.0, 1.0);
+    if (SETUP) { CRO = ro; CFW = fw; CFOV = 2.0 * atan((1.0) * tan(0.5 * (0.85))); return vec3(0.0); }
+    vec3 rd = camRay(p, fw, 0.0, 0.85);
     col = world(ro, rd, p) * 0.5;
   } else {
     float lt = L - tc;
