@@ -283,16 +283,28 @@ vec3 shadeHorse(vec3 lq, vec3 lrd, float ph, vec3 sunL, vec3 sunC, vec3 skyC) {
 // configure the globals, then call world(ro, rd)
 int NH; vec3 HP[5]; float HPH[5]; float HHD[5]; float HSC[5];
 vec3 SUNL; vec3 SUNC; vec3 SKYC; float DUSTK; float DUSTH; float HAZE; float SKYS = 1.0; float DT0 = 0.0; float DT1 = 60.0;
-int GROUNDM = 0; float DUNEK = 0.0; float LODT = 0.0; float SHR = 40.0; vec3 FLASHP = vec3(0.0); float FLASHI = 0.0;
+float ROCKX = -1e5; int GROUNDM = 0; float DUNEK = 0.0; float LODT = 0.0; float SHR = 40.0; vec3 FLASHP = vec3(0.0); float FLASHI = 0.0;
+float rockM(vec2 xz) { return ROCKX < -1e4 ? 1.0 : ss(ROCKX, ROCKX + 0.5, xz.x + 0.35 * vn(xz * 2.0) - 0.17); }
+vec3 vorI(vec2 x) { vec2 i = floor(x), f = fract(x); float d1 = 9.0, d2 = 9.0, id = 0.0; for (int a = -1; a <= 1; a++) for (int b = -1; b <= 1; b++) { vec2 g = vec2(float(a), float(b)); vec2 o = hash22(i + g) * 0.8 + 0.1; float d = length(g + o - f); if (d < d1) { d2 = d1; d1 = d; id = h21(i + g + 7.7); } else if (d < d2) d2 = d; } return vec3(d1, d2, id); }
 vec2 vorC(vec2 x) { vec2 i = floor(x), f = fract(x); float d1 = 9.0, d2 = 9.0; for (int a = -1; a <= 1; a++) for (int b = -1; b <= 1; b++) { vec2 g = vec2(float(a), float(b)); vec2 o = hash22(i + g) * 0.8 + 0.1; float d = length(g + o - f); if (d < d1) { d2 = d1; d1 = d; } else if (d < d2) d2 = d; } return vec2(d1, d2); }
 float sandH(vec2 xz) {
-  if (GROUNDM == 1) { vec2 v = vorC(xz * 7.0); vec2 w = vorC(xz * 1.7 + 4.0); return 0.008 * ss(0.0, 0.35, v.y - v.x) + 0.012 * ss(0.0, 0.5, w.y - w.x) + 0.002 * vn(xz * 60.0); }
+  if (GROUNDM == 1) {
+    float m = rockM(xz);
+    float sand = 0.012 * sin(dot(xz, vec2(0.8, 0.6)) * 9.0 + 3.0 * vn(xz * 0.7)) + 0.03 * vn(xz * 0.9);
+    if (m <= 0.0) return sand;
+    vec3 v = vorI(xz * 6.5);
+    float rr = 0.42 + 0.12 * v.z;
+    float stone = 0.03 * (0.6 + 0.8 * v.z) * sqrt(max(0.0, 1.0 - (v.x / rr) * (v.x / rr))) + 0.003 * vn(xz * 40.0);
+    vec2 g = vorC(xz * 12.0 + 3.0);
+    float grav = 0.012 * ss(0.0, 0.3, g.y - g.x);
+    return mix(sand, max(stone, grav + 0.004), m);
+  }
   float r = 0.018 * sin(dot(xz, vec2(0.8, 0.6)) * 9.0 + 3.0 * vn(xz * 0.7) + 7.0 * vn(xz * 0.21)) * (0.6 + 0.4 * vn(xz * 0.3)) * ss(30.0, 6.0, LODT);
   float h = r + 0.05 * vn(xz * 0.9) + 0.35 * vfbm(xz * 0.035, 3);
   if (DUNEK > 0.0) h += DUNEK * (ridged(xz * vec2(0.012, 0.02), 4) - 0.4);
   return h;
 }
-vec3 sandN(vec2 xz) { float e = GROUNDM == 1 ? 0.004 : 0.02; return normalize(vec3(sandH(xz - vec2(e, 0.0)) - sandH(xz + vec2(e, 0.0)), 2.0 * e, sandH(xz - vec2(0.0, e)) - sandH(xz + vec2(0.0, e)))); }
+vec3 sandN(vec2 xz) { float e = GROUNDM == 1 ? 0.006 : 0.02; return normalize(vec3(sandH(xz - vec2(e, 0.0)) - sandH(xz + vec2(e, 0.0)), 2.0 * e, sandH(xz - vec2(0.0, e)) - sandH(xz + vec2(0.0, e)))); }
 float traceSand(vec3 ro, vec3 rd) {
   if (rd.y > 0.02) return -1.0;
   float t = 0.05, lh = 0.0, ly = 0.0;
@@ -372,11 +384,20 @@ vec3 world(vec3 ro, vec3 rd, vec2 p) {
     LODT = tS / max(abs(rd.y) * 3.0 + 0.3, 0.3); vec3 x = ro + rd * tS; vec3 n = sandN(x.xz); LODT = 0.0;
     float grain = 0.85 + 0.3 * h21(floor(x.xz * 300.0));
     vec3 alb = vec3(0.62, 0.42, 0.27) * grain;
-    if (GROUNDM == 1) { vec2 v = vorC(x.xz * 6.0); float cell = h21(floor(x.xz * 6.0 + 0.5)); alb = mix(vec3(0.05, 0.048, 0.05), vec3(0.16, 0.14, 0.12), cell) * (0.7 + 0.3 * vn(x.xz * 90.0)) * (0.5 + 0.5 * ss(0.0, 0.1, v.y - v.x)); }
+    float rk = 0.0;
+    if (GROUNDM == 1) {
+      rk = rockM(x.xz);
+      vec3 v = vorI(x.xz * 6.5);
+      float onStone = ss(0.47, 0.36, v.x);
+      vec3 stoneC = mix(vec3(0.16, 0.15, 0.15), vec3(0.42, 0.38, 0.33), v.z) * (0.75 + 0.35 * vn(x.xz * 40.0 + v.z * 9.0));
+      stoneC = mix(stoneC, vec3(0.08, 0.07, 0.07), ss(0.5, 0.9, vn(x.xz * 14.0 + 2.0)) * 0.6);
+      vec3 crev = vec3(0.45, 0.32, 0.22) * 0.6;
+      alb = mix(alb, mix(crev, stoneC, onStone), rk);
+    }
     float dif = max(dot(n, SUNL), 0.0);
     float sh = tS < SHR ? horseShadow(x + n * 0.02) : 1.0;
     col = alb * (SUNC * dif * sh * 1.2 + SKYC * (0.35 + 0.25 * n.y));
-    if (GROUNDM == 1) col += SUNC * 0.5 * pow(max(dot(reflect(rd, n), SUNL), 0.0), 30.0) * sh;
+    if (GROUNDM == 1) col += SUNC * 0.6 * rk * pow(max(dot(reflect(rd, n), SUNL), 0.0), 24.0) * sh;
     if (FLASHI > 0.0) { vec3 fl = FLASHP - x; float fd = length(fl); col += (alb + 0.15) * vec3(1.0, 0.5, 0.18) * FLASHI * max(dot(n, fl / fd), 0.0) / (1.0 + fd * fd * 6.0); }
     float glint = step(0.9993, h21(floor(x.xz * 600.0) + floor(T * 8.0))) * pow(max(dot(reflect(rd, n), SUNL), 0.0), 8.0);
     col += SUNC * glint * 1.2 * sh * ss(12.0, 1.0, tS);
@@ -442,14 +463,14 @@ vec3 burst(vec2 p, vec3 c, float age, float seed, vec3 ro, vec3 fw, float fov, v
     if (age > life) continue;
     vec3 dir = normalize((hash33(vec3(fk, seed, 1.3)) * 2.0 - 1.0) * vec3(1.0, 0.5, 1.0) + vec3(0.0, 0.75, 0.0) + bias);
     vec3 v = dir * spd * (0.35 + 0.65 * hh.y);
-    float a0 = age, a1 = max(age - (hot > 0.5 ? 0.06 : 0.015), 0.0);
+    float a0 = age, a1 = max(age - (hot > 0.5 ? 0.06 : 0.006), 0.0);
     vec3 p0 = c + v * a0 + vec3(0.0, -4.9, 0.0) * a0 * a0, p1 = c + v * a1 + vec3(0.0, -4.9, 0.0) * a1 * a1;
     float d0, d1; vec2 s0 = projP(p0, ro, fw, fov, d0), s1 = projP(p1, ro, fw, fov, d1);
     if (d0 < 0.05 || d1 < 0.05) continue;
     float w = clamp((hot > 0.5 ? 0.0025 : 0.004) / d0 / tan(fov * 0.5) * 960.0, 0.7, 4.0);
     float d = segDist(p, s0, s1);
     float fade = pow(1.0 - age / life, 1.5);
-    vec3 cc = hot > 0.5 ? mix(vec3(1.0, 0.3, 0.05), vec3(1.0, 0.92, 0.75), fade * fade) * 7.0 : vec3(1.0, 0.75, 0.5) * 0.9;
+    vec3 cc = hot > 0.5 ? mix(vec3(1.0, 0.3, 0.05), vec3(1.0, 0.92, 0.75), fade * fade) * 7.0 : vec3(0.62, 0.5, 0.38) * 0.45;
     acc += cc * fade * exp(-d * d / (w * w));
   }
   return acc;
@@ -584,8 +605,9 @@ vec3 strikes(vec2 p, int h, float rate, vec3 ro, vec3 fw, float fov, vec3 bias, 
     float age = u / rate;
     vec3 c = toWorld(h, hoofL(i, ph - u + 0.004));
     c.y = sandH(c.xz) + 0.005;
-    acc += burst(p, c, age, floor(ph + offs) * 7.0 + float(i) + float(h) * 31.0, ro, fw, fov, bias, spd, 1.0);
-    float fl = exp(-age * 16.0);
+    float onRock = step(0.5, rockM(c.xz));
+    acc += burst(p, c, age * (onRock > 0.5 ? 1.0 : 0.7), floor(ph + offs) * 7.0 + float(i) + float(h) * 31.0, ro, fw, fov, onRock > 0.5 ? bias : bias * 0.3, onRock > 0.5 ? spd : spd * 0.6, onRock) * (onRock > 0.5 ? 1.0 : 0.35);
+    float fl = exp(-age * 16.0) * onRock;
     if (fl > fi) { fi = fl; fp = c + vec3(0.0, 0.05, 0.0); }
   }
   return acc;
@@ -604,19 +626,21 @@ vec3 shade(vec2 p) {
     SUNL = normalize(vec3(0.2, 0.07, 1.0)); SKYS = 3.0; DT0 = 0.5; DT1 = 12.0;
     SUNC = vec3(1.0, 0.62, 0.34) * 1.5; SKYC = vec3(0.35, 0.4, 0.58) * 0.45;
     DUSTK = 0.8; DUSTH = 0.5; HAZE = 0.02; SHR = 10.0;
+    ROCKX = (T - L) * 3.0 + 0.6 + 1.9;
     vec3 ro = vec3(camX, 0.16, 0.0);
-    vec3 fw = normalize(vec3(0.15, 0.1, 1.0));
+    vec3 fw = normalize(vec3(0.32, 0.08, 1.0));
     float fov = 0.62;
     vec3 fp; float fi;
     vec3 sp = strikes(p, 0, rate, ro, fw, fov, vec3(-0.4, 0.0, -0.2), 2.6, fp, fi);
     FLASHP = fp; FLASHI = fi * 1.6;
     vec3 rd = camRay(p, fw, 0.0, fov);
-    col = world(ro, rd, p) * 0.6 + sp;
+    col = world(ro, rd, p) * 0.6 + sp * ss(0.45, 0.6, L);
     float d0; vec2 fs = projP(fp, ro, fw, fov, d0);
     col += vec3(1.0, 0.55, 0.2) * fi * 0.9 * exp(-length(p - fs) / 90.0);
   } else {
     float lt = L - tc;
     float rate = 0.55;
+    ROCKX = -1e5;
     NH = 1;
     HHD[0] = headTo(vec2(-0.25, -1.0)); HSC[0] = 1.6;
     HPH[0] = fract(0.92 + lt * rate);
