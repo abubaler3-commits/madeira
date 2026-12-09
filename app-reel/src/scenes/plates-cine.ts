@@ -2512,3 +2512,283 @@ vec3 shade(vec2 p) {
   col *= mix(1.0, 0.5, ss(80.0, -350.0, p.y) * ss(-750.0, -300.0, p.y));
   return col;
 }` };
+
+// 1 — إذا السماء انفطرت (أي انشقت). Dusk under a low, unbroken ceiling of cloud over a dark tableland. At «انفطرت» a rift
+// tears across the ceiling from the horizon to overhead; its edges burn and a hard white light pours down through it.
+P.s1 = { note: 'cinematic (new style): a low cloud ceiling over a tableland tears open from horizon to zenith', glsl: CINE_HEAD + /* glsl */ `
+float billow1(vec2 x) { float s = 0.0, a = 0.5; for (int i = 0; i < 5; i++) { s += a * (1.0 - abs(2.0 * vn(x) - 1.0)); x = rot2(0.7) * x * 2.03 + 3.1; a *= 0.5; } return s; }
+vec3 shade(vec2 p) {
+  float OPEN = ease_(ss(WS[2] - 0.1, D, L));
+  float crack = ss(WS[2] - 0.15, WS[2] + 0.25, L);
+  vec3 rd = camRay(p - vec2(0.0, 120.0), vec3(0.0, 0.3, 1.0), 0.0, 1.0);
+  vec3 col;
+  float H = 1.2;
+  if (rd.y > 0.0) {
+    float t = H / rd.y; vec2 xz = (rd * t).xz;
+    float th = billow1(xz * 0.9 + vec2(T * 0.05, 0.0));
+    float th2 = billow1(xz * 3.0 + 7.0);
+    // the rift: a ragged tear running across the sky from side to side, widening
+    float cz = 2.6 + 0.5 * sin(xz.x * 0.4) + 1.2 * (vfbm(vec2(xz.x * 0.35, 2.0), 4) - 0.5) + 0.3 * (vfbm(vec2(xz.x * 2.5, 5.0), 3) - 0.5);
+    float reach = mix(0.0, 30.0, ss(WS[2] - 0.15, WS[2] + 0.6, L));      // the tear runs outward from the middle
+    float wdt = (0.01 + 0.45 * OPEN * (0.3 + 1.0 * vfbm(vec2(xz.x * 1.2, 9.0), 4))) * crack * ss(reach + 1.0, reach - 1.0, abs(xz.x));
+    float dx = abs(xz.y - cz) - wdt + (0.35 * (th - 0.5) + 0.12 * (th2 - 0.5)) * ss(0.0, 0.3, wdt);
+    vec3 under = vec3(0.05, 0.045, 0.06) * (0.15 + 1.6 * th * th) * (0.5 + 0.8 * th2);
+    under += vec3(0.45, 0.22, 0.12) * 0.25 * exp(-t / 6.0) * (1.0 - th);       // the dusk low in the west under the deck
+    // the cloud near the tear is lit from the opening
+    under += vec3(1.0, 0.8, 0.55) * exp(-max(dx, 0.0) / (0.15 + 0.35 * OPEN)) * crack * (0.3 + 0.7 * th * th2) * 0.7;
+    vec3 beyond = mix(vec3(0.55, 0.65, 0.85), vec3(1.2, 1.05, 0.85), ss(0.3, 0.0, abs(xz.y - cz))) * (0.7 + 0.5 * vfbm(xz * 1.5 + T * 0.1, 3));
+    col = mix(beyond, under, ss(-0.02 * t * 0.05, 0.02 * t * 0.05 + 0.01, dx));
+    col += vec3(1.0, 0.55, 0.2) * ss(0.06, 0.0, abs(dx)) * crack * 0.6;           // the burning edge
+    col = mix(col, vec3(0.2, 0.12, 0.09), 1.0 - exp(-t / 30.0));
+  } else {
+    // the tableland: dark ground, lit along a band where the light falls through
+    float t = 0.02 / -rd.y; vec2 xz = (rd * t).xz;
+    float g = vfbm(xz * 40.0, 4);
+    col = vec3(0.025, 0.022, 0.02) * (0.6 + 0.6 * g);
+    float band = exp(-abs(xz.y * 30.0 - 2.0) / (0.6 + 6.0 * OPEN)) * OPEN;
+    col += vec3(1.0, 0.85, 0.6) * 0.35 * band * (0.6 + 0.4 * g);
+    col = mix(col, vec3(0.2, 0.12, 0.09), 1.0 - exp(-t / 3.0));
+  }
+  col *= 0.85;
+  col *= mix(1.0, 0.5, ss(80.0, -350.0, p.y) * ss(-750.0, -300.0, p.y));
+  return col;
+}` };
+
+// 2 — وإذا الكواكب انتثرت (أي تساقطت). Deep space; the planets hang in a long arc across the dark, lit from one side:
+// a banded giant, a ringed world, a red one, small rocky ones. At «انتثرت» the arc breaks: they scatter and fall away.
+P.s2 = { note: 'cinematic (new style): the planets hang in an arc; at انتثرت they scatter and fall away', glsl: CINE_HEAD + /* glsl */ `
+vec3 planet(vec2 v, int k, float spin) {
+  // v in units of the radius; returns colour, alpha in a separate pass
+  float r = length(v); float z = sqrt(max(1.0 - r * r, 0.0));
+  vec3 n = vec3(v, z);
+  vec3 ld = normalize(vec3(-0.75, 0.35, 0.55));
+  float dif = max(dot(n, ld), 0.0);
+  vec3 sp = n; sp.xz = rot2(spin) * sp.xz;
+  vec3 alb;
+  if (k == 0) { float b = sp.y * 9.0 + 0.6 * fbm(sp * 3.0, 3); alb = mix(vec3(0.75, 0.6, 0.45), vec3(0.45, 0.3, 0.2), 0.5 + 0.5 * sin(b)); }
+  else if (k == 1) { float b = sp.y * 6.0 + 0.3 * fbm(sp * 2.0, 2); alb = mix(vec3(0.85, 0.78, 0.6), vec3(0.65, 0.55, 0.38), 0.5 + 0.5 * sin(b)); }
+  else if (k == 2) { alb = mix(vec3(0.55, 0.22, 0.1), vec3(0.75, 0.45, 0.25), 0.5 + 0.5 * fbm(sp * 4.0, 4)); }
+  else if (k == 3) { alb = mix(vec3(0.35, 0.33, 0.32), vec3(0.6, 0.58, 0.55), 0.5 + 0.5 * fbm(sp * 6.0, 4)); }
+  else { alb = mix(vec3(0.3, 0.55, 0.7), vec3(0.7, 0.85, 0.95), 0.5 + 0.5 * fbm(sp * 2.5, 3)); }
+  vec3 c = alb * (dif * 1.3 + 0.015);
+  c += vec3(0.5, 0.6, 0.9) * 0.15 * pow(1.0 - z, 3.0) * dif;
+  return c;
+}
+vec3 shade(vec2 p) {
+  float SC = ease_(ss(WS[2] - 0.1, D + 0.4, L));
+  float reveal = ss(-0.1, WS[1] + 0.3, L);
+  vec3 col = skyStars(normalize(vec3(p / 1300.0, 1.0)), 0.0005) * 0.8 + milky(normalize(vec3(p / 1300.0, 1.0)), normalize(vec3(0.6, 0.7, 0.2)), 0.0005) * 1.5;
+  for (int k = 0; k < 6; k++) {
+    float fk = float(k);
+    int kind = k == 0 ? 0 : (k == 1 ? 1 : (k == 2 ? 2 : (k == 3 ? 3 : (k == 4 ? 4 : 3))));
+    float R = k == 0 ? 75.0 : (k == 1 ? 58.0 : (k == 4 ? 46.0 : 24.0 + 5.0 * fk));
+    float ax = -400.0 + 160.0 * fk;
+    vec2 c0 = vec2(ax, 470.0 + 60.0 * cos(ax / 300.0) - 60.0);
+    // the scattering: each flies outward and falls away at its own speed, shrinking into the depth
+    vec2 dir = normalize(vec2(c0.x * 0.004 + (hash11(fk * 3.1) - 0.5) * 1.4, 0.4 - hash11(fk * 7.3)));
+    float sp = 300.0 + 400.0 * hash11(fk * 5.7);
+    float S2 = SC * SC;
+    vec2 c = c0 + dir * sp * S2 * 1.0 + vec2(0.0, -520.0) * S2 * SC;
+    R *= mix(1.0, 0.35 + 0.5 * hash11(fk * 9.1), SC);
+    vec2 dv = p - c;
+    vec2 v = dv / R;
+    float r = length(v);
+    if (kind == 1) {
+      // the ringed world: rings behind and in front
+      vec2 rv = rot2(0.35) * v; rv.y /= 0.28;
+      float rr = length(rv);
+      float ring = ss(1.45, 1.5, rr) * ss(2.3, 2.2, rr) * (0.6 + 0.4 * sin(rr * 40.0)) * (rv.y > 0.0 || r > 1.0 ? 1.0 : 0.0);
+      col = mix(col, vec3(0.75, 0.68, 0.52) * (0.5 + 0.5 * ss(0.0, 1.0, -rv.x * 0.5 + 0.6)), ring * 0.8 * reveal);
+    }
+    if (r < 1.0) col = mix(col, planet(v, kind, T * 0.2 + fk + SC * 6.0) * reveal, ss(1.0, 0.98, r));
+    if (kind == 1) {
+      vec2 rv = rot2(0.35) * v; rv.y /= 0.28; float rr = length(rv);
+      float ring = ss(1.45, 1.5, rr) * ss(2.3, 2.2, rr) * (0.6 + 0.4 * sin(rr * 40.0)) * (rv.y < 0.0 && r < 1.0 ? 1.0 : 0.0);
+      col = mix(col, vec3(0.75, 0.68, 0.52) * 0.8, ring * 0.8 * reveal);
+    }
+  }
+  col *= mix(1.0, 0.5, ss(80.0, -350.0, p.y) * ss(-750.0, -300.0, p.y));
+  return col;
+}` };
+
+// 3 — وإذا البحار فجرت (قال ابن عباس: فجر الله بعضها في بعض. وقال قتادة: اختلط عذبها بمالحها). From high above, a great river
+// mouth: the brown fresh water of the river and the deep blue salt sea meet along a sharp line. At «فجرت» the line breaks:
+// the waters burst into each other in great swirls until fresh and salt are mixed.
+P.s3 = { note: 'cinematic (new style): from above, river and sea meet at a sharp line; at فجرت they burst into each other', glsl: CINE_HEAD + /* glsl */ `
+vec3 shade(vec2 p) {
+  float MIX = ease_(ss(WS[2] - 0.15, D - 0.1, L));
+  vec2 q = p / 700.0 + vec2(0.0, -0.1);
+  q = rot2(0.02 * L) * q * (1.0 - 0.05 * L);
+  // swirls: eddies roll up all along the meeting line and wind the two waters into each other
+  vec2 w = q;
+  w += (vec2(vfbm(q * 1.5 + vec2(T * 0.05, 0.0), 4), vfbm(q * 1.5 + vec2(5.2, T * 0.05), 4)) - 0.5) * (0.05 + 0.25 * MIX);
+  for (int i = 0; i < 9; i++) {
+    float fi = float(i);
+    float vx = -1.0 + 0.25 * fi + 0.06 * (hash11(fi) - 0.5);
+    vec2 vc = vec2(vx, 0.25 * sin(vx * 1.3) + 0.15);
+    vec2 d = w - vc; float r2 = dot(d, d);
+    float rr = 0.012 + 0.012 * hash11(fi * 3.0);
+    float ang = MIX * (5.0 + 3.0 * hash11(fi * 7.0)) * exp(-r2 / rr) * (mod(fi, 2.0) < 0.5 ? 1.0 : -1.0);
+    w = vc + rot2(ang) * d;
+  }
+  // the front: a sharp curve across the frame, fresh above, salt below
+  float front = w.y - 0.25 * sin(w.x * 1.3) - 0.15 + 0.03 * (vfbm(w * 8.0, 3) - 0.5);
+  float m = ss(-0.01 - 0.25 * MIX, 0.01 + 0.25 * MIX, front);
+  vec3 fresh = mix(vec3(0.07, 0.08, 0.03), vec3(0.17, 0.15, 0.06), vfbm(w * 3.0, 4));
+  vec3 salt = mix(vec3(0.01, 0.06, 0.14), vec3(0.03, 0.14, 0.24), vfbm(w * 2.5 + 3.0, 4));
+  vec3 col = mix(salt, fresh, m);
+  // a line of foam and drift along the meeting, torn into threads as it breaks
+  float edge = exp(-abs(front) / (0.006 + 0.02 * MIX)) * (0.5 + 0.5 * vfbm(w * 20.0, 3));
+  col += vec3(0.55, 0.52, 0.45) * edge * (0.5 - 0.3 * MIX);
+  // waves and the low sun glinting on them
+  float wv = vfbm(q * vec2(14.0, 30.0) + vec2(T * 0.3, 0.0), 3);
+  col += vec3(0.9, 0.85, 0.7) * pow(wv, 8.0) * 0.5;
+  col += vec3(0.35, 0.4, 0.45) * 0.10 * vfbm(q * vec2(2.0, 6.0) + vec2(T * 0.1, 0.0), 3);
+  col *= 0.85 + 0.25 * wv;
+  // the land at the top: a sandy shore and green delta, the river channel running into the sea
+  float shore = q.y - 1.25 - 0.12 * sin(q.x * 2.0) - 0.05 * vfbm(q * 6.0, 3);
+  float chan = abs(q.x + 0.1 * sin(q.y * 3.0)) - 0.18 - 0.1 * ss(0.95, 1.6, q.y) * -1.0;
+  float landM = ss(0.0, 0.01, shore) * ss(0.0, 0.02, chan);
+  vec3 landC = mix(vec3(0.55, 0.48, 0.34), vec3(0.12, 0.2, 0.08), ss(0.02, 0.15, shore) * vfbm(q * 4.0, 4) * 1.6);
+  col = mix(col, landC, landM);
+  col += vec3(0.25, 0.3, 0.38) * 0.12 * ss(-0.8, 0.8, q.y);
+  col *= 0.8;
+  col *= mix(1.0, 0.5, ss(80.0, -350.0, p.y) * ss(-750.0, -300.0, p.y));
+  return col;
+}` };
+
+// 4 — وإذا القبور بعثرت (قال ابن عباس: بُحِثت. وقال السدي: تُبعثر: تُحرَّك فيخرج من فيها). Late, low sun behind a wide plain
+// of old earthen mounds in long rows, quiet. At «بعثرت» they are torn open, one after another away from us: the earth is
+// thrown up from inside each, clods and dust against the light.
+P.s4 = { note: 'cinematic (new style): rows of earthen mounds; at بعثرت they burst open one after another, earth thrown up', glsl: CINE_HEAD + /* glsl */ `
+const float F = 1500.0, HC = 1.6, HY = 380.0;
+vec2 MP(int k) { float fk = float(k); float row = floor(fk / 3.0), col = mod(fk, 3.0) - 1.0; return vec2(col * 3.2 + 0.8 * (hash11(fk) - 0.5) + 0.6 * mod(row, 2.0), 6.0 + row * 3.6); }
+float burstT(int k) { vec2 m = MP(k); return WS[2] - 0.1 + (m.y - 6.0) * 0.045 + 0.08 * hash11(float(k) * 3.0); }
+vec3 shade(vec2 p) {
+  vec3 sunC = vec3(1.0, 0.6, 0.3);
+  vec3 col;
+  if (p.y > HY) {
+    float el = (p.y - HY) / 900.0;
+    col = mix(vec3(0.95, 0.55, 0.28), vec3(0.2, 0.22, 0.35), ss(0.0, 0.6, el));
+    col += sunC * 0.8 * exp(-length(p - vec2(80.0, HY + 40.0)) / 120.0) + vec3(2.0, 1.5, 1.0) * ss(34.0, 28.0, length(p - vec2(80.0, HY + 40.0)));
+  } else {
+    float z = F * HC / max(HY - p.y, 0.5), x = p.x * z / F;
+    float g = vfbm(vec2(x, z) * 2.0, 4);
+    col = mix(vec3(0.05, 0.035, 0.025), vec3(0.14, 0.09, 0.05), g);
+    col += sunC * 0.12 * exp(-abs(p.x - 80.0) / 300.0) * exp(-z / 40.0) * 0.0;
+    col = mix(col, vec3(0.6, 0.38, 0.22), 1.0 - exp(-z / 90.0));
+  }
+  // the mounds, drawn far to near: long low humps with a bright rim where the sun grazes them
+  for (int k = 26; k >= 0; k--) {
+    vec2 m = MP(k);
+    float sc = F / m.y;
+    vec2 c = vec2(m.x * sc, HY - HC * sc);
+    float bt = burstT(k), a = L - bt;
+    float open = ss(0.0, 0.25, a);
+    float hgt = 0.45 * (1.0 - 0.6 * open);
+    vec2 v = (p - c) / sc;
+    float hump = v.y - hgt * (1.0 - pow(v.x / 1.1, 2.0));
+    float mm = ss(0.6 / sc + 0.0, -0.6 / sc, hump) * step(abs(v.x), 1.1) * step(-0.08, v.y);
+    if (mm > 0.0) {
+      float rim = ss(-0.06, 0.0, hump);
+      vec3 mc = vec3(0.06, 0.04, 0.03) * (0.6 + 0.5 * vfbm(v * 6.0 + float(k), 3));
+      mc += sunC * 0.6 * rim;
+      // torn open: a dark pit in the top
+      mc *= 1.0 - 0.7 * open * ss(0.6, 0.2, length(v - vec2(0.0, hgt * 0.6)) / 1.0);
+      mc = mix(mc, vec3(0.6, 0.38, 0.22), 1.0 - exp(-m.y / 90.0));
+      col = mix(col, mc, mm);
+    }
+    // the burst: a plume of dust lit from behind and clods thrown up and falling
+    if (a > 0.0 && a < 3.0) {
+      float hgtP = (1.0 + 2.5 * a) ;
+      vec2 u = vec2(v.x / (0.6 + 0.9 * a), (v.y - 0.2) / hgtP);
+      float plume = ss(1.0, 0.2, length(u)) * (0.4 + 0.6 * vfbm(vec2(v.x * 3.0, v.y * 2.0 - a * 2.0) + float(k), 4)) * exp(-a * 0.7);
+      col = mix(col, vec3(0.75, 0.5, 0.3) * (0.6 + 0.6 * ss(-0.5, 1.0, u.y)), plume * 0.7);
+      for (int j = 0; j < 7; j++) {
+        float fj = float(j);
+        vec2 v0 = vec2((hash11(fj + float(k) * 7.0) - 0.5) * 3.0, 2.5 + 2.5 * hash11(fj * 3.0 + float(k)));
+        vec2 cp = v0 * a + vec2(0.0, -4.9 * a * a);
+        if (cp.y < -0.1) continue;
+        float d = length(v - cp - vec2(0.0, 0.3));
+        col = mix(col, vec3(0.05, 0.035, 0.02), ss(0.07, 0.04, d));
+      }
+    }
+  }
+  col *= 0.85;
+  col *= mix(1.0, 0.5, ss(80.0, -350.0, p.y) * ss(-750.0, -300.0, p.y));
+  return col;
+}` };
+
+// 4 — (rebuilt as a lit 3D field) وإذا القبور بعثرت.
+P.s4 = { note: 'cinematic (new style): rows of earthen mounds against a low sun; at بعثرت they burst open one after another', glsl: CINE_HEAD + /* glsl */ `
+const vec3 SUN4 = vec3(0.08, 0.10, 1.0);
+const float GX = 2.2, GZ = 3.4;
+vec2 cellC(vec2 id) { return vec2(id.x * GX + 0.7 * (hash12(id) - 0.5) + 0.8 * mod(id.y, 2.0), 6.0 + id.y * GZ + 0.6 * (hash12(id + 3.0) - 0.5)); }
+float burstT(vec2 id) { return WS[2] - 0.1 + id.y * GZ * 0.04 + 0.1 * hash12(id * 1.7); }
+float hf(vec2 xz) {
+  float h = 0.04 * vfbm(xz * 1.5, 3);
+  vec2 id0 = vec2(floor((xz.x + GX * 0.5) / GX), floor((xz.y - 6.0 + GZ * 0.5) / GZ));
+  for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
+    vec2 id = id0 + vec2(float(i), float(j));
+    if (id.y < 0.0) continue;
+    vec2 c = cellC(id); vec2 d = xz - c;
+    float open = ss(0.0, 0.3, L - burstT(id));
+    float m = exp(-(d.x * d.x / 0.12 + d.y * d.y / 0.55));
+    h += 0.32 * m * (1.0 - 0.8 * open) - 0.15 * open * exp(-(d.x * d.x / 0.05 + d.y * d.y / 0.25));
+  }
+  return h;
+}
+vec3 shade(vec2 p) {
+  vec3 ro = vec3(0.0, 1.7, 0.0);
+  vec2 pp = p - vec2(0.0, 380.0);
+  vec3 rd = camRay(pp, vec3(0.0, -0.08, 1.0), 0.0, 0.75);
+  float sg = max(dot(rd, normalize(SUN4)), 0.0);
+  vec3 sky = mix(vec3(0.95, 0.55, 0.28), vec3(0.2, 0.22, 0.35), ss(0.0, 0.4, rd.y));
+  sky += vec3(1.0, 0.6, 0.3) * (0.4 * pow(sg, 20.0) + 2.0 * ss(0.9996, 0.9998, sg));
+  vec3 col = sky;
+  float t = 0.5; bool hit = false;
+  for (int i = 0; i < 64; i++) {
+    vec3 x = ro + rd * t;
+    float d = x.y - hf(x.xz);
+    if (d < 0.002 * t) { hit = true; break; }
+    t += max(d * 0.7, 0.01 * t);
+    if (t > 120.0) break;
+  }
+  if (hit) {
+    vec3 x = ro + rd * t; vec2 e = vec2(0.01 + 0.002 * t, 0.0);
+    float h0 = hf(x.xz);
+    vec3 n = normalize(vec3(h0 - hf(x.xz + e), e.x, h0 - hf(x.xz + e.yx)));
+    float g = vfbm(x.xz * 3.0, 4);
+    vec3 alb = mix(vec3(0.16, 0.11, 0.07), vec3(0.3, 0.2, 0.12), g);
+    float back = max(dot(n, normalize(SUN4 + vec3(0.0, 0.25, 0.0))), 0.0);
+    float rim = pow(1.0 - max(dot(n, -rd), 0.0), 3.0) * max(dot(n, vec3(0.0, 0.3, 1.0)), 0.0);
+    vec3 c = alb * (vec3(0.18, 0.2, 0.3) * (0.4 + 0.6 * n.y) + vec3(1.0, 0.6, 0.3) * back * 0.8);
+    c += vec3(1.0, 0.6, 0.3) * rim * 0.6;
+    c = mix(c, sky * 0.8, 1.0 - exp(-t / 70.0));
+    col = c;
+  }
+  // the bursts: dust thrown up against the sun, clods rising and falling
+  for (int j = 0; j < 9; j++) for (int i = -1; i <= 1; i++) {
+    vec2 id = vec2(float(i), float(j));
+    float a = L - burstT(id);
+    if (a < 0.0 || a > 3.0) continue;
+    vec2 c = cellC(id);
+    float dep; vec2 sc = projP(vec3(c.x, 0.3, c.y), ro, vec3(0.0, -0.08, 1.0), 0.75, dep) + vec2(0.0, 380.0);
+    float k = 960.0 / tan(0.375) / dep;
+    vec2 v = (p - sc) / k;
+    vec2 u = vec2(v.x / (0.4 + 0.8 * a), (v.y - 0.2 - 0.6 * a) / (0.6 + 1.6 * a));
+    float plume = ss(1.0, 0.0, length(u)) * (0.55 + 0.45 * vfbm(vec2(v.x * 3.0, v.y * 2.0 - a * 2.0) + id * 5.0, 4)) * exp(-a * 0.9);
+    vec3 pc = vec3(0.35, 0.22, 0.13) + vec3(1.0, 0.6, 0.3) * 0.45 * ss(0.2, 1.0, length(u)) ;
+    col = mix(col, pc, plume * 0.9);
+    for (int q = 0; q < 6; q++) {
+      float fq = float(q);
+      vec2 v0 = vec2((hash12(id + fq * 7.0) - 0.5) * 2.4, 2.2 + 2.2 * hash12(id * 3.0 + fq));
+      vec2 cp = v0 * a + vec2(0.0, -4.9 * a * a) + vec2(0.0, 0.2);
+      if (cp.y < 0.0) continue;
+      col = mix(col, vec3(0.08, 0.05, 0.03) + vec3(1.0, 0.6, 0.3) * 0.3 * ss(0.0, 0.05, (v - cp).y), ss(0.045, 0.025, length(v - cp)) * ss(0.0, 0.05, a));
+    }
+  }
+  col *= 0.85;
+  col *= mix(1.0, 0.5, ss(80.0, -350.0, p.y) * ss(-750.0, -300.0, p.y));
+  return col;
+}` };
