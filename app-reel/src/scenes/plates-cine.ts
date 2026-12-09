@@ -3225,3 +3225,131 @@ vec3 shade(vec2 pIn) {
   col *= mix(1.0, 0.5, ss(80.0, -350.0, pIn.y) * ss(-750.0, -300.0, pIn.y));
   return col;
 }` };
+
+// 8 (rebuilt on the user's request, following on from 7) — في أي صورة ما شاء ركبك (قال مجاهد: في أي شبه أب أو أم أو خال أو عم).
+// Dusk, a warm haze behind. At «صورة» a double helix rises in the middle; at «ما شاء» four kin stand out of the haze one by
+// one, backlit and faceless: a father, a mother, an uncle on each side; at «ركبك» golden threads run from each of them to the
+// middle and a new body is assembled there slice by slice, its build a blend of theirs.
+P.s8 = { note: 'cinematic (new style): a helix rises; four faceless kin appear backlit; threads run from them and a new body is assembled slice by slice between them', glsl: CINE_HEAD + /* glsl */ `
+float capR(vec2 p, vec2 a, vec2 b, float ra, float rb) { vec2 pa = p - a, ba = b - a; float h = clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0); return length(pa - ba * h) - mix(ra, rb, h); }
+float ell(vec2 p, vec2 c, vec2 r) { return (length((p - c) / r) - 1.0) * min(r.x, r.y); }
+float segD(vec2 p, vec2 a, vec2 b) { vec2 pa = p - a, ba = b - a; float h = clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0); return length(pa - ba * h); }
+// the faceless body in base units (feet at y 100, crown at ~741); dress = a long modest gown
+float baseBody(vec2 p, float dress) {
+  vec2 q = vec2(abs(p.x), p.y);
+  float d = ell(p, vec2(0.0, 702.0), vec2(30.0, 39.0));
+  d = smin(d, capR(p, vec2(0.0, 640.0), vec2(0.0, 672.0), 14.0, 12.0), 8.0);
+  float t = ell(p, vec2(0.0, 566.0), vec2(66.0, 66.0));
+  t = smin(t, ell(p, vec2(0.0, 482.0), vec2(56.0, 62.0)), 18.0);
+  t = smin(t, ell(p, vec2(0.0, 432.0), vec2(66.0, 44.0)), 16.0);
+  t = smin(t, capR(q, vec2(0.0, 616.0), vec2(78.0, 610.0), 22.0, 19.0), 14.0);
+  d = smin(d, t, 10.0);
+  float lg = capR(q, vec2(34.0, 425.0), vec2(38.0, 265.0), 30.0, 19.0);
+  lg = smin(lg, capR(q, vec2(38.0, 265.0), vec2(40.0, 122.0), 19.0, 11.0), 6.0);
+  lg = smin(lg, ell(q, vec2(43.0, 106.0), vec2(16.0, 10.0)), 6.0);
+  d = smin(d, lg, 10.0);
+  float ar = capR(q, vec2(84.0, 606.0), vec2(97.0, 472.0), 17.0, 12.0);
+  ar = smin(ar, capR(q, vec2(97.0, 472.0), vec2(105.0, 350.0), 12.0, 9.0), 5.0);
+  ar = smin(ar, ell(q, vec2(107.0, 324.0), vec2(10.0, 24.0)), 5.0);
+  d = smin(d, ar, 5.0);
+  if (dress > 0.5) {
+    // a gown falling from the shoulders to the ground, and a head covering
+    float g = max(abs(q.x) - mix(70.0, 118.0, ss(620.0, 110.0, p.y)), max(p.y - 625.0, 102.0 - p.y)) ;
+    d = smin(d, g - 4.0, 12.0);
+    d = smin(d, ell(p, vec2(0.0, 690.0), vec2(42.0, 58.0)), 14.0);
+  }
+  return d;
+}
+const float GY = 150.0;
+float kin(vec2 p, float cx, float s, float w, float dress) {
+  vec2 lp = vec2((p.x - cx) / (s * w), (p.y - GY) / s + 100.0);
+  return baseBody(lp, dress) * s * min(w, 1.0);
+}
+vec3 shade(vec2 p) {
+  float HX = ss(WS[1] - 0.2, WS[2] + 0.5, L);
+  float K0 = ss(WS[2] + 0.05, WS[2] + 0.5, L), K1 = ss(WS[2] + 0.4, WS[3] + 0.2, L), K2 = ss(WS[3] - 0.1, WS[3] + 0.35, L), K3 = ss(WS[4] - 0.1, WS[4] + 0.35, L);
+  float TH = ss(WS[4] + 0.3, WS[5], L) * (1.0 - 0.6 * ss(D - 0.5, D, L));
+  float PC = ss(WS[5] - 0.2, D - 0.6, L);
+  // dusk haze, a low warm light behind the figures
+  vec3 col = mix(vec3(0.5, 0.3, 0.18), vec3(0.08, 0.07, 0.1), ss(GY, 900.0, p.y));
+  col += vec3(1.0, 0.62, 0.3) * 0.55 * exp(-length((p - vec2(0.0, GY + 40.0)) / vec2(520.0, 230.0)));
+  col *= 0.85 + 0.15 * vfbm(p * 0.004 + vec2(L * 0.05, 0.0), 3);
+  vec3 ground = vec3(0.07, 0.05, 0.04) * (0.7 + 0.3 * vfbm(p * vec2(0.01, 0.04), 3));
+  col = mix(col, ground + vec3(0.25, 0.14, 0.07) * exp(-(GY - p.y) / 40.0), ss(GY + 1.0, GY - 1.0, p.y));
+  // dust in the light
+  vec2 dg = floor(p / 9.0);
+  float dm = step(0.996, hash12(dg)) * ss(0.0, 1.0, sin(L * 1.3 + hash12(dg + 3.0) * 6.28) * 0.5 + 0.5);
+  col += vec3(1.0, 0.75, 0.45) * dm * 0.35 * exp(-length(p - vec2(0.0, 300.0)) / 500.0);
+  // the helix rising in the middle
+  float hTop = GY + 620.0 * HX;
+  float hA = HX * (1.0 - ss(0.0, 0.5, PC));
+  if (p.y > GY + 20.0 && p.y < hTop) {
+    float ph = p.y * 0.028 + L * 1.6;
+    float x1 = 46.0 * sin(ph), x2 = -46.0 * sin(ph);
+    float sl = 46.0 * 0.028 * abs(cos(ph));
+    float d1 = abs(p.x - x1) / sqrt(1.0 + sl * sl), d2 = abs(p.x - x2) / sqrt(1.0 + sl * sl);
+    float front1 = 0.55 + 0.45 * cos(ph), front2 = 0.55 - 0.45 * cos(ph);
+    float rung = ss(2.0, 0.0, abs(fract(p.y / 17.0) - 0.5) * 17.0 - 0.0) * step(abs(p.x), abs(x1)) * 0.5;
+    float top = ss(hTop, hTop - 60.0, p.y);
+    vec3 hc = vec3(1.0, 0.78, 0.45) * ss(3.0, 0.0, d1) * front1 + vec3(0.6, 0.8, 1.0) * ss(3.0, 0.0, d2) * front2 + vec3(0.9, 0.85, 0.75) * rung;
+    col += hc * 0.9 * hA * top;
+  }
+  // the kin: father, mother, and an uncle on each side
+  float Ks[4]; Ks[0] = K0; Ks[1] = K1; Ks[2] = K2; Ks[3] = K3;
+  float cxs[4]; cxs[0] = -170.0; cxs[1] = 170.0; cxs[2] = -360.0; cxs[3] = 360.0;
+  float scs[4]; scs[0] = 0.62; scs[1] = 0.56; scs[2] = 0.6; scs[3] = 0.585;
+  float ws[4]; ws[0] = 1.12; ws[1] = 0.95; ws[2] = 0.98; ws[3] = 1.06;
+  for (int i = 0; i < 4; i++) {
+    float d = kin(p, cxs[i], scs[i], ws[i], i == 1 ? 1.0 : 0.0);
+    float a = Ks[i];
+    if (a > 0.0 && d < 8.0) {
+      float inside = ss(1.2, -1.2, d);
+      float rim = exp(min(d, 0.0) / 1.6) * inside;
+      vec3 fc = vec3(0.035, 0.03, 0.03) + vec3(1.0, 0.65, 0.35) * 0.9 * rim * ss(GY - 10.0, GY + 300.0, p.y + 200.0);
+      col = mix(col, fc, inside * a);
+      col += vec3(1.0, 0.6, 0.3) * 0.18 * exp(-max(d, 0.0) / 6.0) * (1.0 - inside) * a;
+    }
+  }
+  // golden threads from each of them to the middle, beads of light running along them
+  if (TH > 0.0) {
+    float best = 1e3; float bead = 0.0;
+    for (int i = 0; i < 4; i++) {
+      vec2 a = vec2(cxs[i], GY + (552.0 - 100.0) * scs[i]);
+      vec2 b = vec2(0.0, GY + 240.0);
+      vec2 c = (a + b) * 0.5 + vec2(0.0, 140.0 + 40.0 * float(i));
+      vec2 prev = a;
+      for (int j = 1; j <= 16; j++) {
+        float u = float(j) / 16.0;
+        if (u > TH * 1.05) break;
+        vec2 pt = mix(mix(a, c, u), mix(c, b, u), u);
+        best = min(best, segD(p, prev, pt));
+        prev = pt;
+      }
+      for (int k = 0; k < 4; k++) {
+        float u = fract(L * 0.7 + float(k) * 0.25 + float(i) * 0.13);
+        if (u > TH) continue;
+        vec2 pt = mix(mix(a, c, u), mix(c, b, u), u);
+        bead += exp(-dot(p - pt, p - pt) / 18.0);
+      }
+    }
+    col += vec3(1.0, 0.75, 0.4) * (0.35 * ss(2.0, 0.0, best) + 0.9 * bead) * ss(0.0, 0.2, TH) * (1.0 - 0.7 * ss(0.85, 1.0, PC));
+  }
+  // the new body assembled in the middle, slice by slice sliding in from alternate sides
+  if (PC > 0.0) {
+    float s = 0.53, sy = (p.y - GY) / s + 100.0;
+    float band = floor(sy / 22.0);
+    float e = ease_(ss(band * 0.017, band * 0.017 + 0.22, PC));
+    float side = mod(band, 2.0) < 0.5 ? -1.0 : 1.0;
+    vec2 pp = p - vec2(side * (1.0 - e) * 45.0, (1.0 - e) * 30.0);
+    float d = kin(pp, 0.0, s, 1.03, 0.0);
+    float inside = ss(1.2, -1.2, d) * step(0.001, e);
+    float rim = exp(min(d, 0.0) / 1.8) * inside;
+    float seam = ss(2.0, 0.0, abs(fract(sy / 22.0) - 0.0) * 22.0) * (1.0 - e) + ss(1.5, 0.0, abs(fract(sy / 22.0)) * 22.0) * 0.0;
+    vec3 fc = vec3(0.04, 0.035, 0.035) + vec3(1.0, 0.68, 0.38) * rim * 1.0 + vec3(1.0, 0.75, 0.4) * seam * 0.6 * inside;
+    col = mix(col, fc, inside * ss(0.0, 0.35, e));
+    float dk = kin(p, 0.0, s, 1.03, 0.0);
+    col += vec3(1.0, 0.65, 0.35) * 0.18 * exp(-max(dk, 0.0) / 6.0) * ss(-1.0, 1.0, dk) * ss(0.8, 1.0, PC);
+  }
+  col *= mix(1.0, 0.5, ss(80.0, -350.0, p.y) * ss(-750.0, -300.0, p.y));
+  return col;
+}` };
