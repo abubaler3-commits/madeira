@@ -3069,11 +3069,82 @@ void skeleton(vec2 p, float P) {
   bone(min(ell(q, vec2(0.0, 708.0), vec2(29.0, 34.0)), ell(q, vec2(0.0, 680.0), vec2(20.0, 14.0))), e);
   bone(capR(q, vec2(0.0, 650.0), vec2(0.0, 666.0), 5.0, 5.0), e);
 }
+
+float VES_A, VES_V;
+void vessel(vec2 q, vec2 a, vec2 b, float t0, float t1, float Pv, float r) {
+  float k = ss(t0, t1, Pv);
+  if (k <= 0.0) return;
+  vec2 e = mix(a, b, k);
+  VES_A = max(VES_A, ss(0.8, -0.8, capR(q, a, e, r * 0.7, r * 0.6)));
+  VES_V = max(VES_V, ss(0.8, -0.8, capR(q - vec2(4.0, 2.0), a, e, r * 0.65, r * 0.55)));
+}
+void vessels(vec2 p, float Pv) {
+  VES_A = 0.0; VES_V = 0.0;
+  vec2 q = vec2(abs(p.x), p.y);
+  // from the heart: the arch up, the carotids to the head; down the trunk, the iliacs into the legs; out along the arms
+  vessel(p, vec2(8.0, 552.0), vec2(4.0, 612.0), 0.0, 0.12, Pv, 2.8);
+  vessel(q, vec2(4.0, 612.0), vec2(12.0, 655.0), 0.1, 0.25, Pv, 2.2);
+  vessel(q, vec2(12.0, 655.0), vec2(16.0, 700.0), 0.22, 0.38, Pv, 1.9);
+  vessel(p, vec2(4.0, 548.0), vec2(2.0, 448.0), 0.08, 0.3, Pv, 2.8);
+  vessel(q, vec2(2.0, 448.0), vec2(26.0, 412.0), 0.28, 0.4, Pv, 2.3);
+  vessel(q, vec2(26.0, 412.0), vec2(37.0, 270.0), 0.38, 0.62, Pv, 2.2);
+  vessel(q, vec2(37.0, 270.0), vec2(41.0, 120.0), 0.6, 0.85, Pv, 1.9);
+  vessel(q, vec2(6.0, 612.0), vec2(76.0, 610.0), 0.12, 0.32, Pv, 2.2);
+  vessel(q, vec2(76.0, 610.0), vec2(95.0, 478.0), 0.3, 0.55, Pv, 2.0);
+  vessel(q, vec2(95.0, 478.0), vec2(105.0, 340.0), 0.52, 0.78, Pv, 1.8);
+  // fine branches
+  for (int i = 0; i < 8; i++) {
+    float fi = float(i); float y = 300.0 + 50.0 * fi;
+    vec2 a = vec2(i < 4 ? 39.0 : 2.0, y), b = a + vec2(i < 4 ? -14.0 : 34.0, -26.0 + 6.0 * hash11(fi));
+    if (i >= 4) a = vec2(2.0, 440.0 + 35.0 * (fi - 4.0)), b = a + vec2(30.0 + 8.0 * hash11(fi), 10.0);
+    vessel(q, a, b, 0.55 + 0.04 * fi, 0.75 + 0.04 * fi, Pv, 1.1);
+  }
+}
+vec4 organs(vec2 p, float Po) {
+  vec3 c = vec3(0.0); float a = 0.0, e, d, sc;
+  vec2 q = vec2(abs(p.x), p.y);
+  float tex = vfbm(p * 0.09, 3);
+  // brain in the skull
+  e = ease_(ss(0.0, 0.18, Po)); sc = mix(0.6, 1.0, e);
+  d = ell((p - vec2(0.0, 712.0)) / sc + vec2(0.0, 712.0), vec2(0.0, 712.0), vec2(24.0, 25.0));
+  if (d < 0.0 && e > 0.0) { float g = 0.5 + 0.5 * sin(vfbm(p * 0.12, 3) * 18.0); c = vec3(0.68, 0.44, 0.42) * (0.45 + 0.55 * g); a = e; }
+  // lungs
+  e = ease_(ss(0.15, 0.4, Po)); sc = mix(0.6, 1.0, e);
+  d = ell((q - vec2(27.0, 572.0)) / sc + vec2(27.0, 572.0), vec2(27.0, 572.0), vec2(22.0, 40.0));
+  if (d < 0.0 && e > 0.0) { c = vec3(0.55, 0.19, 0.2) * (0.55 + 0.6 * tex) * (0.75 + 0.35 * ss(20.0, -10.0, q.x - 27.0)); a = e; }
+  // heart, beating
+  e = ease_(ss(0.08, 0.28, Po)); float beat = 1.0 + 0.06 * pow(max(sin(L * 7.5), 0.0), 6.0);
+  vec2 h = (p - vec2(9.0, 552.0)) / (mix(0.6, 1.0, e) * beat); h = rot2(0.35) * h;
+  d = min(length(h / vec2(15.0, 19.0) + vec2(0.0, 0.1)) - 1.0, length((h - vec2(-6.0, 10.0)) / vec2(10.0, 9.0)) - 1.0);
+  if (d < 0.0 && e > 0.0) { c = vec3(0.65, 0.08, 0.07) * (0.7 + 0.4 * tex); a = e; }
+  // liver (the person's right), stomach (left)
+  e = ease_(ss(0.32, 0.52, Po)); sc = mix(0.6, 1.0, e);
+  d = ell((p - vec2(-18.0, 516.0)) / sc + vec2(-18.0, 516.0), vec2(-18.0, 516.0), vec2(34.0, 15.0));
+  if (d < 0.0 && e > 0.0) { c = vec3(0.45, 0.13, 0.1) * (0.7 + 0.4 * tex); a = e; }
+  e = ease_(ss(0.42, 0.62, Po)); sc = mix(0.6, 1.0, e);
+  d = ell((p - vec2(24.0, 506.0)) / sc + vec2(24.0, 506.0), vec2(24.0, 506.0), vec2(17.0, 13.0));
+  if (d < 0.0 && e > 0.0) { c = vec3(0.6, 0.33, 0.28) * (0.7 + 0.4 * tex); a = e; }
+  // intestines: a coiled tube filling the belly
+  e = ease_(ss(0.55, 0.8, Po)); sc = mix(0.6, 1.0, e);
+  vec2 iq = (p - vec2(0.0, 465.0)) / sc;
+  d = length(iq / vec2(40.0, 27.0)) - 1.0;
+  if (d < 0.0 && e > 0.0) {
+    float coil = sin(iq.x * 0.32 + 3.0 * sin(iq.y * 0.21)) * sin(iq.y * 0.35 + 2.0 * sin(iq.x * 0.18));
+    c = vec3(0.66, 0.38, 0.32) * (0.35 + 0.65 * ss(-0.6, 0.6, coil)); a = e;
+  }
+  // kidneys behind, glimpsed
+  e = ease_(ss(0.7, 0.9, Po));
+  d = ell(q, vec2(34.0, 492.0), vec2(8.0, 13.0));
+  if (d < 0.0 && e > 0.0 && a < 0.01) { c = vec3(0.5, 0.15, 0.12); a = e; }
+  return vec4(c, a);
+}
 vec3 shade(vec2 pIn) {
   vec2 p = (pIn - vec2(0.0, 40.0)) / 0.9 + vec2(0.0, 100.0);
   float C = ss(WS[1] - 0.12, WS[2] - 0.15, L);
-  float P = ss(WS[2] - 0.2, WS[3] - 0.1, L);
-  float F = ease_(ss(WS[3] - 0.15, WS[3] + 0.7, L));
+  float P = ss(WS[2] - 0.25, WS[3] - 0.43, L);
+  float Po = ss(WS[3] - 0.63, WS[3] + 0.07, L);
+  float Pv = ss(WS[3] - 0.13, WS[3] + 0.47, L);
+  float F = ease_(ss(WS[3] + 0.37, WS[3] + 1.0, L));
   vec3 col = vec3(0.012, 0.012, 0.014) + vec3(0.07, 0.06, 0.05) * exp(-length((p - vec2(-200.0, 700.0)) / vec2(700.0, 900.0)));
   col += vec3(0.03, 0.028, 0.025) * ss(100.0, 60.0, p.y) * ss(-300.0, 60.0, p.y);
   // the construction grid: head-unit levels and a plumb line, like a builder's drawing
@@ -3120,6 +3191,17 @@ vec3 shade(vec2 pIn) {
   vec3 boneC = vec3(0.82, 0.76, 0.64) * (0.55 + 0.25 * vfbm(p * 0.05, 2)) * (0.75 + 0.25 * ss(-200.0, 200.0, -p.x + p.y * 0.3 - 450.0 * 0.3));
   col = mix(col, boneC * 0.85, BONE * (1.0 - F));
   col += vec3(1.0, 0.75, 0.4) * 0.15 * BEDGE * (1.0 - BONE) * (1.0 - F);
+  // the organs pressed into place one after another, like clay, the ribs still over the lungs
+  vec4 og = organs(p, Po);
+  col = mix(col, og.rgb, og.a * 0.92 * (1.0 - F));
+  col = mix(col, boneC * 0.85, BONE * 0.22 * og.a * (1.0 - F));
+  col += vec3(1.0, 0.6, 0.4) * 0.12 * og.a * (1.0 - ss(0.0, 0.25, fract(Po * 6.0))) * (1.0 - F) * (1.0 - step(1.0, Po));
+  // the vessels branching out from the heart
+  vessels(p, Pv);
+  float pulse = 0.5 + 0.5 * sin(length(p - vec2(8.0, 552.0)) * 0.05 - L * 9.0);
+  col = mix(col, vec3(0.5, 0.05, 0.04) * (0.8 + 0.5 * pulse), VES_A * (1.0 - F));
+  col = mix(col, vec3(0.1, 0.14, 0.38) * (0.9 + 0.3 * pulse), VES_V * (1.0 - VES_A) * (1.0 - F));
+  col += vec3(1.0, 0.3, 0.2) * 0.05 * VES_A * pulse * (1.0 - F);
   // the body closing over it: faceless, smooth, sculpted like warm stone, upright
   float d = bodyD(p);
   if (F > 0.0 && d < 2.0) {
