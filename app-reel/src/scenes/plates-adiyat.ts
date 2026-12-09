@@ -291,25 +291,31 @@ ${LIGHT_GLSL}
 ${MESH_PLATE_GLSL}
 vec3 vorI(vec2 x) { vec2 i = floor(x), f = fract(x); float d1 = 9.0, d2 = 9.0, id = 0.0; for (int a = -1; a <= 1; a++) for (int b = -1; b <= 1; b++) { vec2 g = vec2(float(a), float(b)); vec2 o = hash22(i + g) * 0.8 + 0.1; float d = length(g + o - f); if (d < d1) { d2 = d1; d1 = d; id = h21(i + g + 7.7); } else if (d < d2) d2 = d; } return vec3(d1, d2, id); }
 // natural rocky desert: uneven ground, flint stones of many sizes half buried in sand, gravel between
+vec2 rockW(vec2 xz) { return xz + 0.14 * vec2(vn(xz * 3.1), vn(xz * 3.1 + 3.3)) + 0.05 * vec2(vn(xz * 11.0 + 1.7), vn(xz * 11.0 + 9.1)) - 0.095; }
+// stone profile: flat-ish top, steep broken flanks, a lumpy cap; d and r in cell units
+float stoneP(float d, float r, float lump) { float k = clamp((r - d) / (r * 0.4), 0.0, 1.0); return k * k * (3.0 - 2.0 * k) * (0.75 + 0.5 * lump); }
 float rockyH(vec2 xz) {
   float g = 0.06 * vfbm(xz * 0.5, 3) - 0.03;
-  vec3 a = vorI(xz * 2.0);
-  float ra = (0.18 + 0.2 * fract(a.z * 7.3)) * (0.85 + 0.3 * vn(xz * 9.0 + a.z * 20.0));
-  float big = a.z < 0.4 ? (0.03 + 0.07 * fract(a.z * 13.1)) * sqrt(max(0.0, 1.0 - (a.x / ra) * (a.x / ra))) : 0.0;
-  vec3 b = vorI(xz * 6.0 + 1.3);
-  float rb = 0.2 + 0.15 * fract(b.z * 5.7);
-  float mid = b.z < 0.35 ? 0.018 * sqrt(max(0.0, 1.0 - (b.x / rb) * (b.x / rb))) : 0.0;
-  vec3 c = vorI(xz * 18.0 + 4.1);
-  float grav = c.z < 0.55 ? 0.006 * sqrt(max(0.0, 1.0 - (c.x / 0.3) * (c.x / 0.3))) : 0.0;
+  vec2 w = rockW(xz);
+  vec3 a = vorI(w * 2.0);
+  float ra = (0.2 + 0.2 * fract(a.z * 7.3));
+  float lump = vn(xz * 14.0 + a.z * 30.0);
+  float big = a.z < 0.38 ? (0.035 + 0.07 * fract(a.z * 13.1)) * stoneP(a.x, ra, lump) : 0.0;
+  vec3 b = vorI(w * 6.0 + 1.3);
+  float rb = 0.22 + 0.15 * fract(b.z * 5.7);
+  float mid = b.z < 0.33 ? 0.02 * stoneP(b.x, rb, vn(xz * 30.0 + b.z * 9.0)) : 0.0;
+  vec3 c = vorI(xz * 19.0 + 4.1);
+  float grav = c.z < 0.5 ? 0.006 * stoneP(c.x, 0.3, 0.5) : 0.0;
   return g + max(big, max(mid, grav));
 }
 float rockyMask(vec2 xz) {
-  vec3 a = vorI(xz * 2.0); float ra = (0.18 + 0.2 * fract(a.z * 7.3)) * (0.85 + 0.3 * vn(xz * 9.0 + a.z * 20.0));
-  vec3 b = vorI(xz * 6.0 + 1.3); float rb = 0.2 + 0.15 * fract(b.z * 5.7);
-  vec3 c = vorI(xz * 18.0 + 4.1);
-  float m = a.z < 0.4 ? ss(ra, ra * 0.85, a.x) : 0.0;
-  m = max(m, b.z < 0.35 ? ss(rb, rb * 0.8, b.x) : 0.0);
-  m = max(m, c.z < 0.55 ? ss(0.3, 0.22, c.x) * 0.8 : 0.0);
+  vec2 w = rockW(xz);
+  vec3 a = vorI(w * 2.0); float ra = 0.2 + 0.2 * fract(a.z * 7.3);
+  vec3 b = vorI(w * 6.0 + 1.3); float rb = 0.22 + 0.15 * fract(b.z * 5.7);
+  vec3 c = vorI(xz * 19.0 + 4.1);
+  float m = a.z < 0.38 ? ss(ra, ra * 0.8, a.x) : 0.0;
+  m = max(m, b.z < 0.33 ? ss(rb, rb * 0.78, b.x) : 0.0);
+  m = max(m, c.z < 0.5 ? ss(0.3, 0.2, c.x) * 0.8 : 0.0);
   return m;
 }
 float rockM(vec2 xz) { return ROCKX < -1e4 ? 1.0 : ss(ROCKX, ROCKX + 0.5, xz.x + 0.35 * vn(xz * 2.0) - 0.17); }
@@ -449,7 +455,7 @@ vec3 world(vec3 ro, vec3 rd, vec2 p) {
     if (GROUNDM == 1) {
       rk = rockM(x.xz);
       float onStone = rockyMask(x.xz);
-      vec3 stoneC = mix(vec3(0.13, 0.11, 0.1), vec3(0.36, 0.3, 0.25), vn(x.xz * 3.0 + 5.0)) * (0.75 + 0.35 * vn(x.xz * 40.0));
+      float sid = vorI(rockW(x.xz) * 2.0).z; vec3 stoneC = mix(vec3(0.12, 0.1, 0.09), vec3(0.42, 0.35, 0.28), fract(sid * 17.3) * 0.7 + 0.3 * vn(x.xz * 3.0 + 5.0)) * (0.75 + 0.35 * vn(x.xz * 40.0));
       stoneC = mix(stoneC, vec3(0.07, 0.055, 0.05), ss(0.55, 0.9, vn(x.xz * 11.0 + 2.0)) * 0.7);
       vec3 crev = vec3(0.5, 0.36, 0.24) * (0.8 + 0.25 * h21(floor(x.xz * 250.0)));
       alb = mix(alb, mix(crev, stoneC, onStone), rk);
