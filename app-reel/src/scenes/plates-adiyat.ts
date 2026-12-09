@@ -284,20 +284,37 @@ vec3 shadeHorse(vec3 lq, vec3 lrd, float ph, vec3 sunL, vec3 sunC, vec3 skyC) {
 int NH; vec3 HP[5]; float HPH[5]; float HHD[5]; float HSC[5];
 vec3 SUNL; vec3 SUNC; vec3 SKYC; float DUSTK; float DUSTH; float HAZE; float SKYS = 1.0; float DT0 = 0.0; float DT1 = 60.0;
 float ROCKX = -1e5; int GROUNDM = 0; float DUNEK = 0.0; float LODT = 0.0; float SHR = 40.0; vec3 FLASHP = vec3(0.0); float FLASHI = 0.0;
-float rockM(vec2 xz) { return ROCKX < -1e4 ? 1.0 : ss(ROCKX, ROCKX + 0.5, xz.x + 0.35 * vn(xz * 2.0) - 0.17); }
 vec3 vorI(vec2 x) { vec2 i = floor(x), f = fract(x); float d1 = 9.0, d2 = 9.0, id = 0.0; for (int a = -1; a <= 1; a++) for (int b = -1; b <= 1; b++) { vec2 g = vec2(float(a), float(b)); vec2 o = hash22(i + g) * 0.8 + 0.1; float d = length(g + o - f); if (d < d1) { d2 = d1; d1 = d; id = h21(i + g + 7.7); } else if (d < d2) d2 = d; } return vec3(d1, d2, id); }
+// natural rocky desert: uneven ground, flint stones of many sizes half buried in sand, gravel between
+float rockyH(vec2 xz) {
+  float g = 0.06 * vfbm(xz * 0.5, 3) - 0.03;
+  vec3 a = vorI(xz * 2.0);
+  float ra = (0.18 + 0.2 * fract(a.z * 7.3)) * (0.85 + 0.3 * vn(xz * 9.0 + a.z * 20.0));
+  float big = a.z < 0.4 ? (0.03 + 0.07 * fract(a.z * 13.1)) * sqrt(max(0.0, 1.0 - (a.x / ra) * (a.x / ra))) : 0.0;
+  vec3 b = vorI(xz * 6.0 + 1.3);
+  float rb = 0.2 + 0.15 * fract(b.z * 5.7);
+  float mid = b.z < 0.35 ? 0.018 * sqrt(max(0.0, 1.0 - (b.x / rb) * (b.x / rb))) : 0.0;
+  vec3 c = vorI(xz * 18.0 + 4.1);
+  float grav = c.z < 0.55 ? 0.006 * sqrt(max(0.0, 1.0 - (c.x / 0.3) * (c.x / 0.3))) : 0.0;
+  return g + max(big, max(mid, grav));
+}
+float rockyMask(vec2 xz) {
+  vec3 a = vorI(xz * 2.0); float ra = (0.18 + 0.2 * fract(a.z * 7.3)) * (0.85 + 0.3 * vn(xz * 9.0 + a.z * 20.0));
+  vec3 b = vorI(xz * 6.0 + 1.3); float rb = 0.2 + 0.15 * fract(b.z * 5.7);
+  vec3 c = vorI(xz * 18.0 + 4.1);
+  float m = a.z < 0.4 ? ss(ra, ra * 0.85, a.x) : 0.0;
+  m = max(m, b.z < 0.35 ? ss(rb, rb * 0.8, b.x) : 0.0);
+  m = max(m, c.z < 0.55 ? ss(0.3, 0.22, c.x) * 0.8 : 0.0);
+  return m;
+}
+float rockM(vec2 xz) { return ROCKX < -1e4 ? 1.0 : ss(ROCKX, ROCKX + 0.5, xz.x + 0.35 * vn(xz * 2.0) - 0.17); }
 vec2 vorC(vec2 x) { vec2 i = floor(x), f = fract(x); float d1 = 9.0, d2 = 9.0; for (int a = -1; a <= 1; a++) for (int b = -1; b <= 1; b++) { vec2 g = vec2(float(a), float(b)); vec2 o = hash22(i + g) * 0.8 + 0.1; float d = length(g + o - f); if (d < d1) { d2 = d1; d1 = d; } else if (d < d2) d2 = d; } return vec2(d1, d2); }
 float sandH(vec2 xz) {
   if (GROUNDM == 1) {
     float m = rockM(xz);
     float sand = 0.012 * sin(dot(xz, vec2(0.8, 0.6)) * 9.0 + 3.0 * vn(xz * 0.7)) + 0.03 * vn(xz * 0.9);
     if (m <= 0.0) return sand;
-    vec3 v = vorI(xz * 6.5);
-    float rr = 0.42 + 0.12 * v.z;
-    float stone = 0.03 * (0.6 + 0.8 * v.z) * sqrt(max(0.0, 1.0 - (v.x / rr) * (v.x / rr))) + 0.003 * vn(xz * 40.0);
-    vec2 g = vorC(xz * 12.0 + 3.0);
-    float grav = 0.012 * ss(0.0, 0.3, g.y - g.x);
-    return mix(sand, max(stone, grav + 0.004), m);
+    return sand + m * rockyH(xz);
   }
   float r = 0.018 * sin(dot(xz, vec2(0.8, 0.6)) * 9.0 + 3.0 * vn(xz * 0.7) + 7.0 * vn(xz * 0.21)) * (0.6 + 0.4 * vn(xz * 0.3)) * ss(30.0, 6.0, LODT);
   float h = r + 0.05 * vn(xz * 0.9) + 0.35 * vfbm(xz * 0.035, 3);
@@ -387,11 +404,10 @@ vec3 world(vec3 ro, vec3 rd, vec2 p) {
     float rk = 0.0;
     if (GROUNDM == 1) {
       rk = rockM(x.xz);
-      vec3 v = vorI(x.xz * 6.5);
-      float onStone = ss(0.47, 0.36, v.x);
-      vec3 stoneC = mix(vec3(0.16, 0.15, 0.15), vec3(0.42, 0.38, 0.33), v.z) * (0.75 + 0.35 * vn(x.xz * 40.0 + v.z * 9.0));
-      stoneC = mix(stoneC, vec3(0.08, 0.07, 0.07), ss(0.5, 0.9, vn(x.xz * 14.0 + 2.0)) * 0.6);
-      vec3 crev = vec3(0.45, 0.32, 0.22) * 0.6;
+      float onStone = rockyMask(x.xz);
+      vec3 stoneC = mix(vec3(0.13, 0.11, 0.1), vec3(0.36, 0.3, 0.25), vn(x.xz * 3.0 + 5.0)) * (0.75 + 0.35 * vn(x.xz * 40.0));
+      stoneC = mix(stoneC, vec3(0.07, 0.055, 0.05), ss(0.55, 0.9, vn(x.xz * 11.0 + 2.0)) * 0.7);
+      vec3 crev = vec3(0.5, 0.36, 0.24) * (0.8 + 0.25 * h21(floor(x.xz * 250.0)));
       alb = mix(alb, mix(crev, stoneC, onStone), rk);
     }
     float dif = max(dot(n, SUNL), 0.0);
