@@ -1698,3 +1698,142 @@ vec3 shade(vec2 p) {
   return col;
 }` };
 
+
+// 15 — يصلونها يوم الدين (أي يوم الحساب والجزاء والقيامة). Close on a wall of fire. At «يصلونها» dark figures, seen from
+// behind, faceless, are walking up into it and it closes over them; at «يوم الدين» the camera pulls far back: the fire
+// is a wall from one end of the horizon to the other, under a black, smoking sky.
+P.s15 = { note: 'cinematic: figures walk into a wall of fire; at يوم الدين the camera pulls back to its full breadth', glsl: CINE_HEAD + /* glsl */ `
+float fireF(vec2 w) {
+  // a wall of flame: base at y=-300, tongues rising, turbulent, hottest low
+  float h = w.y + 300.0;
+  if (h < -40.0) return 0.0;
+  vec2 wq = w + 60.0 * vec2(vfbm(w * 0.003 + vec2(0.0, -T * 0.8), 3) - 0.5, 0.0);
+  float f1 = vfbm(vec2(wq.x * 0.004, wq.y * 0.0018 - T * 1.1), 5);
+  float f2 = vfbm(vec2(wq.x * 0.014 + 5.0, wq.y * 0.0032 - T * 2.4), 5);
+  float top = 700.0 + 700.0 * f1;
+  float m = ss(top, top * 0.35, h) * ss(0.22, 0.55, f2 + 0.35 * (1.0 - h / top));
+  return m * ss(-40.0, 10.0, h);
+}
+vec3 shade(vec2 p) {
+  float enter = ss(WS[0] - 0.2, WS[1] + 0.2, L);
+  float back = ease_(ss(WS[1] - 0.05, WS[2] + 0.75, L));
+  float s = mix(1.0, 0.22, back);
+  vec2 w = (p - vec2(0.0, 140.0 * back)) / s + vec2(0.0, -380.0 * (1.0 - back));
+  // sky: smoke, lit red from below
+  vec3 col = vec3(0.012, 0.009, 0.010);
+  float sm = vfbm(vec2(w.x * 0.0012 + T * 0.01, w.y * 0.0016 - T * 0.03), 5);
+  col += vec3(0.5, 0.12, 0.04) * sm * sm * exp(-max(w.y - 300.0, 0.0) / 1600.0) * 0.6;
+  // the ground in front, dark, catching the glow
+  if (w.y < -300.0) col = vec3(0.02, 0.012, 0.01) + vec3(0.45, 0.1, 0.03) * exp((w.y + 300.0) / 260.0) * (0.6 + 0.4 * vfbm(w * 0.01, 3));
+  // the wall of fire, as broad as the horizon
+  float fm = fireF(w);
+  float tur = vfbm(vec2(w.x * 0.03, w.y * 0.006 - T * 3.4), 4);
+  vec3 fc = mix(vec3(0.7, 0.1, 0.02), vec3(1.7, 0.85, 0.3), ss(0.3, 0.85, tur) * ss(900.0, -300.0, w.y));
+  col = mix(col, fc, fm);
+  // the figures walk up into it: they shrink with distance and the fire closes over them
+  for (int i = 0; i < 6; i++) {
+    float fi = float(i), h = hash11(fi * 4.1);
+    float st = WS[0] - 0.3 + 0.12 * fi;
+    float pr = clamp((L - st) / 1.4, 0.0, 1.0);
+    float X = (-330.0 + 132.0 * fi + 40.0 * (h - 0.5));
+    float yb = mix(-430.0, -305.0, pr);
+    float ht = mix(400.0, 190.0, pr) * (0.92 + 0.12 * h);
+    vec2 q = vec2(w.x - X * mix(1.0, 0.55, pr), w.y - yb) / ht;
+    if (abs(q.x) > 0.45 || q.y < -0.05 || q.y > 1.05) continue;
+    float d = robeSD(q, (L - st) * 6.0 + h * 5.0, 0.3, 0.0);
+    float a = ss(1.2 / ht, -1.2 / ht, d);
+    float gone = ss(0.72, 1.0, pr);
+    vec3 fcol = vec3(0.01) + vec3(1.0, 0.35, 0.08) * 0.6 * ss(-0.02, 0.0, d);
+    col = mix(col, fcol, a * (1.0 - gone) * enter * (1.0 - ss(0.0, 0.3, back)));
+  }
+  // heat shimmer and sparks
+  for (int i = 0; i < 30; i++) {
+    float fi = float(i);
+    float ph = fract(hash11(fi) + T * (0.15 + 0.1 * hash11(fi + 1.0)));
+    vec2 ep = vec2(-600.0 + 1200.0 * hash11(fi + 2.0) + 30.0 * sin(T * 2.0 + fi), -300.0 + ph * 1300.0) * s + vec2(0.0, 140.0 * back);
+    col += vec3(1.4, 0.6, 0.18) * (1.0 - ph) * exp(-dot(p - ep, p - ep) / 6.0);
+  }
+  col *= mix(1.0, 0.5, ss(80.0, -350.0, p.y) * ss(-750.0, -300.0, p.y));
+  return col;
+}` };
+
+// 16 — وما هم عنها بغائبين (أي لا يغيبون عن العذاب ساعة واحدة، ولا يخفف عنهم من عذابها). An hourglass stands before fire seen
+// out of focus. Its sand runs; at «عنها» the camera has come close; at «بغائبين», when one hour would be done, the glass
+// turns over by itself and runs again: no hour passes in which they are away from it.
+P.s16 = { note: 'cinematic: an hourglass before blurred fire turns over at بغائبين and runs on', glsl: CINE_HEAD + /* glsl */ `
+float bulbR(float y) { float u = (abs(y) - 0.5) / 0.47; return 0.4 * sqrt(max(1.0 - u * u, 0.0)) * ss(0.0, 0.06, abs(y)) + 0.035 * ss(0.1, 0.0, abs(y)); }
+// one hourglass drawn upright, local coords: y in -1..1 is the glass; aTop sand in the upper bulb, aBot in the lower; run 0/1
+vec3 glass(vec2 q, vec3 col, float aTop, float aBot, float run, float px) {
+  float r = bulbR(q.y);
+  float inG = step(abs(q.y), 0.97);
+  float dIn = abs(q.x) - r;
+  // sand: the lower bulb fills from its floor as a heap; the upper holds what is left, sitting on the neck with a dip
+  float lowLevel = -0.97 + 0.9 * aBot;
+  float heap = lowLevel + 0.12 * aBot * (1.0 - abs(q.x) / 0.4);
+  float upLevel = 0.03 + 0.9 * aTop;
+  float dip = 0.1 * aTop * (1.0 - abs(q.x) / 0.4);
+  float sand = 0.0;
+  if (q.y < 0.0) sand = step(q.y, heap);
+  else sand = step(q.y, upLevel - dip) * step(0.0, aTop - 0.02);
+  vec3 sc = vec3(0.78, 0.55, 0.32) * (0.75 + 0.35 * vn(q * 300.0)) * (0.7 + 0.3 * ss(-1.0, 1.0, q.x));
+  // the thread of falling sand
+  float strm = run * ss(px * 1.5, 0.0, abs(q.x) - 0.006) * step(heap, q.y) * step(q.y, 0.02) * step(0.02, aTop);
+  vec3 inside = col * 0.9 + vec3(0.02, 0.012, 0.01);
+  inside = mix(inside, sc, max(sand * ss(px, -px, dIn), strm));
+  col = mix(col, inside, ss(px, -px, dIn) * inG);
+  // the glass wall: a bright thin edge, a highlight down one side
+  float edge = ss(px * 2.5, 0.0, abs(dIn)) * inG;
+  col += vec3(1.0, 0.7, 0.45) * 0.35 * edge;
+  col += vec3(1.0, 0.85, 0.7) * 0.18 * ss(0.03, 0.0, abs(q.x + r * 0.6)) * ss(0.0, 0.1, abs(q.y)) * inG * step(abs(q.x), r);
+  // the frame: two turned wooden plates and three posts
+  float plate = max(abs(q.x) - 0.5, abs(abs(q.y) - 1.03) - 0.06);
+  plate = length(max(vec2(abs(q.x) - 0.48, abs(abs(q.y) - 1.03) - 0.04), 0.0)) - 0.02;
+  float post = max(abs(abs(q.x) - 0.44) - 0.022 - 0.008 * sin(q.y * 30.0), abs(q.y) - 1.0);
+  float post2 = max(abs(q.x) - 0.018, abs(q.y) - 1.0) + 1e5 * step(0.0, 1.0); // hidden centre post (behind the glass)
+  float fr = min(plate, post);
+  vec3 wood = vec3(0.16, 0.08, 0.04) * (0.7 + 0.5 * vfbm(vec2(q.x * 30.0, q.y * 4.0), 3));
+  wood += vec3(1.0, 0.45, 0.15) * 0.25 * ss(-0.01, 0.0, fr) * ss(-0.5, 0.5, q.x);
+  col = mix(col, wood, ss(px, -px, fr));
+  return col;
+}
+vec3 shade(vec2 p) {
+  // fire, out of focus: soft discs of orange and red, flickering, filling the background
+  vec3 col = vec3(0.03, 0.01, 0.008);
+  for (int i = 0; i < 26; i++) {
+    float fi = float(i);
+    vec2 c = vec2(-600.0 + 1200.0 * hash11(fi), -200.0 + 1200.0 * hash11(fi + 3.0));
+    c.y += 60.0 * sin(T * (0.6 + hash11(fi + 7.0)) + fi);
+    float r = 120.0 + 180.0 * hash11(fi + 5.0);
+    float fl = 0.6 + 0.4 * sin(T * (3.0 + 4.0 * hash11(fi + 9.0)) + fi * 2.0);
+    float disc = ss(r, r * 0.85, length(p - c));
+    col += mix(vec3(0.6, 0.12, 0.03), vec3(1.0, 0.5, 0.15), hash11(fi + 11.0)) * 0.22 * disc * fl;
+  }
+  col += vec3(0.5, 0.12, 0.03) * 0.5 * vfbm(vec2(p.x * 0.002, p.y * 0.002 - T * 0.3), 4) * ss(-400.0, 600.0, p.y);
+  // the camera comes in on the glass over «وما هم عنها»
+  float zoom = mix(1.0, 1.25, ease_(ss(0.0, WS[2] + 0.3, L)));
+  vec2 c0 = vec2(0.0, 390.0);
+  float S = 295.0 * zoom;
+  // the turn at «بغائبين»
+  float t0 = WS[3] - 0.05, t1 = WS[3] + 0.6;
+  float turn = ease_(ss(t0, t1, L));
+  float drainRate = 0.11;
+  float aTopPre = 0.75 - drainRate * clamp(L, 0.0, t0);
+  float aTop, aBot, run;
+  float ang = 3.14159 * turn;
+  if (L < t1) {
+    aTop = aTopPre; aBot = 0.93 - aTopPre - 0.05 + 0.0; aBot = 1.0 - aTop - 0.12; run = 1.0 - ss(t0, t0 + 0.15, L);
+  } else {
+    // turned: what lay below is now above and runs down again
+    ang = 0.0;
+    float a0 = 1.0 - aTopPre - 0.12;
+    aTop = a0 - drainRate * (L - t1); aBot = 1.0 - aTop - 0.12; run = ss(t1, t1 + 0.1, L);
+  }
+  vec2 q = rot2(-ang) * ((p - c0) / S);
+  float px = 1.0 / S;
+  if (abs(q.x) < 0.6 && abs(q.y) < 1.15) col = glass(q, col, aTop, max(aBot, 0.0), run, px);
+  // contact shadow / table edge
+  float table = ss(c0.y - 1.15 * S + 4.0, c0.y - 1.15 * S - 4.0, p.y);
+  col = mix(col, vec3(0.035, 0.02, 0.015) + vec3(0.35, 0.1, 0.03) * 0.25 * vfbm(p * vec2(0.004, 0.05), 3), table);
+  col *= mix(1.0, 0.5, ss(80.0, -350.0, p.y) * ss(-750.0, -300.0, p.y));
+  return col;
+}` };
