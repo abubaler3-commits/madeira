@@ -2792,3 +2792,215 @@ vec3 shade(vec2 p) {
   col *= mix(1.0, 0.5, ss(80.0, -350.0, p.y) * ss(-750.0, -300.0, p.y));
   return col;
 }` };
+
+// 5 — علمت نفس ما قدمت وأخرت. A ploughed field in grey morning mist, low over the furrows. At «قدمت» seedlings rise out
+// of the furrows ahead in a wave running away from us: what was sent ahead. At «وأخرت» the camera turns to look back, and
+// the furrows behind rise green too: what was left behind. Every row known.
+P.s5 = { note: 'cinematic (new style): a single line of footprints across a salt flat at dawn; prints ahead kindle at قدمت, the camera draws back and the prints behind kindle at وأخرت', glsl: CINE_HEAD + /* glsl */ `
+float FA, FB;
+float printD(vec2 xz, out float litK) {
+  float i = floor(xz.y / 0.72);
+  float zc = (i + 0.5) * 0.72;
+  float side = mod(i, 2.0) < 0.5 ? -1.0 : 1.0;
+  vec2 c = vec2(0.13 * side + 0.02 * (hash11(i) - 0.5), zc);
+  vec2 q = xz - c; q = rot2(0.08 * side) * q;
+  float sole = length(q / vec2(0.048, 0.115) - vec2(0.0, 0.1)) ;
+  float heel = length((q - vec2(0.0, -0.075)) / vec2(0.042, 0.05));
+  float e = min(sole, heel);
+  float zr = zc;
+  litK = zr > 0.0 ? ss(zr - 0.2, zr + 0.6, FA) : ss(-zr - 0.2, -zr + 0.6, FB);
+  return ss(1.05, 0.7, e);
+}
+vec3 sky5(vec3 rd) {
+  float y = rd.y;
+  vec3 c = mix(vec3(0.95, 0.72, 0.55), vec3(0.55, 0.6, 0.75), ss(0.0, 0.25, y));
+  c = mix(c, vec3(0.2, 0.27, 0.45), ss(0.2, 0.7, y));
+  c += vec3(1.0, 0.75, 0.45) * 0.5 * exp(-length(rd.xz - vec2(-0.25, 0.97)) * 6.0) * ss(0.15, -0.02, y);
+  return c;
+}
+vec3 shade(vec2 p) {
+  FA = 34.0 * ease_(ss(WS[3] - 0.15, WS[4] - 0.2, L));
+  FB = 14.0 * ease_(ss(WS[4] - 0.1, D, L));
+  float B = ease_(ss(WS[4] - 0.4, D, L));
+  vec3 ro = vec3(0.26, 0.85 + 1.6 * B, -0.4 - 5.0 * B);
+  vec3 fw = vec3(-0.08, -0.2 - 0.16 * B, 1.0);
+  vec3 rd = camRay(p - vec2(0.0, 250.0), fw, 0.0, 0.85);
+  vec3 col = sky5(rd);
+  if (rd.y < 0.0) {
+    float t = -ro.y / rd.y;
+    vec2 xz = ro.xz + rd.xz * t;
+    float px = t * 0.0012;
+    // salt crust: polygonal ridges
+    vec2 g = xz * 1.3, gi = floor(g), gf = fract(g);
+    float d1 = 9.0, d2 = 9.0;
+    for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
+      vec2 o = vec2(float(i), float(j)); vec2 r = o + hash22(gi + o) - gf; float d = dot(r, r);
+      if (d < d1) { d2 = d1; d1 = d; } else if (d < d2) d2 = d;
+    }
+    float edge = sqrt(d2) - sqrt(d1);
+    float ridge = ss(0.045 + px * 12.0, 0.0, edge);
+    float tex = vfbm(xz * 6.0, 3);
+    vec3 salt = vec3(0.5, 0.45, 0.41) * (0.8 + 0.3 * tex);
+    salt = mix(salt, vec3(0.85, 0.8, 0.74), ridge * 0.8);
+    salt *= 1.0 - 0.25 * ss(0.3, 0.0, edge) * (1.0 - ridge);
+    // footprints: a dent, its far rim catching the low sun, a film of water mirroring the sky, and light kindled in it
+    float lk; float dp = printD(xz, lk);
+    float e = 0.01; float lk2;
+    float dz = printD(xz + vec2(0.0, e), lk2) - printD(xz - vec2(0.0, e), lk2);
+    float dx = printD(xz + vec2(e, 0.0), lk2) - printD(xz - vec2(e, 0.0), lk2);
+    float slope = (dz * 0.97 - dx * 0.25) / (2.0 * e) * 0.04;
+    salt *= 1.0 - 0.45 * dp + clamp(slope, -0.6, 0.6) * 0.9;
+    vec3 rr = reflect(rd, vec3(0.0, 1.0, 0.0));
+    salt = mix(salt, sky5(rr) * 0.8, dp * 0.55);
+    salt += vec3(1.0, 0.7, 0.35) * 1.4 * dp * lk;
+    salt += vec3(1.0, 0.72, 0.4) * 0.12 * lk * ss(1.0, 0.0, length(fract(xz / vec2(9.0, 0.72)) - 0.5)) * 0.0;
+    vec3 haze = sky5(normalize(vec3(rd.x, 0.02, rd.z)));
+    col = mix(salt * vec3(1.0, 0.92, 0.85), haze, 1.0 - exp(-t / 45.0));
+  }
+  col *= 0.72;
+  col *= mix(1.0, 0.5, ss(80.0, -350.0, p.y) * ss(-750.0, -300.0, p.y));
+  return col;
+}` };
+
+// 6 — يا أيها الإنسان ما غرك بربك الكريم (… ما غرك يا ابن آدم بربك الكريم أي العظيم حتى أقدمت على معصيته). Blue hour over a
+// wide valley. Close before us drifts a soap bubble, its skin swirling with colour, the whole world mirrored small in it:
+// what deceives. At «غرك» its colours flare; at «الكريم» it bursts into a fine spray, and the vast quiet valley remains.
+P.s6 = { note: 'cinematic (new style): an iridescent soap bubble drifts before a vast valley at blue hour; it bursts at الكريم', glsl: CINE_HEAD + /* glsl */ `
+vec3 valley(vec2 p) {
+  float el = (p.y - 260.0) / 900.0;
+  vec3 c = mix(vec3(0.55, 0.45, 0.5), vec3(0.1, 0.16, 0.32), ss(0.0, 0.7, el));
+  c = mix(c, vec3(0.03, 0.05, 0.12), ss(0.6, 1.2, el));
+  c += vec3(1.0, 0.95, 0.9) * skyStars(normalize(vec3(p / 1400.0, 1.0)), 0.0005) * ss(0.4, 0.9, el) * 0.6;
+  // ridges stepping away, each paler
+  for (int k = 0; k < 4; k++) {
+    float fk = float(k);
+    float y = 300.0 - 110.0 * fk + 90.0 * (vfbm(vec2(p.x * 0.0014 + fk * 3.0, fk), 4) - 0.4) * (1.0 + fk * 0.5);
+    float m = ss(y + 1.0, y - 1.0, p.y);
+    vec3 rc = mix(vec3(0.28, 0.3, 0.42), vec3(0.04, 0.05, 0.09), fk / 3.0);
+    c = mix(c, rc, m);
+  }
+  // a river glinting far below
+  float rv = abs(p.x - 120.0 * sin(p.y * 0.004) - 60.0) - 10.0 * ss(-50.0, -700.0, p.y);
+  c += vec3(0.5, 0.5, 0.6) * 0.25 * ss(4.0, 0.0, rv) * ss(-0.0, -60.0, p.y - 0.0) * ss(-800.0, -100.0, p.y);
+  return c;
+}
+vec3 shade(vec2 p) {
+  float flare = ss(WS[4] - 0.1, WS[4] + 0.4, L) * (1.0 - ss(WS[6] - 0.05, WS[6] + 0.05, L));
+  float pop = L - WS[6] - 0.05;
+  vec3 col = valley(p);
+  vec2 bc = vec2(-30.0 + 40.0 * sin(L * 0.6), 470.0 + 30.0 * sin(L * 0.9));
+  float R = 230.0 + 15.0 * sin(L * 1.3) + 25.0 * flare;
+  vec2 v = (p - bc) / R;
+  float r = length(v);
+  if (pop < 0.0) {
+    // the bubble: thin-film colour from thickness swirls, rim brighter, the valley mirrored inside, two window highlights
+    float z = sqrt(max(1.0 - r * r, 0.0));
+    float thick = 0.5 + 0.5 * vfbm(v * 2.0 + vec2(T * 0.2, -T * 0.15) + 3.0 * vec2(sin(L * 0.7), cos(L * 0.5)) * 0.2, 4) + 0.6 * (1.0 - z) + 0.3 * v.y;
+    vec3 film = 0.5 + 0.5 * cos(6.2832 * (thick * (2.2 + 1.5 * flare) + vec3(0.0, 0.33, 0.67)));
+    float fres = 0.04 + 0.96 * pow(1.0 - z, 4.0);
+    vec3 refl = valley(bc - v * R * 1.8 * vec2(1.0, -1.0) * 0.6 + vec2(0.0, 200.0));
+    float a = clamp(fres * 0.9 + 0.08, 0.0, 1.0) * ss(1.0, 0.985, r);
+    col = mix(col, col * 0.9 + film * refl * 1.6 + film * 0.06 * (1.0 + 2.0 * flare), a);
+    col += vec3(1.0, 0.95, 0.9) * (exp(-length(v - vec2(-0.42, 0.45)) * 14.0) * 1.2 + exp(-length(v - vec2(0.35, -0.4)) * 25.0) * 0.4) * ss(1.0, 0.98, r);
+  } else {
+    // the burst: the film flies off as a fine spray of droplets, fading
+    for (int i = 0; i < 60; i++) {
+      float fi = float(i);
+      float ang = fi * 2.3999 + hash11(fi) * 0.4;
+      float rr = 1.0 + pop * (2.0 + 2.5 * hash11(fi * 3.0));
+      vec2 dp = bc + vec2(cos(ang), sin(ang)) * rr * R + vec2(0.0, -400.0 * pop * pop);
+      float d = length(p - dp);
+      col += vec3(0.8, 0.85, 1.0) * exp(-d * d / 6.0) * exp(-pop * 2.5) * 0.9;
+    }
+    col += vec3(0.6, 0.7, 0.9) * 0.3 * exp(-pop * 10.0) * ss(1.3, 0.9, r) * ss(0.6, 1.0, r);
+  }
+  col *= 0.95;
+  col *= mix(1.0, 0.5, ss(80.0, -350.0, p.y) * ss(-750.0, -300.0, p.y));
+  return col;
+}` };
+
+// 7 — الذي خلقك فسواك فعدلك (أي جعلك سوياً مستقيماً معتدل القامة منتصبها، في أحسن الهيئات والأشكال). A nautilus shell cut in
+// half, in darkness, its pearl lit by a soft raking light. At «خلقك» its chambers are laid down one by one along the
+// spiral; at «فسواك» each wall settles into true proportion; at «فعدلك» the shell turns upright and the light runs over it.
+P.s7 = { note: 'cinematic (new style): a halved nautilus; chambers form along the spiral, then it turns upright in the light', glsl: CINE_HEAD + /* glsl */ `
+const float BB = 0.17703;   // growth per radian: r = a e^{b θ}, one turn ×3.03
+vec3 shade(vec2 p) {
+  float build = ease_(ss(WS[1] - 0.1, WS[2] + 0.1, L));
+  float settle = ease_(ss(WS[2] - 0.05, WS[3], L));
+  float upright = ease_(ss(WS[3] - 0.1, D, L));
+  vec2 c0 = vec2(0.0, 380.0);
+  vec2 q = rot2(mix(-0.7, 0.0, upright)) * (p - c0) / (1.0 + 0.04 * L);
+  float r = length(q), th = atan(q.y, q.x);
+  vec3 col = vec3(0.012, 0.011, 0.012) + vec3(0.04, 0.035, 0.03) * exp(-length(p - c0) / 700.0);
+  // which whorl: the outer wall radius at this angle
+  float a = 12.0;
+  float n = floor((log(max(r, 1.0) / a) / BB - th) / 6.2832);
+  float th1 = th + 6.2832 * n, th2 = th1 + 6.2832;
+  float r1 = a * exp(BB * th1), r2 = a * exp(BB * th2);
+  float u = (r - r1) / max(r2 - r1, 1e-3);           // 0 at the inner whorl's wall, 1 at the outer
+  float thTot = th2;                                    // angle along the spiral of the outer wall
+  float thMax = mix(2.0, 6.2832 * 3.3, build);          // how far the shell has grown
+  if (r < 360.0 && thTot < thMax + 0.3 && r2 > 0.0) {
+    // the septa: chamber walls every 0.42 rad of growth, curved back toward the centre
+    float sAng = (thTot - 0.25 * u * mix(1.6, 1.0, settle)) / 0.42;
+    float sf = abs(fract(sAng) - 0.5) * 0.42 * r;
+    float septum = ss(3.0, 1.0, sf) * step(thTot, thMax - 0.42);
+    float wall = ss(0.06, 0.0, u) + ss(0.94, 1.0, u);
+    float inside = 1.0 - max(septum, wall);
+    // nacre: a pearl sheen shifting with angle and the light
+    float lA = mix(-1.2, 1.8, upright) + 0.3 * sin(L);
+    float sheen = 0.5 + 0.5 * cos(th * 2.0 - lA + u * 2.0);
+    vec3 pearl = mix(vec3(0.75, 0.7, 0.62), vec3(0.95, 0.9, 0.85), sheen);
+    pearl += (0.5 + 0.5 * cos(6.2832 * (u * 1.5 + th * 0.3 + vec3(0.0, 0.33, 0.67)))) * 0.12 * sheen;
+    vec3 chamber = mix(vec3(0.04, 0.035, 0.03), vec3(0.22, 0.18, 0.14), ss(0.0, 1.0, u)) * (0.4 + 0.6 * sheen);
+    vec3 cc = mix(pearl * (0.6 + 0.6 * sheen), chamber, inside);
+    // the outermost whorl's outside: warm striped shell, only the last turn
+    float outerTurn = step(thMax - 6.2832, thTot);
+    float grown = ss(thMax + 0.3, thMax, thTot);
+    cc *= 0.35 + 0.65 * ss(-1.0, 1.0, cos(th - lA));
+    col = mix(col, cc, grown * ss(361.0, 358.0, r));
+    // the open mouth at the growing edge glows faintly while it is being built
+    col += vec3(1.0, 0.8, 0.6) * 0.3 * exp(-abs(thTot - thMax) * 4.0) * (1.0 - settle) * build * ss(0.0, 0.3, u);
+  }
+  col *= 0.9;
+  col *= mix(1.0, 0.5, ss(80.0, -350.0, p.y) * ss(-750.0, -300.0, p.y));
+  return col;
+}` };
+
+// 8 — في أي صورة ما شاء ركبك (قال مجاهد: في أي شبه أب أو أم أو خال أو عم … يخلقه على شكل حسن مستقيم معتدل تام). Macro: the
+// fine ridges of a fingertip's print, pressed in light on dark glass, raking warm light across them. With «صورة», «شاء» and
+// «ركبك» the pattern changes: an arch, a loop, a whorl; every one a form of its own, assembled as He willed.
+P.s8 = { note: 'cinematic (new style): macro of fingerprint ridges in raking light; it becomes an arch, a loop, a whorl on the words', glsl: CINE_HEAD + /* glsl */ `
+float phaseOf(vec2 q, int k) {
+  if (k == 0) { return q.y * 1.0 + 0.35 * q.y * 0.0 + 60.0 * exp(-q.x * q.x / 30000.0) * ss(-260.0, 120.0, q.y) * 0.0 + 0.0015 * q.x * q.x * ss(200.0, -200.0, q.y) * 0.0 + 70.0 * exp(-q.x * q.x / 40000.0); }
+  if (k == 1) { vec2 c = q - vec2(-40.0, 30.0); return length(c * vec2(1.0, 1.5)) + 0.4 * c.x + 50.0 * ss(-50.0, 150.0, -c.x) * ss(60.0, -60.0, c.y); }
+  vec2 c = q - vec2(10.0, 20.0); return length(c * vec2(1.0, 1.25)) + 6.0 * atan(c.y, c.x) / 6.2832 * 14.0;
+}
+vec3 shade(vec2 p) {
+  float m1 = ss(WS[2] - 0.15, WS[2] + 0.35, L), m2 = ss(WS[4] - 0.15, WS[4] + 0.35, L), m3 = ss(WS[5] - 0.15, WS[5] + 0.35, L);
+  vec2 q = (p - vec2(0.0, 380.0)) / (1.05 - 0.02 * L);
+  q += 6.0 * vec2(vfbm(q * 0.01, 3), vfbm(q * 0.01 + 4.0, 3));
+  float ph0 = q.y * 0.6 + 70.0 * exp(-q.x * q.x / 40000.0) * 0.0 + 80.0 * exp(-q.x * q.x / 60000.0);
+  float ph = mix(ph0, phaseOf(q, 0), 0.0);
+  ph = mix(q.y + 90.0 * exp(-q.x * q.x / 50000.0), phaseOf(q, 1), m2 * (1.0 - m3));
+  ph = mix(ph, phaseOf(q, 2), m3);
+  ph = mix(q.y * 0.9 + 0.001 * q.x * q.x, ph, m1);
+  float per = 13.0;
+  float ridge = 0.5 + 0.5 * cos(ph / per * 6.2832);
+  // breaks and pores in the ridges, as in a real print
+  float br = ss(0.25, 0.35, vfbm(q * 0.05, 3));
+  ridge *= 0.75 + 0.25 * br;
+  ridge *= 1.0 - 0.6 * ss(0.92, 0.97, vn(q * 0.12));
+  // the print's outline: an oval fading at its edges
+  float ov = length((p - vec2(0.0, 380.0)) / vec2(360.0, 470.0));
+  float pm = ss(1.0, 0.75, ov + 0.06 * (vfbm(p * 0.01, 3) - 0.5));
+  // raking light: shade the ridge relief by its slope toward the light
+  float dr = cos((ph + 1.5) / per * 6.2832) - cos((ph - 1.5) / per * 6.2832);
+  float lit = 0.5 + 0.5 * dr;
+  vec3 ink = vec3(1.0, 0.72, 0.42) * (0.15 + 0.85 * lit) * ridge;
+  vec3 col = vec3(0.01, 0.012, 0.015);
+  col += ink * pm * 0.55;
+  col += vec3(1.0, 0.75, 0.45) * 0.06 * exp(-length(p - vec2(-500.0, 900.0)) / 700.0);
+  col *= mix(1.0, 0.5, ss(80.0, -350.0, p.y) * ss(-750.0, -300.0, p.y));
+  return col;
+}` };
