@@ -16,6 +16,31 @@ float warpA(float a1, int w1, float a2, int w2) {
   float lb = l2 >= 0.0 ? l2 : (l1 >= 0.0 ? l1 : 0.0), ab = l2 >= 0.0 ? a2 : (l1 >= 0.0 ? a1 : 0.0);
   return clamp(ab + (1.0 - ab) * (L - lb) / max(D - lb, 1e-3), 0.0, 1.0);
 }
+// ── people: a modest, faceless robed figure as a 2D distance field. q is in units of the figure's height,
+// feet at y=0, crown at y=1, x centred. walk: stride phase; bow: 0 upright .. 1 head bowed; arm: 0 down .. 1 raised forward
+float robeSD(vec2 q, float walk, float bow, float arm) {
+  float sw = 0.016 * sin(walk);
+  float y = q.y;
+  vec2 hc = vec2(0.035 * bow + 0.3 * sw, 0.925 - 0.05 * bow);
+  float head = length((q - hc) / vec2(0.052, 0.068)) * 0.052 - 0.052;
+  float cx = sw * (1.0 - y) + 0.03 * bow * ss(0.6, 0.85, y);
+  // profile: hem wide, a slight cinch at the waist, square shoulders, then a quick fall to the neck
+  float hw = mix(0.15, 0.112, ss(0.0, 0.48, y)) + 0.018 * ss(0.5, 0.72, y);
+  hw = mix(hw, 0.032, ss(0.785, 0.86, y));
+  // the hem swings with the stride: one side forward
+  hw += 0.012 * sin(walk) * ss(0.3, 0.0, y) * sign(q.x - cx);
+  float body = max(abs(q.x - cx) - hw, max(-y, y - 0.88)) * 0.8;
+  // sleeves: the arms hang a little apart from the body, a hand's gap at the waist
+  vec2 aq = vec2(abs(q.x - cx), y);
+  float sleeve = length(max(abs(aq - vec2(0.142, 0.62)) - vec2(0.008, 0.15), 0.0)) - 0.024 - 0.008 * ss(0.5, 0.75, y);
+  float d = min(min(body, sleeve), head);
+  if (arm > 0.0) {
+    vec2 sh = vec2(cx + 0.11, 0.77), hd = sh + vec2(0.30, -0.18 + 0.32 * arm) * arm;
+    vec2 pa = q - sh, ba = hd - sh; float h = clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0);
+    d = min(d, length(pa - ba * h) - 0.032);
+  }
+  return d;
+}
 float AW_;
 // camera ray for screen point p (logical px, centre origin, y up)
 vec3 camRay(vec2 p, vec3 fw, float roll, float fovY) {
@@ -1427,137 +1452,156 @@ vec3 shade(vec2 p) {
   return col;
 }` };
 
-// 13 — إن الأبرار لفي نعيم. A garden in soft, sourceless light: a long still pool between clipped hedges and rows
-// of cypress, small fountains along its axis, and at the far end a tall pointed arch glowing from within.
-// The camera glides gently along the water. Calm, abundant, unhurried.
-P.s13 = { note: 'cinematic: a long garden pool between cypresses, fountains, a glowing arch at the end', glsl: CINE_HEAD + /* glsl */ `
-const float WZ = 58.0;
-float archSD(vec2 q, float w, float spring, float top) {
-  float R = (w * w + (top - spring) * (top - spring)) / (2.0 * w);
-  float upper = max(length(q - vec2(w - R, spring)) - R, length(q - vec2(R - w, spring)) - R);
-  float rect = max(abs(q.x) - w, -q.y);
-  return q.y > spring ? max(upper, -q.y) : rect;
+// 13 — إن الأبرار لفي نعيم (يخبر تعالى عما يصير الأبرار إليه من النعيم، وهم الذين أطاعوا الله). A soft golden morning.
+// At «إن» the light opens; at «الأبرار» a company in white, seen from behind, faceless, walks along a stream toward a
+// garden; at «لفي» they come in among its first trees; at «نعيم» the garden opens fully round them: trees in fruit and
+// blossom, the stream bright, the meadow in flower, the air full of light.
+P.s13 = { note: 'cinematic: a company in white walks from behind into a garden that blooms fully at نعيم', glsl: CINE_HEAD + /* glsl */ `
+const float F = 1983.0, HC = 1.6, HY = 520.0;
+float BLOOM, CAMZ;
+// a palm and a round fruit tree as 2D fields in metres (base at 0)
+float palmSD(vec2 q, float h, float s) {
+  float lean = 0.12 * sin(s * 6.0);
+  float tr = abs(q.x - lean * q.y * q.y / h) - mix(0.22, 0.12, q.y / h);
+  tr = max(tr, max(-q.y, q.y - h));
+  float fr = 1e5;
+  vec2 c = vec2(lean * h, h);
+  for (int k = 0; k < 7; k++) {
+    float a = 0.35 + float(k) * 0.4 + 0.2 * sin(s * 9.0 + float(k)) + 0.05 * sin(T * 1.3 + float(k));
+    vec2 dir = vec2(cos(a + 3.1416 * 0.0), sin(a)); dir.x = k < 4 ? cos(a) : -cos(a - 1.4); dir.y = abs(sin(a)) * 0.6 - 0.25 * float(k > 3);
+    dir = normalize(dir);
+    vec2 pa = q - c; float hh = clamp(dot(pa, dir) / 3.2, 0.0, 1.0);
+    vec2 pt = c + dir * 3.2 * hh - vec2(0.0, 0.9 * hh * hh);
+    fr = min(fr, length(q - pt) - 0.22 * (1.0 - hh));
+  }
+  return min(tr, fr);
 }
-vec3 skyG(vec3 rd) {
-  float el = max(rd.y, 0.0);
-  vec3 c = mix(vec3(1.0, 0.82, 0.64), vec3(0.55, 0.66, 0.85), pow(ss(0.0, 0.5, el), 0.7));
-  c = mix(c, vec3(0.32, 0.42, 0.66), ss(0.3, 1.0, el));
-  return c * 0.75;
-}
-float boxT(vec3 ro, vec3 rd, vec3 bmin, vec3 bmax, out vec3 n) {
-  vec3 inv = 1.0 / rd; vec3 t0 = (bmin - ro) * inv, t1 = (bmax - ro) * inv;
-  vec3 tn = min(t0, t1), tf = max(t0, t1);
-  float a = max(max(tn.x, tn.y), tn.z), b = min(min(tf.x, tf.y), tf.z);
-  if (a > b || b < 0.0 || a < 0.0) return 1e9;
-  n = a == tn.x ? vec3(-sign(rd.x), 0.0, 0.0) : (a == tn.y ? vec3(0.0, -sign(rd.y), 0.0) : vec3(0.0, 0.0, -sign(rd.z)));
-  return a;
-}
-// trace the garden without the pool surface (used for reflections and for everything above the water)
-vec3 scene(vec3 ro, vec3 rd, out float tOut) {
-  float tb = 1e9; vec3 col = skyG(rd); vec3 n;
-  // ground/walk
-  float tg = rd.y < 0.0 ? (ro.y - 0.0) / -rd.y : 1e9;
-  // end wall with the iwan
-  float tw = rd.z > 0.0 ? (WZ - ro.z) / rd.z : 1e9;
-  vec3 ww = ro + rd * tw;
-  if (tw < tb && abs(ww.x) < 16.0 && ww.y > 0.0 && ww.y < 15.0 + 1.5 * step(abs(ww.x), 5.5)) {
-    tb = tw;
-    float a = archSD(vec2(ww.x, ww.y), 3.2, 7.0, 11.5);
-    float a2 = archSD(vec2(abs(ww.x) - 9.5, ww.y), 1.6, 4.5, 6.8);
-    vec3 stone = vec3(0.78, 0.66, 0.52) * (0.9 + 0.1 * vfbm(ww.xy * 3.0, 3));
-    // a band of tile ornament around the arch
-    float frame = ss(0.6, 0.5, abs(max(abs(ww.x) - 4.4, -(ww.y - 0.0)) ) ) * step(ww.y, 13.0);
-    stone = mix(stone, vec3(0.2, 0.36, 0.42), 0.35 * ss(0.3, 0.0, abs(a + 0.7)) );
-    col = stone * 0.85;
-    col *= 0.85 + 0.15 * ss(0.0, -0.2, a2);
-    float inside = ss(0.03, -0.03, a);
-    col = mix(col, vec3(1.25, 1.12, 0.92) * (0.9 + 0.2 * ss(11.0, 2.0, ww.y)) * (0.75 + 0.45 * wOn(3)), inside);
-    col = mix(col, vec3(0.55, 0.5, 0.45), ss(0.03, -0.03, a2) * 0.6);
-    // the glow from within spilling onto the facade
-    col += vec3(0.4, 0.33, 0.24) * exp(-max(a, 0.0) / 1.2) * (1.0 - inside) * 0.5;
-  }
-  // hedges
-  for (int s = 0; s < 2; s++) {
-    float sg = s == 0 ? -1.0 : 1.0;
-    float tH = boxT(ro, rd, vec3(sg > 0.0 ? 2.6 : -3.6, 0.0, 2.0), vec3(sg > 0.0 ? 3.6 : -2.6, 0.9, 54.0), n);
-    if (tH < tb) {
-      tb = tH; vec3 w = ro + rd * tH;
-      float leaf = vfbm(vec2(w.z * 6.0 + w.x * 6.0, w.y * 6.0), 4);
-      col = vec3(0.1, 0.2, 0.09) * (0.5 + 0.8 * leaf) * (0.6 + 0.5 * max(n.y, 0.0) + 0.2 * max(-n.x * sg, 0.0));
-    }
-  }
-  // cypresses: tall ellipsoids in two rows
-  for (int i = 0; i < 18; i++) {
-    float fi = float(i), sg = mod(fi, 2.0) < 0.5 ? -1.0 : 1.0;
-    vec3 c = vec3(sg * 5.6, 3.6, 5.0 + floor(fi * 0.5) * 5.6);
-    vec3 rad = vec3(0.55, 3.8, 0.55);
-    vec3 oc = (ro - c) / rad, d = rd / rad;
-    float b = dot(oc, d), a = dot(d, d), cc = dot(oc, oc) - 1.0, h = b * b - a * cc;
-    if (h > 0.0) {
-      float t = (-b - sqrt(h)) / a;
-      if (t > 0.0 && t < tb) {
-        tb = t; vec3 w = ro + rd * t; vec3 nn = normalize((w - c) / (rad * rad));
-        float leaf = vfbm(vec2(atan(nn.z, nn.x) * 3.0, w.y * 3.0) + fi, 4);
-        col = vec3(0.05, 0.12, 0.06) * (0.4 + 0.9 * leaf) * (0.55 + 0.45 * (nn.y * 0.5 + 0.5)) + vec3(0.25, 0.18, 0.1) * pow(max(dot(nn, normalize(vec3(0.0, 0.3, 1.0))), 0.0), 3.0) * 0.12;
-      }
-    }
-  }
-  if (tg < tb) {
-    tb = tg; vec3 w = ro + rd * tg;
-    // pale stone paving with joints; lawn beyond the hedges
-    vec2 g = fract(w.xz / vec2(0.9, 0.9)); float joint = ss(0.02, 0.05, min(min(g.x, 1.0 - g.x), min(g.y, 1.0 - g.y)));
-    vec3 pave = vec3(0.74, 0.66, 0.56) * (0.85 + 0.15 * vfbm(w.xz * 2.0, 3)) * (0.75 + 0.25 * joint);
-    vec3 lawn = vec3(0.12, 0.22, 0.08) * (0.6 + 0.6 * vfbm(w.xz * 3.0, 4));
-    col = abs(w.x) > 3.6 ? lawn : pave;
-    col *= 0.75;
-  }
-  // aerial haze toward the arch
-  col = mix(col, skyG(vec3(rd.x, 0.05, rd.z)), (1.0 - exp(-tb / 120.0)) * 0.6);
-  tOut = tb;
-  return col;
+float roundTreeSD(vec2 q, float h, float s) {
+  float tr = max(abs(q.x) - 0.18, max(-q.y, q.y - h * 0.6));
+  vec2 c = vec2(0.0, h * 0.68);
+  float cr = length((q - c) / vec2(1.25, 1.0)) * 0.95 - h * 0.34 + (0.6 * (vfbm(q * 1.6 + s * 10.0, 4) - 0.5) + 0.25 * (vn(q * 7.0 + s) - 0.5)) * h * 0.3;
+  return min(tr, cr);
 }
 vec3 shade(vec2 p) {
-  vec3 ro = vec3(0.0, 2.3, -4.0 + 7.0 * ease_(A));
-  vec3 fw = vec3(0.0, -0.07, 1.0);
-  vec3 rd = camRay(p, fw, 0.0, 0.9);
-  float tS; vec3 col = scene(ro, rd, tS);
-  // the pool: |x| < 1.6, from z = 3 to 52, surface a little below the paving
-  float tp = rd.y < 0.0 ? (ro.y + 0.05) / -rd.y : 1e9;
-  vec3 wp = ro + rd * tp;
-  if (tp < tS + 0.5 && abs(wp.x) < 1.6 && wp.z > 3.0 && wp.z < 52.0) {
-    vec2 rip = vec2(vn(wp.xz * 3.0 + T * 0.6) - 0.5, vn(wp.xz * 3.0 - T * 0.5 + 7.0) - 0.5) * 0.04;
-    // fountain rings disturb the water near each jet
-    for (int k = 0; k < 6; k++) {
-      vec2 fc = vec2(0.0, 8.0 + float(k) * 7.5); float r = length(wp.xz - fc);
-      rip += normalize(wp.xz - fc + 0.001) * sin(r * 24.0 - T * 9.0) * exp(-r * 1.6) * 0.05;
-    }
-    vec3 n = normalize(vec3(rip.x, 1.0, rip.y));
-    vec3 rr = reflect(rd, n); float tR;
-    vec3 refl = scene(wp + n * 0.01, rr, tR);
-    float fr = 0.04 + 0.96 * pow(1.0 - max(dot(-rd, n), 0.0), 5.0);
-    vec3 deep = vec3(0.04, 0.1, 0.12);
-    col = mix(deep, refl, clamp(fr * 1.8 + 0.25, 0.0, 1.0));
-    // the stone lip of the pool
-    col *= ss(1.6, 1.5, abs(wp.x)) * 0.25 + 0.75;
+  float open = ss(WS[0] - 0.1, WS[0] + 0.6, L);
+  float walk = ss(WS[1] - 0.2, WS[1] + 0.2, L);
+  BLOOM = ease_(ss(WS[3] - 0.15, WS[3] + 1.0, L));
+  CAMZ = 1.4 * L;
+  // sky: a soft golden morning, the sun hidden in haze straight ahead over the garden
+  float hy = (p.y - HY) / 440.0;
+  vec3 col = mix(vec3(1.0, 0.80, 0.52), vec3(0.22, 0.36, 0.58), ss(0.0, 0.9, hy));
+  float sg = length((p - vec2(0.0, HY + 60.0)) * vec2(1.0, 1.5));
+  col += vec3(1.0, 0.85, 0.6) * (0.5 * exp(-sg / 160.0) + 0.3 * exp(-sg / 600.0)) * (0.6 + 0.4 * BLOOM);
+  col *= 0.55 + 0.45 * open;
+  // light shafts from the sun through the trees, as the garden opens
+  float ang = atan(p.x, p.y - HY - 60.0);
+  col += vec3(1.0, 0.85, 0.6) * 0.08 * BLOOM * ss(0.5, 0.9, vfbm(vec2(ang * 9.0, T * 0.05), 3)) * ss(HY - 300.0, HY + 200.0, p.y) * ss(1200.0, 0.0, abs(p.x));
+  // far garden band on the horizon: a soft mass of trees
+  float band = HY + 40.0 + 70.0 * vfbm(vec2(p.x * 0.006, 1.0), 4) + 30.0 * ss(0.5, 0.0, abs(p.x) / 900.0);
+  if (p.y < band) col = mix(col, mix(vec3(0.45, 0.5, 0.36), vec3(0.75, 0.66, 0.45), ss(band - 60.0, band, p.y)) * (0.6 + 0.4 * open), ss(band, band - 2.0, p.y));
+  // ground: path and meadow in perspective; the stream down the middle
+  if (p.y < HY) {
+    float z = F * HC / (HY - p.y), X = p.x * z / F, Z = z + CAMZ;
+    vec3 g = mix(vec3(0.34, 0.42, 0.18), vec3(0.62, 0.6, 0.38), ss(40.0, 140.0, z));
+    g *= 0.8 + 0.3 * vfbm(vec2(X, Z) * 0.6, 3);
+    // flowers opening in the meadow at «نعيم»
+    vec2 fc = floor(vec2(X, Z) * 2.2); vec2 ff = fract(vec2(X, Z) * 2.2) - 0.5;
+    float fh = hash12(fc);
+    float fl = ss(0.18, 0.05, length(ff - (hash22(fc) - 0.5) * 0.6)) * step(0.55, fh) * BLOOM * ss(1.8, 3.0, abs(X)) * ss(60.0, 10.0, z);
+    vec3 fcol = fh > 0.85 ? vec3(1.0, 0.95, 0.85) : (fh > 0.7 ? vec3(1.0, 0.55, 0.6) : vec3(1.0, 0.82, 0.3));
+    g = mix(g, fcol * 0.9, fl);
+    float stream = ss(1.6, 1.4, abs(X + 0.2 * sin(Z * 0.08)));
+    // water: the sky mirrored, small ripples, sparkle under the sun
+    vec3 wcol = mix(vec3(1.0, 0.84, 0.6), vec3(0.5, 0.65, 0.8), ss(0.0, 0.5, (HY - p.y) / 600.0)) * 0.85;
+    float spk = pow(max(vn(vec2(X * 6.0, Z * 2.0 - T * 3.0)), 0.0), 18.0) * (0.5 + 1.5 * BLOOM);
+    wcol += vec3(1.0, 0.9, 0.7) * spk * ss(400.0, 0.0, abs(p.x));
+    g = mix(g, wcol, stream);
+    // stone path beside the stream for the walkers
+    float path = ss(0.3, 0.1, abs(abs(X) - 2.6) - 1.0) * (1.0 - stream);
+    g = mix(g, vec3(0.78, 0.7, 0.55) * (0.85 + 0.2 * vfbm(vec2(X, Z) * 3.0, 2)), path * 0.8);
+    g = mix(g, vec3(0.85, 0.75, 0.6), 1.0 - exp(-z / 180.0));
+    col = g * (0.55 + 0.45 * open) * (0.85 + 0.25 * BLOOM);
   }
-  // fountain jets: arcs of droplets lit by the sky
-  for (int k = 0; k < 6; k++) {
-    vec3 base = vec3(0.0, -0.05, 8.0 + float(k) * 7.5);
-    for (int j = 0; j < 14; j++) {
-      float fj = float(j);
-      float ph = fract(fj / 14.0 + T * 0.6 + float(k) * 0.37);
-      float ang = 6.2832 * hash11(fj + float(k) * 20.0);
-      vec3 v = vec3(0.12 * cos(ang), 1.0, 0.12 * sin(ang)) * 2.6;
-      float tt = ph * 0.55;
-      vec3 wp2 = base + v * tt + vec3(0.0, -4.9 * tt * tt, 0.0);
-      float dep; vec2 sp = projP(wp2, ro, fw, 0.9, dep);
-      if (dep < 0.3) continue;
-      float rad = max(0.035 / dep / tan(0.45) * 960.0, 1.0);
-      col += vec3(1.0, 0.97, 0.92) * 0.55 * exp(-dot(p - sp, p - sp) / (rad * rad)) * (1.0 - ph);
+  // trees in rows along both banks, far to near: palms and fruit trees. Fruit and blossom appear at «نعيم»
+  for (int k = 22; k >= 0; k--) {
+    float Zt = 6.0 + float(k) * 7.0 + 7.0 * floor(CAMZ / 7.0);
+    float z = Zt - CAMZ;
+    if (z < 2.5) continue;
+    float yb = HY - F * HC / z, sc = F / z;
+    for (int side = 0; side < 2; side++) {
+      float sgn = side == 0 ? -1.0 : 1.0;
+      float s = hash11(Zt * 1.3 + float(side) * 7.1);
+      float Xt = sgn * (6.5 + 2.5 * s);
+      vec2 q = vec2((p.x - Xt * sc) / sc, (p.y - yb) / sc);
+      if (abs(q.x) > 6.0 || q.y < -0.2 || q.y > 14.0) continue;
+      bool palm = s > 0.45;
+      float h = palm ? 8.0 + 3.0 * s : 5.0 + 2.0 * s;
+      // the garden begins at «لفي»: the near trees are already standing, the far ones grow in as we arrive
+      float d = palm ? palmSD(q, h, s) : roundTreeSD(q, h, s);
+      float aa = ss(1.2 / sc + 0.02, -0.02, d);
+      if (aa <= 0.0) continue;
+      float haze = 1.0 - exp(-z / 120.0);
+      vec3 tc = palm ? vec3(0.17, 0.24, 0.10) : vec3(0.20, 0.32, 0.12);
+      // backlit: a warm rim on the side toward the sun, translucent leaves
+      tc += vec3(0.9, 0.7, 0.35) * 0.35 * ss(-0.25 / 1.0, 0.0, d) * (0.5 + 0.5 * BLOOM);
+      tc *= (0.7 + 0.5 * vfbm(q * 3.0 + s * 5.0, 3)) * mix(1.15, 0.75, ss(-2.0, 2.0, q.x - (q.y - h * 0.68) * 0.4));
+      if (!palm) {
+        // fruit and blossom across the crown
+        vec2 fc = floor(q * 3.0), ff = fract(q * 3.0) - 0.5;
+        vec2 fo = ff - (hash22(fc + s) - 0.5) * 0.5;
+        float fr = ss(0.13, 0.08, length(fo)) * step(0.62, hash12(fc + s * 3.0)) * step(d, -0.15);
+        vec3 fcl = hash12(fc + 9.0) > 0.5 ? vec3(1.0, 0.55, 0.2) : vec3(1.0, 0.88, 0.85);
+        tc = mix(tc, fcl * (0.55 + 0.6 * ss(-0.1, 0.1, fo.y - fo.x)), fr * BLOOM);
+      } else {
+        // dates hanging under the crown
+        float dt = ss(0.5, 0.2, length((q - vec2(0.12 * h * 0.12, h - 0.7)) * vec2(1.0, 1.4))) * step(0.0, q.y - h + 1.2);
+        tc = mix(tc, vec3(0.85, 0.45, 0.15), dt * BLOOM * 0.9);
+      }
+      tc = mix(tc, vec3(0.9, 0.82, 0.62), haze);
+      col = mix(col, tc * (0.55 + 0.45 * open), aa);
     }
   }
-  col *= 0.8;
-  col *= mix(1.0, 0.45, ss(150.0, -250.0, p.y) * ss(-800.0, -350.0, p.y));
+  // the company, in white, seen from behind, walking on the paths toward the garden
+  if (walk > 0.0) {
+    for (int i = 0; i < 7; i++) {
+      float fi = float(7 - 1 - i);
+      float h = hash11(fi * 3.3);
+      float X0 = (mod(fi, 2.0) < 0.5 ? -1.0 : 1.0) * (2.2 + 0.9 * h);
+      float z0 = 9.0 + fi * 1.9 + 1.4 * h;
+      float zf = z0 - CAMZ + 1.15 * max(L - WS[1] + 0.2, 0.0) * walk;   // they walk a little faster than the camera
+      if (zf < 1.5) continue;
+      float sc = F / zf, yb = HY - F * HC / zf;
+      float ht = (1.7 + 0.12 * h) * sc;
+      vec2 q = vec2(p.x - X0 * sc, p.y - yb) / ht;
+      if (abs(q.x) > 0.5 || q.y < -0.05 || q.y > 1.05) continue;
+      float wp = (L - WS[1]) * 6.5 + h * 6.0;
+      // a soft contact shadow on the path
+      col *= 1.0 - 0.45 * walk * exp(-(q.x * q.x / 0.03 + q.y * q.y / 0.0006));
+      float d = robeSD(q, wp * walk, 0.0, 0.0);
+      float aa = ss(1.0 / ht, -1.0 / ht, d) * walk;
+      // white cloth against the light: soft, cool on the shadow side, a warm halo of rim light at the edges
+      vec3 rc = mix(vec3(0.80, 0.78, 0.74), vec3(0.78, 0.72, 0.62), step(0.6, h)) * (0.8 + 0.2 * ss(0.0, 1.0, q.y));
+      rc += vec3(1.0, 0.86, 0.6) * 0.55 * ss(-0.02, 0.0, d) * (0.6 + 0.4 * BLOOM);
+      rc *= 0.92 + 0.08 * sin(q.x * 40.0 + q.y * 6.0 + 2.0 * sin(q.y * 9.0)); // folds, soft
+      rc *= mix(1.1, 0.75, ss(-0.15, 0.15, q.x)); // light from the left, shade on the right
+      col = mix(col, rc * (0.6 + 0.4 * open), aa);
+    }
+  }
+  // light motes, petals in the air once the garden opens
+  for (int i = 0; i < 26; i++) {
+    float fi = float(i);
+    vec2 mp = vec2(-540.0 + 1080.0 * hash11(fi), -100.0 + 1000.0 * fract(hash11(fi + 2.0) + T * 0.015 * (0.4 + hash11(fi + 4.0))));
+    mp.x += 30.0 * sin(T * 0.7 + fi);
+    col += vec3(1.0, 0.85, 0.6) * 0.5 * BLOOM * exp(-dot(p - mp, p - mp) / (4.0 + 10.0 * hash11(fi + 6.0)));
+  }
+  // «نعيم»: the whole garden comes alive, from muted and still to full colour and warmth
+  float lum = dot(col, vec3(0.3, 0.55, 0.15));
+  col = mix(vec3(lum) * vec3(1.0, 0.97, 0.92), col, 0.45 + 0.55 * BLOOM) * (0.82 + 0.3 * BLOOM);
+  col = mix(col, col * col * 2.2, 0.25 * BLOOM);
+  // expose for the bloom: keep the sky below the glow threshold except the sun; deepen the top for the header
+  col *= 0.52;
+  col *= mix(1.0, 0.6, ss(650.0, 960.0, p.y));
+  col *= mix(1.0, 0.45, ss(80.0, -350.0, p.y) * ss(-750.0, -300.0, p.y));
   return col;
 }` };
 
