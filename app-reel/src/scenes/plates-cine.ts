@@ -449,7 +449,7 @@ const int NK = 8;
 float slopeY(vec2 xz) {
   // gullies running down the fall line, buttresses between them, ledges, scree grain
   float g = ridged(vec2(xz.x * 0.012, xz.y * 0.003) + 3.0, 5);
-  return SLOPE * (xz.y - Z0) + Y0 - 26.0 * g + 14.0 * (vfbm(xz * 0.01, 4) - 0.5) + 1.5 * vfbm(xz * 0.12, 3);
+  return SLOPE * (xz.y - Z0) + Y0 - 48.0 * g + 22.0 * (vfbm(xz * 0.01, 4) - 0.5) + 5.0 * ridged(xz * vec2(0.06, 0.02) + 9.0, 3) + 1.5 * vfbm(xz * 0.12, 3);
 }
 // lamp lighting time for arc fraction s (0 at our feet, 1 at the ridge); 0..1
 float lampOn(float s) {
@@ -469,6 +469,7 @@ vec3 shade(vec2 p) {
   float pxA = tan(fov * 0.5) / 960.0;
   // sky over the ridge: deep blue night, cloud lit faintly from below by the valley
   vec3 col = mix(vec3(0.030, 0.040, 0.070), vec3(0.008, 0.011, 0.024), ss(0.35, 0.9, rd.y));
+  col += vec3(0.05, 0.06, 0.09) * exp(-max(rd.y - 0.3, 0.0) * 9.0) * ss(0.6, -0.6, rd.x);
   float cl = vfbm(rd.xz / max(rd.y, 0.1) * 1.4 + vec2(T * 0.01, 0.0), 5);
   col = mix(col, vec3(0.05, 0.055, 0.075), ss(0.45, 0.8, cl) * 0.8);
   col += skyStars(rd, pxA * 1.2) * 0.35 * (1.0 - ss(0.4, 0.75, cl));
@@ -483,14 +484,18 @@ vec3 shade(vec2 p) {
   float ridgeZ = ZR + 20.0 * (vfbm(vec2(w.x * 0.01, 1.0), 4) - 0.5) + 14.0 * ridged(vec2(w.x * 0.03, 4.0), 4);
   if (t > 0.0 && w.z < ridgeZ) {
     vec2 xz = w.xz;
-    float e = 0.4;
+    float e = 1.2;
     vec3 n = normalize(vec3(slopeY(xz - vec2(e, 0.0)) - slopeY(xz + vec2(e, 0.0)), 2.0 * e, slopeY(xz - vec2(0.0, e)) - slopeY(xz + vec2(0.0, e))));
     // scree and outcrops: grain, darker ledges, scattered boulders
     float rk = vfbm(xz * 0.25, 5), bould = ss(0.72, 0.8, vn(xz * 0.35 + 7.0));
     vec3 alb = mix(vec3(0.20, 0.20, 0.22), vec3(0.10, 0.10, 0.12), rk) * (1.0 - 0.6 * bould);
     // sky light, faint
     vec3 sk = vec3(0.05, 0.065, 0.11);
-    col = alb * sk * (0.4 + 0.6 * n.y) * (0.9 + 0.2 * vfbm(xz * 2.0, 2));
+    // a cold light from the left, low, from a sky still faintly bright behind the far range: it rakes the gullies
+    vec3 sl = normalize(vec3(-0.8, 0.45, -0.25));
+    col = alb * (sk * (0.35 + 0.65 * n.y) + vec3(0.11, 0.13, 0.19) * pow(max(dot(n, sl), 0.0), 1.5)) * (0.9 + 0.2 * vfbm(xz * 2.0, 2));
+    // snowless frost catching that light on the ledges
+    col += vec3(0.05, 0.06, 0.08) * ss(0.82, 0.95, n.y) * ss(0.4, 0.7, vfbm(xz * 0.3, 3)) * max(dot(n, sl), 0.0);
     // the path: a pale trodden ribbon with a low wall on its outer edge
     float best = 1e5, arc = 0.0, acc = 0.0, segH = 0.0; int bk = 0;
     for (int k = 0; k < NK - 1; k++) {
@@ -522,7 +527,7 @@ vec3 shade(vec2 p) {
         float on = lampOn(sj);
         float fl = 0.85 + 0.15 * sin(T * 11.0 + sj * 400.0) * sin(T * 7.3 + sj * 91.0);
         float dl = length(xz - lp);
-        col += warm * alb * 2.6 * on * fl * exp(-dl * dl / 14.0) * (0.6 + 0.4 * n.y);
+        col += warm * alb * 2.6 * on * fl * exp(-dl * dl / 22.0) * (0.6 + 0.4 * n.y);
       }
       acc += l;
     }
