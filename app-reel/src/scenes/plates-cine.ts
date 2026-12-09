@@ -1452,556 +1452,392 @@ vec3 shade(vec2 p) {
   return col;
 }` };
 
-// 13 — إن الأبرار لفي نعيم (يخبر تعالى عما يصير الأبرار إليه من النعيم، وهم الذين أطاعوا الله). A soft golden morning.
-// At «إن» the light opens; at «الأبرار» a company in white, seen from behind, faceless, walks along a stream toward a
-// garden; at «لفي» they come in among its first trees; at «نعيم» the garden opens fully round them: trees in fruit and
-// blossom, the stream bright, the meadow in flower, the air full of light.
-P.s13 = { note: 'cinematic: a company in white walks from behind into a garden that blooms fully at نعيم', glsl: CINE_HEAD + /* glsl */ `
-const float F = 1983.0, HC = 1.6, HY = 520.0;
-float BLOOM, CAMZ;
-// a palm and a round fruit tree as 2D fields in metres (base at 0)
-float palmSD(vec2 q, float h, float s) {
-  float lean = 0.12 * sin(s * 6.0);
-  float tr = abs(q.x - lean * q.y * q.y / h) - mix(0.22, 0.12, q.y / h);
-  tr = max(tr, max(-q.y, q.y - h));
-  float fr = 1e5;
-  vec2 c = vec2(lean * h, h);
-  for (int k = 0; k < 7; k++) {
-    float a = 0.35 + float(k) * 0.4 + 0.2 * sin(s * 9.0 + float(k)) + 0.05 * sin(T * 1.3 + float(k));
-    vec2 dir = vec2(cos(a + 3.1416 * 0.0), sin(a)); dir.x = k < 4 ? cos(a) : -cos(a - 1.4); dir.y = abs(sin(a)) * 0.6 - 0.25 * float(k > 3);
-    dir = normalize(dir);
-    vec2 pa = q - c; float hh = clamp(dot(pa, dir) / 3.2, 0.0, 1.0);
-    vec2 pt = c + dir * 3.2 * hh - vec2(0.0, 0.9 * hh * hh);
-    fr = min(fr, length(q - pt) - 0.22 * (1.0 - hh));
-  }
-  return min(tr, fr);
+// 13 — إن الأبرار لفي نعيم (يخبر تعالى عما يصير الأبرار إليه من النعيم). No people: the reward itself. Early morning, low over
+// a still river that runs between orchards, mist on the water. At «الأبرار» the sun clears the trees and its shafts come down
+// the river; at «نعيم» the orchards are in blossom and fruit, colour floods in, petals fall and ring the water.
+P.s13 = { note: 'cinematic (new style): low over a river between orchards; the sun breaks through, blossom and fruit at نعيم', glsl: CINE_HEAD + /* glsl */ `
+const vec3 SUN = vec3(0.13, 0.085, 0.988);
+vec3 RO; float SUNUP, BLOOM;
+float WR(float z) { return 6.0 + 1.6 * sin(z * 0.031 + 1.0) + 2.0 * (vfbm(vec2(z * 0.017, 3.0), 3) - 0.5); }
+float BX(float z, float s) { return WR(z) + 2.6 + 2.5 * vfbm(vec2(z * 0.045, s * 7.0), 3); }
+float CH(float z, float s) { return 7.0 + 6.0 * vfbm(vec2(z * 0.06 + s * 10.0, 1.0), 4) + 1.5 * (vn(vec2(z * 0.45, s)) - 0.5); }
+vec3 skyC(vec3 rd) {
+  float sg = max(dot(rd, SUN), 0.0);
+  vec3 c = mix(vec3(0.92, 0.66, 0.38), vec3(0.30, 0.36, 0.48), ss(0.0, 0.4, rd.y));
+  c += vec3(1.0, 0.75, 0.42) * (0.5 * pow(sg, 12.0) + 0.6 * pow(sg, 90.0)) * (0.5 + 0.7 * SUNUP);
+  c += vec3(3.0, 2.6, 2.0) * ss(0.99985, 0.99992, sg) * SUNUP;
+  return c;
 }
-float roundTreeSD(vec2 q, float h, float s) {
-  float tr = max(abs(q.x) - 0.18, max(-q.y, q.y - h * 0.6));
-  vec2 c = vec2(0.0, h * 0.68);
-  float cr = length((q - c) / vec2(1.25, 1.0)) * 0.95 - h * 0.34 + (0.6 * (vfbm(q * 1.6 + s * 10.0, 4) - 0.5) + 0.25 * (vn(q * 7.0 + s) - 0.5)) * h * 0.3;
-  return min(tr, cr);
+// the orchards: real 3D trees along both banks, a near row and a taller row behind. Each crown is a lumpy sphere,
+// each trunk a leaning cylinder. Works for any ray, so the water mirrors them exactly.
+vec4 TREE(float s, float row, float k) { // centre xyz of the crown, radius
+  float sp = row > 0.5 ? 7.0 : 5.0;
+  float z = (k + 0.5 + 0.45 * (hash11(k * 7.7 + s * 3.0 + row) - 0.5)) * sp;
+  float hk = hash11(k * 3.1 + s * 17.0 + row * 51.0);
+  float R = (row > 0.5 ? 3.6 : 2.3) + 1.0 * hk;
+  float x = s * (BX(z, s) + 0.6 + row * 5.5 + 1.2 * hash11(k * 2.3 + s + row * 4.0));
+  float y = (row > 0.5 ? 4.5 : 1.9) + 1.0 * hash11(k * 1.9 + s * 5.0 + row) + R * 0.85;
+  return vec4(x, y, z, R);
+}
+vec4 scene(vec3 ro, vec3 rd, float pxA) {
+  float bt = 1e9, fd = 1e9; vec3 acc = vec3(0.0); float al = 0.0;
+  vec3 haze = mix(vec3(0.55, 0.47, 0.36), vec3(0.85, 0.70, 0.48), SUNUP);
+  float tg = rd.y < 0.0 ? ro.y / -rd.y : 1e9;
+  for (int si = 0; si < 2; si++) {
+    float s = si == 0 ? -1.0 : 1.0;
+    for (int row = 0; row < 2; row++) {
+      float fr = float(row), sp = row > 0 ? 7.0 : 5.0;
+      float k0 = floor(ro.z / sp) - 1.0;
+      for (int j = 0; j < 34; j++) {
+        float k = k0 + float(j);
+        vec4 tr = TREE(s, fr, k);
+        vec3 oc = tr.xyz - ro;
+        float t = dot(oc, rd);
+        if (t < 0.5 || t > bt + tr.w) continue;
+        vec3 perp = oc - rd * t;
+        float d = length(perp);
+        float R = tr.w;
+        // trunk: the vertical line under the crown
+        vec2 tq = vec2(tr.x, tr.z) - ro.xz; vec2 rxz = rd.xz; float l2 = dot(rxz, rxz);
+        float tt = dot(tq, rxz) / max(l2, 1e-6);
+        float dt = length(tq - rxz * tt);
+        float yt = ro.y + rd.y * tt;
+        float tw = 0.12 + 0.05 * hash11(k + s);
+        if (tt > 0.5 && tt < bt && dt < tw + pxA * tt && yt > -0.1 && yt < tr.y - R * 0.3 && tt < tg) {
+          float side = (dt / tw);
+          vec3 c = vec3(0.035, 0.026, 0.018) * (0.6 + 0.4 * side) + vec3(0.25, 0.18, 0.08) * 0.15 * SUNUP * ss(0.4, 1.0, side);
+          c = mix(c, haze, 1.0 - exp(-tt / mix(110.0, 220.0, SUNUP)));
+          if (tt < fd) acc = c + 0.0 * acc; else acc += (1.0 - al) * c;
+          if (tt < fd) al = 1.0; else al = 1.0;
+          fd = min(fd, tt); bt = min(bt, tt);
+        }
+        if (d > R * 1.25 + pxA * t) continue;
+        // lumpy silhouette: radius varies with the direction around the centre
+        vec3 ax1 = normalize(cross(rd, vec3(0.0, 1.0, 0.0))), ax2 = cross(ax1, rd);
+        float ang = atan(dot(perp, ax2), dot(perp, ax1));
+        float lump = R * (1.0 + 0.16 * (vfbm(vec2(ang * 1.6 + k * 3.0, fr + s), 3) - 0.5) * 2.0 + 0.07 * (vn(vec2(ang * 7.0 + k, 2.0)) - 0.5) * 2.0 + 0.05 * (vn(vec2(ang * 26.0 + k, 5.0)) - 0.5) * 2.0);
+        float aa = pxA * t * 1.5;
+        float m = ss(lump + aa, lump - aa, d);
+        if (m <= 0.0) continue;
+        float th = t - sqrt(max(lump * lump - d * d, 0.0));
+        if (th > bt || th > tg) continue;
+        vec3 hp = ro + rd * th;
+        vec3 n = normalize(hp - tr.xyz);
+        // foliage: clumped leaf masses, sky light from above, the low sun from ahead through the rims
+        vec3 lq = hp * 1.3 + vec3(k * 3.0, fr, s);
+        float leaf = vfbm(lq.xy + lq.z * 0.7, 5) * 0.6 + vfbm(lq.zy * 2.3, 3) * 0.4;
+        float sky = 0.5 + 0.5 * n.y;
+        float back = pow(max(dot(-rd, SUN) * -1.0 + 0.0, 0.0), 1.0);
+        float rim = pow(clamp(1.0 - abs(dot(n, -rd)), 0.0, 1.0), 1.5) * pow(max(dot(n, SUN) + 0.3, 0.0), 2.0) * ss(0.45, 0.75, leaf);
+        float sunD = max(dot(n, SUN), 0.0);
+        vec3 c = vec3(0.012, 0.026, 0.008);
+        c += vec3(0.05, 0.10, 0.025) * sky * (0.4 + leaf);
+        c += vec3(0.55, 0.52, 0.16) * (0.35 * sunD + 0.25 * rim) * SUNUP * ss(0.3, 0.6, leaf);
+        float clus = vfbm(hp.xy * 3.2 + hp.z * 2.1 + k, 4);
+        c *= (0.55 + 0.8 * ss(0.25, 0.75, leaf)) * (0.35 + 0.9 * ss(0.3, 0.62, clus));
+        // blossom and fruit at نعيم
+        vec3 g = hp / 0.55; vec3 gi = floor(g); vec3 gf = fract(g) - 0.5;
+        float hb = hash13(gi + s * 31.0 + fr * 7.0);
+        float on = ss(0.0, 0.2, BLOOM * 1.25 - hash13(gi + 7.0));
+        float dd = length(gf - (hash33(gi) - 0.5) * 0.5);
+        float bl = ss(0.36, 0.24, dd) * step(0.4, hb) * on * ss(0.3, 0.5, leaf) * ss(70.0, 15.0, th);
+        vec3 fc = hb > 0.85 ? vec3(1.0, 0.40, 0.05) : (hb > 0.62 ? vec3(1.0, 0.58, 0.70) : vec3(1.0, 0.94, 0.90));
+        c = mix(c, fc * (0.35 + 0.4 * sky + 0.5 * sunD) * (0.6 + 0.5 * SUNUP), bl);
+        c = mix(c, haze, 1.0 - exp(-th / mix(110.0, 220.0, SUNUP)));
+        if (th < fd) acc = c * m + (1.0 - m) * acc; else acc += (1.0 - al) * c * m;
+        al = 1.0 - (1.0 - al) * (1.0 - m);
+        fd = min(fd, th);
+        if (m > 0.98) bt = min(bt, th);
+      }
+    }
+  }
+  vec3 bg = skyC(rd);
+  // the depth of the orchard behind the rows: a deep, shaded mass of leaves, so no sky shows between the crowns
+  if (abs(rd.x) > 1e-4) {
+    float s = sign(rd.x);
+    float tb = 1e9, zb = ro.z + 60.0;
+    for (int i = 0; i < 3; i++) { tb = (s * (BX(zb, s) + 7.5) - ro.x) / rd.x; zb = ro.z + rd.z * tb; }
+    vec3 wb = ro + rd * tb;
+    float hb = 6.5 + 4.0 * vfbm(vec2(wb.z * 0.08, s), 3) + 1.2 * (vn(vec2(wb.z * 0.9, wb.y)) - 0.5);
+    if (tb > 0.0 && tb < bt && wb.y > 0.0 && wb.y < hb && tb < tg) {
+      float lf = vfbm(vec2(wb.z, wb.y) * 1.2, 4);
+      vec3 dc = vec3(0.015, 0.03, 0.01) + vec3(0.05, 0.08, 0.02) * lf * (0.5 + SUNUP);
+      bg = mix(dc, haze, 1.0 - exp(-tb / mix(110.0, 220.0, SUNUP)));
+      if (fd > 1e8) fd = tb;
+    }
+  }
+  if (tg < bt) {
+    vec3 w = ro + rd * tg;
+    float gg = vfbm(w.xz * vec2(1.4, 0.5), 4);
+    bg = mix(vec3(0.03, 0.045, 0.012), vec3(0.20, 0.24, 0.06), gg * (0.4 + 0.6 * SUNUP));
+    bg = mix(bg, haze, 1.0 - exp(-tg / 180.0));
+    if (tg < fd) return vec4(bg, tg);
+  }
+  return vec4(acc + (1.0 - al) * bg, fd);
 }
 vec3 shade(vec2 p) {
-  float open = ss(WS[0] - 0.1, WS[0] + 0.6, L);
-  float walk = ss(WS[1] - 0.2, WS[1] + 0.2, L);
-  BLOOM = ease_(ss(WS[3] - 0.15, WS[3] + 1.0, L));
-  CAMZ = 1.4 * L;
-  // sky: a soft golden morning, the sun hidden in haze straight ahead over the garden
-  float hy = (p.y - HY) / 440.0;
-  vec3 col = mix(vec3(1.0, 0.80, 0.52), vec3(0.22, 0.36, 0.58), ss(0.0, 0.9, hy));
-  float sg = length((p - vec2(0.0, HY + 60.0)) * vec2(1.0, 1.5));
-  col += vec3(1.0, 0.85, 0.6) * (0.5 * exp(-sg / 160.0) + 0.3 * exp(-sg / 600.0)) * (0.6 + 0.4 * BLOOM);
-  col *= 0.55 + 0.45 * open;
-  // light shafts from the sun through the trees, as the garden opens
-  float ang = atan(p.x, p.y - HY - 60.0);
-  col += vec3(1.0, 0.85, 0.6) * 0.08 * BLOOM * ss(0.5, 0.9, vfbm(vec2(ang * 9.0, T * 0.05), 3)) * ss(HY - 300.0, HY + 200.0, p.y) * ss(1200.0, 0.0, abs(p.x));
-  // far garden band on the horizon: a soft mass of trees
-  float band = HY + 40.0 + 70.0 * vfbm(vec2(p.x * 0.006, 1.0), 4) + 30.0 * ss(0.5, 0.0, abs(p.x) / 900.0);
-  if (p.y < band) col = mix(col, mix(vec3(0.45, 0.5, 0.36), vec3(0.75, 0.66, 0.45), ss(band - 60.0, band, p.y)) * (0.6 + 0.4 * open), ss(band, band - 2.0, p.y));
-  // ground: path and meadow in perspective; the stream down the middle
-  if (p.y < HY) {
-    float z = F * HC / (HY - p.y), X = p.x * z / F, Z = z + CAMZ;
-    vec3 g = mix(vec3(0.34, 0.42, 0.18), vec3(0.62, 0.6, 0.38), ss(40.0, 140.0, z));
-    g *= 0.8 + 0.3 * vfbm(vec2(X, Z) * 0.6, 3);
-    // flowers opening in the meadow at «نعيم»
-    vec2 fc = floor(vec2(X, Z) * 2.2); vec2 ff = fract(vec2(X, Z) * 2.2) - 0.5;
-    float fh = hash12(fc);
-    float fl = ss(0.18, 0.05, length(ff - (hash22(fc) - 0.5) * 0.6)) * step(0.55, fh) * BLOOM * ss(1.8, 3.0, abs(X)) * ss(60.0, 10.0, z);
-    vec3 fcol = fh > 0.85 ? vec3(1.0, 0.95, 0.85) : (fh > 0.7 ? vec3(1.0, 0.55, 0.6) : vec3(1.0, 0.82, 0.3));
-    g = mix(g, fcol * 0.9, fl);
-    float stream = ss(1.6, 1.4, abs(X + 0.2 * sin(Z * 0.08)));
-    // water: the sky mirrored, small ripples, sparkle under the sun
-    vec3 wcol = mix(vec3(1.0, 0.84, 0.6), vec3(0.5, 0.65, 0.8), ss(0.0, 0.5, (HY - p.y) / 600.0)) * 0.85;
-    float spk = pow(max(vn(vec2(X * 6.0, Z * 2.0 - T * 3.0)), 0.0), 18.0) * (0.5 + 1.5 * BLOOM);
-    wcol += vec3(1.0, 0.9, 0.7) * spk * ss(400.0, 0.0, abs(p.x));
-    g = mix(g, wcol, stream);
-    // stone path beside the stream for the walkers
-    float path = ss(0.3, 0.1, abs(abs(X) - 2.6) - 1.0) * (1.0 - stream);
-    g = mix(g, vec3(0.78, 0.7, 0.55) * (0.85 + 0.2 * vfbm(vec2(X, Z) * 3.0, 2)), path * 0.8);
-    g = mix(g, vec3(0.85, 0.75, 0.6), 1.0 - exp(-z / 180.0));
-    col = g * (0.55 + 0.45 * open) * (0.85 + 0.25 * BLOOM);
-  }
-  // trees in rows along both banks, far to near: palms and fruit trees. Fruit and blossom appear at «نعيم»
-  for (int k = 22; k >= 0; k--) {
-    float Zt = 6.0 + float(k) * 7.0 + 7.0 * floor(CAMZ / 7.0);
-    float z = Zt - CAMZ;
-    if (z < 2.5) continue;
-    float yb = HY - F * HC / z, sc = F / z;
-    for (int side = 0; side < 2; side++) {
-      float sgn = side == 0 ? -1.0 : 1.0;
-      float s = hash11(Zt * 1.3 + float(side) * 7.1);
-      float Xt = sgn * (6.5 + 2.5 * s);
-      vec2 q = vec2((p.x - Xt * sc) / sc, (p.y - yb) / sc);
-      if (abs(q.x) > 6.0 || q.y < -0.2 || q.y > 14.0) continue;
-      bool palm = s > 0.45;
-      float h = palm ? 8.0 + 3.0 * s : 5.0 + 2.0 * s;
-      // the garden begins at «لفي»: the near trees are already standing, the far ones grow in as we arrive
-      float d = palm ? palmSD(q, h, s) : roundTreeSD(q, h, s);
-      float aa = ss(1.2 / sc + 0.02, -0.02, d);
-      if (aa <= 0.0) continue;
-      float haze = 1.0 - exp(-z / 120.0);
-      vec3 tc = palm ? vec3(0.17, 0.24, 0.10) : vec3(0.20, 0.32, 0.12);
-      // backlit: a warm rim on the side toward the sun, translucent leaves
-      tc += vec3(0.9, 0.7, 0.35) * 0.35 * ss(-0.25 / 1.0, 0.0, d) * (0.5 + 0.5 * BLOOM);
-      tc *= (0.7 + 0.5 * vfbm(q * 3.0 + s * 5.0, 3)) * mix(1.15, 0.75, ss(-2.0, 2.0, q.x - (q.y - h * 0.68) * 0.4));
-      if (!palm) {
-        // fruit and blossom across the crown
-        vec2 fc = floor(q * 3.0), ff = fract(q * 3.0) - 0.5;
-        vec2 fo = ff - (hash22(fc + s) - 0.5) * 0.5;
-        float fr = ss(0.13, 0.08, length(fo)) * step(0.62, hash12(fc + s * 3.0)) * step(d, -0.15);
-        vec3 fcl = hash12(fc + 9.0) > 0.5 ? vec3(1.0, 0.55, 0.2) : vec3(1.0, 0.88, 0.85);
-        tc = mix(tc, fcl * (0.55 + 0.6 * ss(-0.1, 0.1, fo.y - fo.x)), fr * BLOOM);
-      } else {
-        // dates hanging under the crown
-        float dt = ss(0.5, 0.2, length((q - vec2(0.12 * h * 0.12, h - 0.7)) * vec2(1.0, 1.4))) * step(0.0, q.y - h + 1.2);
-        tc = mix(tc, vec3(0.85, 0.45, 0.15), dt * BLOOM * 0.9);
+  SUNUP = ease_(ss(WS[1] - 0.3, WS[2] + 0.2, L));
+  BLOOM = ease_(ss(WS[3] - 0.25, WS[3] + 0.6, L));
+  RO = vec3(0.4, 1.1 + 0.7 * ease_(ss(WS[3], D, L)), 1.1 * L);
+  vec2 pp = p - vec2(0.0, 260.0);
+  vec3 rd = camRay(pp, vec3(-0.02, 0.0 + 0.03 * ease_(ss(WS[3], D, L)), 1.0), 0.0, 0.78);
+  vec3 col;
+  if (rd.y > 0.0) {
+    col = scene(RO, rd, 0.0007).rgb;
+  } else {
+    float t = RO.y / -rd.y; vec3 w = RO + rd * t;
+    float wr = WR(w.z);
+    if (abs(w.x) > wr) {
+      // the bank: grass, then the orchard
+      col = scene(RO, rd, 0.0007).rgb;
+    } else {
+      // water: slow ripples, the morning mirrored, a glitter path under the sun, rings where petals land
+      vec2 xz = w.xz;
+      vec2 gr = vec2(vfbm(xz * vec2(2.0, 0.7) + vec2(0.0, T * 0.25), 4) - vfbm(xz * vec2(2.0, 0.7) + vec2(0.13, T * 0.25), 4),
+                     vfbm(xz * vec2(2.0, 0.7) + vec2(0.0, T * 0.25 + 0.13), 4) - vfbm(xz * vec2(2.0, 0.7) + vec2(0.0, T * 0.25), 4)) / 0.13;
+      gr *= 0.035;
+      float ring = 0.0;
+      for (int i = 0; i < 14; i++) {
+        float fi = float(i);
+        float t0 = WS[3] + 0.25 + 0.17 * fi;
+        if (L < t0) continue;
+        vec2 c0 = vec2((hash11(fi * 3.7) - 0.5) * 7.0, RO.z + 5.0 + 22.0 * hash11(fi * 1.3 + 4.0));
+        float a = L - t0, rr = 0.25 + 1.1 * a;
+        float d = length(xz - c0);
+        ring += exp(-pow((d - rr) / 0.06, 2.0)) * exp(-a * 1.3) * cos((d - rr) * 40.0);
+        gr += normalize(xz - c0 + 1e-4) * exp(-pow((d - rr) / 0.12, 2.0)) * exp(-a * 1.3) * 0.25;
       }
-      tc = mix(tc, vec3(0.9, 0.82, 0.62), haze);
-      col = mix(col, tc * (0.55 + 0.45 * open), aa);
+      vec3 n = normalize(vec3(gr.x, 1.0, gr.y));
+      vec3 r = reflect(rd, n);
+      r.y = max(r.y, 0.003);
+      vec3 refl = scene(w + vec3(0.0, 0.01, 0.0), r, 0.0012).rgb;
+      float fr = 0.04 + 0.96 * pow(1.0 - max(dot(-rd, n), 0.0), 5.0);
+      vec3 deep = vec3(0.012, 0.02, 0.016);
+      col = mix(deep, refl, clamp(fr * 1.6 + 0.2, 0.0, 1.0));
+      col += vec3(1.6, 1.25, 0.8) * pow(max(dot(r, SUN), 0.0), 900.0) * 6.0 * SUNUP;
+      col += vec3(1.0, 0.85, 0.6) * 0.12 * ring * SUNUP;
+      // mist lying on the water, thinning as the sun comes
+      float mist = (0.35 + 0.65 * vfbm(xz * vec2(0.12, 0.05) + vec2(T * 0.05, 0.0), 4)) * mix(0.45, 0.12, SUNUP);
+      col = mix(col, vec3(0.9, 0.78, 0.6) * (0.5 + 0.5 * SUNUP), mist * (1.0 - exp(-t / 25.0)));
     }
   }
-  // the company, in white, seen from behind, walking on the paths toward the garden
-  if (walk > 0.0) {
-    for (int i = 0; i < 7; i++) {
-      float fi = float(7 - 1 - i);
-      float h = hash11(fi * 3.3);
-      float X0 = (mod(fi, 2.0) < 0.5 ? -1.0 : 1.0) * (2.2 + 0.9 * h);
-      float z0 = 9.0 + fi * 1.9 + 1.4 * h;
-      float zf = z0 - CAMZ + 1.15 * max(L - WS[1] + 0.2, 0.0) * walk;   // they walk a little faster than the camera
-      if (zf < 1.5) continue;
-      float sc = F / zf, yb = HY - F * HC / zf;
-      float ht = (1.7 + 0.12 * h) * sc;
-      vec2 q = vec2(p.x - X0 * sc, p.y - yb) / ht;
-      if (abs(q.x) > 0.5 || q.y < -0.05 || q.y > 1.05) continue;
-      float wp = (L - WS[1]) * 6.5 + h * 6.0;
-      // a soft contact shadow on the path
-      col *= 1.0 - 0.45 * walk * exp(-(q.x * q.x / 0.03 + q.y * q.y / 0.0006));
-      float d = robeSD(q, wp * walk, 0.0, 0.0);
-      float aa = ss(1.0 / ht, -1.0 / ht, d) * walk;
-      // white cloth against the light: soft, cool on the shadow side, a warm halo of rim light at the edges
-      vec3 rc = mix(vec3(0.80, 0.78, 0.74), vec3(0.78, 0.72, 0.62), step(0.6, h)) * (0.8 + 0.2 * ss(0.0, 1.0, q.y));
-      rc += vec3(1.0, 0.86, 0.6) * 0.55 * ss(-0.02, 0.0, d) * (0.6 + 0.4 * BLOOM);
-      rc *= 0.92 + 0.08 * sin(q.x * 40.0 + q.y * 6.0 + 2.0 * sin(q.y * 9.0)); // folds, soft
-      rc *= mix(1.1, 0.75, ss(-0.15, 0.15, q.x)); // light from the left, shade on the right
-      col = mix(col, rc * (0.6 + 0.4 * open), aa);
-    }
-  }
-  // light motes, petals in the air once the garden opens
+  // sun shafts down the river
+  vec3 sp = rd - SUN * dot(rd, SUN);
+  float ang = atan(dot(sp, vec3(0.0, 1.0, 0.0)), dot(sp, vec3(1.0, 0.0, -0.13)));
+  float shaft = (0.4 + 0.6 * vfbm(vec2(ang * 9.0, T * 0.05), 3)) * pow(max(dot(rd, SUN), 0.0), 6.0);
+  col += vec3(1.0, 0.8, 0.5) * 0.22 * shaft * SUNUP;
+  // falling petals close to the lens, after نعيم
   for (int i = 0; i < 26; i++) {
     float fi = float(i);
-    vec2 mp = vec2(-540.0 + 1080.0 * hash11(fi), -100.0 + 1000.0 * fract(hash11(fi + 2.0) + T * 0.015 * (0.4 + hash11(fi + 4.0))));
-    mp.x += 30.0 * sin(T * 0.7 + fi);
-    col += vec3(1.0, 0.85, 0.6) * 0.5 * BLOOM * exp(-dot(p - mp, p - mp) / (4.0 + 10.0 * hash11(fi + 6.0)));
+    float t0 = WS[3] - 0.1 + 0.03 * fi;
+    if (L < t0) continue;
+    float a = L - t0;
+    vec2 pc = vec2((hash11(fi * 5.1) - 0.5) * 1150.0 + 90.0 * sin(a * 1.4 + fi), 900.0 - 1500.0 * hash11(fi * 9.3) - a * (140.0 + 120.0 * hash11(fi)));
+    float sz = 7.0 + 14.0 * hash11(fi * 2.2);
+    vec2 q = rot2(a * 2.0 + fi) * (p - pc);
+    q.x /= 0.45 + 0.55 * abs(sin(a * 3.0 + fi));
+    float m = ss(sz, sz * 0.4, length(q * vec2(1.0, 1.6))) * ss(0.0, 0.4, a);
+    col = mix(col, vec3(1.0, 0.82, 0.86) * (0.5 + 0.7 * SUNUP), m * 0.85);
   }
-  // «نعيم»: the whole garden comes alive, from muted and still to full colour and warmth
+  // colour: muted and cool before, full after نعيم
   float lum = dot(col, vec3(0.3, 0.55, 0.15));
-  col = mix(vec3(lum) * vec3(1.0, 0.97, 0.92), col, 0.45 + 0.55 * BLOOM) * (0.82 + 0.3 * BLOOM);
-  col = mix(col, col * col * 2.2, 0.25 * BLOOM);
-  // expose for the bloom: keep the sky below the glow threshold except the sun; deepen the top for the header
-  col *= 0.52;
-  col *= mix(1.0, 0.6, ss(650.0, 960.0, p.y));
-  col *= mix(1.0, 0.45, ss(80.0, -350.0, p.y) * ss(-750.0, -300.0, p.y));
+  col = mix(vec3(lum), col, 0.55 + 0.45 * BLOOM);
+  col = (col - 0.03) * 1.15; col = max(col, 0.0) * 0.6;
+  col *= mix(1.0, 0.5, ss(80.0, -350.0, p.y) * ss(-750.0, -300.0, p.y));
+  col *= mix(1.0, 0.7, ss(650.0, 960.0, p.y));
   return col;
 }` };
 
-// 14 — وإن الفجار لفي جحيم (ثم ذكر ما يصير إليه الفجار من الجحيم والعذاب المقيم). Night on a barren plain under a low, smoky
-// sky. At «الفجار» a crowd of dark figures stands with bowed heads, seen from behind, faceless, before a broad edge;
-// at «لفي» the ground ahead of them cracks with red light and falls away; at «جحيم» a vast pit of fire opens below and
-// its flames rise into the sky; the crowd stands black against it.
-P.s14 = { note: 'cinematic: a bowed crowd from behind; the ground ahead falls away into a vast pit of fire', glsl: CINE_HEAD + /* glsl */ `
-const float F = 1983.0, HC = 4.2, HY = 560.0, ZE = 22.0;
+//@@14-19
+
+// INTRO — نور الهداية. Night in the desert, deep and still under the stars. On the sand close to us stands an old brass
+// oil lamp, cold. A spark; the wick catches; the small flame steadies and its light spreads out over the ripples of the
+// sand and up the nearest dune: the light of guidance, beginning from one small flame.
+P.intro = { note: 'cinematic: a brass oil lamp on night sand is lit; its light spreads over the dunes', glsl: CINE_HEAD + /* glsl */ `
+const float F = 1983.0, HC = 0.55, HY = 470.0;
+float lampSD(vec2 q) {
+  // body: a low, wide, rounded vessel; spout to the right; loop handle to the left; small foot
+  float body = length((q - vec2(0.0, 0.33)) / vec2(1.0, 0.42)) * 0.42 - 0.42 * 0.62;
+  body = max(body, -(q.y - 0.12));
+  float spout = 1e5;
+  { vec2 a = vec2(0.45, 0.42), b = vec2(1.0, 0.56); vec2 pa = q - a, ba = b - a; float h = clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0); spout = length(pa - ba * h) - mix(0.13, 0.055, h); }
+  float handle = abs(length((q - vec2(-0.62, 0.5)) / vec2(0.8, 1.0)) - 0.17) - 0.035;
+  handle = max(handle, q.x + 0.5);
+  float foot = length(max(abs(q - vec2(0.0, 0.08)) - vec2(0.22, 0.05), 0.0)) - 0.02;
+  float lid = length((q - vec2(-0.05, 0.6)) / vec2(1.0, 0.6)) - 0.12;
+  return min(min(min(body, spout), min(handle, foot)), lid);
+}
 vec3 shade(vec2 p) {
-  float crowd = ss(WS[1] - 0.25, WS[1] + 0.35, L);
-  float crack = ss(WS[2] - 0.15, WS[2] + 0.35, L);
-  float fall = ease_(ss(WS[2] + 0.05, WS[3] + 0.35, L));
-  float fire = ease_(ss(WS[3] - 0.1, WS[3] + 0.9, L));
-  float zFront = mix(ZE, 150.0, fall);
-  float glow = 0.15 * crack + 0.85 * fire;
-  // sky: low smoke, lit from below by the fire as it rises
-  float hy = (p.y - HY) / 440.0;
-  vec3 col = mix(vec3(0.030, 0.022, 0.024), vec3(0.008, 0.008, 0.012), ss(0.0, 1.0, hy));
-  float sm = vfbm(vec2(p.x * 0.0022 + T * 0.01, p.y * 0.003 - T * 0.05), 5);
-  col += vec3(0.55, 0.16, 0.05) * glow * sm * sm * exp(-max(p.y - HY, 0.0) / 380.0) * 0.6;
-  // the plain, and beyond the edge the pit as it opens
-  float yFar = HY - F * HC / 150.0;
-  if (p.y < HY) {
-    float z = F * HC / (HY - p.y), X = p.x * z / F;
-    vec3 g = vec3(0.028, 0.024, 0.022) * (0.7 + 0.6 * vfbm(vec2(X, z) * 0.35, 4));
-    // dry cracked crust everywhere; beyond the edge the cracks begin to burn at «لفي»
-    float cr = ridged(vec2(X, z) * 0.22 + 3.0, 4);
-    float crk = ss(0.62, 0.8, cr);
-    g *= 1.0 - 0.4 * crk;
-    float beyond = ss(ZE - 1.0, ZE + 1.0, z);
-    g += vec3(1.0, 0.35, 0.08) * crk * crack * beyond * 0.6 * ss(zFront + 25.0, zFront, z);
-    // the ground glows faintly red toward the pit, then strongly
-    g += vec3(0.3, 0.06, 0.02) * glow * exp(-max(ZE - z, 0.0) / 8.0) * 0.6;
-    col = g;
-    // the pit: everything between the edge and the collapse front has fallen away
-    if (z > ZE && z < zFront) {
-      // the far wall, lit from the fire below; at the bottom the fire itself
-      float depth = (z - ZE) / max(zFront - ZE, 1.0);
-      float tur = vfbm(vec2(p.x * 0.004, p.y * 0.012 - T * 1.6), 5);
-      vec3 inner = mix(vec3(0.35, 0.05, 0.01), vec3(1.5, 0.65, 0.18), ss(0.35, 0.8, tur) * fire);
-      inner = mix(vec3(0.12, 0.02, 0.01) * crack, inner, fire);
-      col = inner * (0.6 + 0.6 * tur);
-    }
+  float spark = ss(0.55, 0.75, L) * (1.0 - ss(0.9, 1.3, L));
+  float flame = ss(0.8, 1.6, L);
+  float spread = ease_(ss(1.0, 3.2, L));
+  vec3 rd = camRay(p - vec2(0.0, HY - 0.0), vec3(0.0, 0.0, 1.0), 0.0, 0.9);
+  // sky: deep night, many stars, the Milky Way low
+  vec3 col = mix(vec3(0.010, 0.012, 0.024), vec3(0.002, 0.003, 0.008), ss(0.0, 0.6, rd.y));
+  col += skyStars(rd, 0.0011) * 0.8 + milky(rd, normalize(vec3(0.5, 0.25, -0.6)), 0.0011) * 0.8;
+  // far dunes: two layers of silhouette, lit faintly by starlight, then by the lamp's glow at their foot
+  for (int k = 0; k < 2; k++) {
+    float fk = float(k);
+    float y = HY + 30.0 - 60.0 * fk + 70.0 * (1.0 - fk * 0.5) * (vfbm(vec2(p.x * (0.0018 + 0.001 * fk) + fk * 5.0, 0.0), 4) - 0.3);
+    float m = ss(y + 1.0, y - 1.0, p.y);
+    vec3 dc = vec3(0.016, 0.014, 0.016) * (1.0 + fk) + vec3(0.6, 0.35, 0.15) * 0.06 * spread * fk * exp(-abs(p.x) / 500.0);
+    col = mix(col, dc, m);
   }
-  // flames rising out of the pit at «جحيم», over its far rim and into the smoke
-  if (fire > 0.0 && p.y > HY - F * HC / ZE) {
-    float base = HY - F * HC / zFront;
-    float f1 = vfbm(vec2(p.x * 0.005, p.y * 0.006 - T * 1.4), 5);
-    float f2 = vfbm(vec2(p.x * 0.013 + 3.0, p.y * 0.01 - T * 2.2), 4);
-    float hgt = (120.0 + 300.0 * f1) * fire;
-    float m = ss(hgt, hgt * 0.3, p.y - base) * ss(0.25, 0.6, f2 + 0.3 * (1.0 - (p.y - base) / max(hgt, 1.0)));
-    vec3 fc = mix(vec3(0.6, 0.08, 0.02), vec3(1.6, 0.8, 0.25), ss(0.4, 0.9, f2) * ss(hgt, 0.0, p.y - base));
-    col = mix(col, fc, m * step(base - 20.0, p.y));
+  // the near sand: wind ripples in perspective, lit by the flame
+  float yN = HY - 90.0;
+  if (p.y < yN) {
+    float z = F * HC / (yN - p.y + 40.0), X = p.x * z / F;
+    vec2 g = vec2(X, z);
+    float rip = sin(g.y * 28.0 + g.x * 6.0 + 3.0 * vfbm(g * 2.0, 3));
+    vec3 sand = vec3(0.022, 0.019, 0.020) * (0.9 + 0.15 * rip);
+    // the flame's light on the sand: falls off with distance from the lamp at (0, 2.3)
+    float dl = length(g - vec2(0.0, 2.3));
+    float lit = flame * (exp(-dl * dl / (0.25 + 9.0 * spread * spread)) + 0.25 * exp(-dl / (0.6 + 3.0 * spread)));
+    sand += vec3(1.0, 0.55, 0.22) * 0.45 * lit * (0.75 + 0.25 * rip);
+    col = sand;
   }
-  // embers rising
+  // the lamp
+  vec2 lc = vec2(0.0, yN - F * HC / 2.3 + 40.0 + 2.0);
+  float S = 165.0;
+  vec2 q = (p - lc) / S;
+  float d = lampSD(q) * S;
+  float lm = ss(1.0, -1.0, d);
+  vec2 wick = lc + vec2(1.0, 0.6) * S;
+  // brass: dark until the flame, then warm highlights on the side toward it and a rim
+  vec2 nq = normalize(vec2(lampSD(q + vec2(0.003, 0.0)) - lampSD(q - vec2(0.003, 0.0)), lampSD(q + vec2(0.0, 0.003)) - lampSD(q - vec2(0.0, 0.003))) + 1e-5);
+  vec2 tw = normalize(wick - p);
+  vec3 brass = vec3(0.025, 0.018, 0.010) + vec3(0.9, 0.55, 0.2) * (0.06 + 0.5 * flame) * pow(max(dot(nq, tw), 0.0), 3.0) * ss(-8.0, 0.0, d);
+  brass += vec3(0.6, 0.35, 0.12) * 0.15 * flame * (0.5 + 0.5 * sin(q.x * 40.0 + q.y * 6.0)) * ss(-30.0, -10.0, d) * ss(0.2, 0.6, q.y);
+  col = mix(col, brass, lm);
+  // the flame: a small teardrop, white at the root, gold, flickering
+  vec2 fq = (p - wick - vec2(0.0, 4.0)) / vec2(14.0, 40.0);
+  float fl = 0.92 + 0.08 * sin(T * 13.0) * sin(T * 7.7 + 1.0);
+  fq.x += 0.12 * sin(T * 5.0 + fq.y * 3.0) * fq.y;
+  float fd = length(vec2(fq.x * (1.0 + 1.2 * max(fq.y, 0.0)), fq.y - 0.35)) - 0.55 * fl;
+  float fm = ss(0.05, -0.15, fd) * step(-0.4, fq.y);
+  col += mix(vec3(1.5, 0.75, 0.25), vec3(2.4, 2.0, 1.4), ss(0.2, -0.3, fd)) * fm * flame;
+  col += vec3(1.0, 0.6, 0.25) * flame * (0.35 * exp(-length(p - wick - vec2(0.0, 20.0)) / 60.0) + 0.08 * exp(-length(p - wick) / 260.0)) * fl;
+  // the spark that lights it
+  col += vec3(2.0, 1.4, 0.8) * spark * exp(-dot(p - wick, p - wick) / 30.0);
+  col *= mix(1.0, 0.6, ss(80.0, -350.0, p.y) * ss(-750.0, -300.0, p.y));
+  return col;
+}` };
+
+// BASMALA — بسم الله الرحمن الرحيم. A quiet stone room in the morning. High in the wall, a window of carved lattice: a
+// pattern of eight-pointed stars. At «بسم» the sun reaches it and a beam stands in the air; at «الله» the lattice's
+// pattern lies sharp across the floor; at «الرحمن» the light warms and widens; at «الرحيم» it rests, and dust turns in it.
+P.basmala = { note: 'cinematic: morning light through a star lattice lays its pattern on a stone floor, word by word', glsl: CINE_HEAD + /* glsl */ `
+const float F = 1983.0, HC = 1.5, HY = 620.0;
+// eight-point star lattice; returns 1 where light passes (the openings), 0 on the carved wood
+float lattice(vec2 u) {
+  vec2 c = (fract(u + 0.5) - 0.5);
+  float d1 = sdBox(c, vec2(0.27)), d2 = sdBox(rot2(0.7854) * c, vec2(0.27));
+  float star = min(d1, d2);
+  float bars = min(abs(c.x), abs(c.y));
+  float wood = min(abs(star) - 0.035, min(abs(max(d1, d2) + 0.08) - 0.03, bars - 0.03 + 1e3 * step(0.0, -star)));
+  wood = min(wood, abs(length(c) - 0.12) - 0.02);
+  return ss(0.0, 0.02, wood);
+}
+vec3 shade(vec2 p) {
+  float b0 = ss(WS[0] - 0.15, WS[0] + 0.4, L);
+  float sharp = ss(WS[1] - 0.1, WS[1] + 0.4, L);
+  float warm = ss(WS[2] - 0.1, WS[2] + 0.6, L);
+  float rest = ss(WS[3] - 0.1, WS[3] + 0.8, L);
+  // the room: a dim stone wall behind, a floor in perspective
+  vec3 col = vec3(0.020, 0.017, 0.015) * (0.8 + 0.4 * vfbm(p * vec2(0.004, 0.01), 4));
+  // ashlar courses in the wall
+  col *= 0.85 + 0.15 * ss(0.0, 3.0, abs(fract(p.y / 90.0) - 0.5) * 90.0) * ss(0.0, 3.0, abs(fract(p.x / 170.0 + 0.5 * floor(p.y / 90.0)) - 0.5) * 170.0);
+  // the window, high on the left; its lattice lit from behind by the sky
+  vec2 wc = vec2(-250.0, 800.0), ws = vec2(150.0, 220.0);
+  float inW = step(abs(p.x - wc.x), ws.x) * step(abs(p.y - wc.y), ws.y);
+  float arch = length((p - wc - vec2(0.0, ws.y)) / vec2(ws.x, ws.x)) - 1.0;
+  inW = max(inW, step(arch, 0.0) * step(wc.y + ws.y, p.y));
+  float open = lattice((p - wc) / 75.0);
+  col = mix(col, vec3(1.0, 0.92, 0.75) * (0.3 + 1.2 * b0) * open + vec3(0.04, 0.025, 0.015) * (1.0 - open), inW);
+  // the floor
+  if (p.y < 60.0) {
+    float z = F * HC / (60.0 - p.y + 140.0), X = p.x * z / F;
+    vec3 fl = vec3(0.030, 0.026, 0.022) * (0.75 + 0.4 * vfbm(vec2(X, z) * 1.5, 4));
+    fl *= 0.9 + 0.1 * ss(0.0, 0.03, abs(fract(X * 1.2) - 0.5)) * ss(0.0, 0.03, abs(fract(z * 1.2) - 0.5));
+    // the light's patch: the window's pattern thrown across the floor, slanting toward us and to the right
+    vec2 u = vec2(X + 0.55 * z, z * 0.9) / 0.38;
+    vec2 pc = vec2(0.5, 3.2);
+    vec2 pq = vec2(X - 0.55 * (z - pc.y) * 0.0, z) - pc;
+    float patch = ss(1.3, 1.15, abs(pq.x - 0.35 * pq.y) / (0.9 + 0.35 * warm)) * ss(1.9, 1.7, abs(pq.y) / (1.0 + 0.3 * warm));
+    float pat = mix(0.55, lattice(u + vec2(0.0, 0.0)), sharp);
+    vec3 lc = mix(vec3(1.0, 0.95, 0.85), vec3(1.0, 0.78, 0.5), warm);
+    fl += lc * 0.55 * patch * pat * b0;
+    // light bounced from the patch into the room
+    col = fl;
+  }
+  col += vec3(0.5, 0.38, 0.25) * 0.05 * (b0 + warm) * exp(-length(p - vec2(80.0, -100.0)) / 700.0);
+  // the beam in the air, from the window down to the floor, with dust that turns in it
+  vec2 a = wc - vec2(0.0, 40.0), bpt = vec2(220.0, -120.0);
+  vec2 ba = bpt - a; float h = clamp(dot(p - a, ba) / dot(ba, ba), 0.0, 1.0);
+  float wd = mix(120.0, 260.0 + 60.0 * warm, h);
+  float beam = ss(wd, wd * 0.5, length(p - a - ba * h)) * ss(0.0, 0.1, h) * ss(1.0, 0.85, h);
+  float dust = vfbm(p * 0.01 + vec2(T * 0.03, -T * 0.02), 4);
+  col += vec3(1.0, 0.85, 0.6) * 0.09 * beam * b0 * (0.6 + 0.8 * dust) * (0.8 + 0.4 * warm);
   for (int i = 0; i < 40; i++) {
     float fi = float(i);
-    float ph = fract(hash11(fi) + T * (0.08 + 0.1 * hash11(fi + 1.0)));
-    vec2 ep = vec2(-560.0 + 1120.0 * hash11(fi + 2.0) + 40.0 * sin(T * 1.3 + fi), HY - 160.0 + ph * 900.0);
-    col += vec3(1.4, 0.55, 0.15) * fire * (1.0 - ph) * exp(-dot(p - ep, p - ep) / 5.0);
+    float hh = hash11(fi);
+    vec2 mp = a + ba * (0.15 + 0.75 * hash11(fi + 3.0)) + vec2(-1.0, 1.0) * (hash11(fi + 6.0) - 0.5) * 200.0;
+    mp += 25.0 * vec2(sin(T * 0.3 + fi), cos(T * 0.23 + fi * 1.7));
+    float tw = 0.5 + 0.5 * sin(T * 2.0 + fi * 3.0);
+    col += vec3(1.0, 0.9, 0.7) * 0.5 * rest * tw * exp(-dot(p - mp, p - mp) / (2.0 + 4.0 * hh)) * beam;
   }
-  // the crowd, seen from behind, heads bowed, far rows first
-  if (crowd > 0.0) {
-    for (int k = 8; k >= 0; k--) {
-      float fk = float(k);
-      float z = 7.5 + fk * 1.3 + 0.4 * hash11(fk * 3.1);
-      float sc = F / z, yb = HY - F * HC / z;
-      float ht = 1.7 * sc;
-      float qy = (p.y - yb) / ht;
-      if (qy < -0.05 || qy > 1.05) continue;
-      float X = p.x / sc, sp = 0.95;
-      float off = hash11(fk * 7.7) * sp;
-      float j0 = floor((X - off) / sp + 0.5);
-      for (int jj = -1; jj <= 1; jj++) {
-        float j = j0 + float(jj);
-        float hj = hash12(vec2(j, fk));
-        if (abs(j * sp) > 9.0 || hj < 0.12) continue;
-        float Xj = j * sp + off + 0.25 * (hj - 0.5);
-        float hs = 0.9 + 0.15 * hash11(hj * 31.0);
-        vec2 q = vec2((p.x - Xj * sc) / (ht * hs), (p.y - yb) / (ht * hs));
-        if (abs(q.x) > 0.4) continue;
-        float sway = 0.8 * sin(T * 0.8 + hj * 20.0);
-        float d = robeSD(q, sway, 0.75 + 0.25 * hj, 0.0);
-        float aa = ss(1.0 / (ht * hs), -1.0 / (ht * hs), d) * crowd;
-        vec3 fcol = vec3(0.012, 0.010, 0.010) * (0.8 + 0.4 * hj);
-        // rim of firelight round the heads and shoulders
-        fcol += vec3(1.0, 0.35, 0.08) * (0.02 + 0.08 * crack + 0.5 * fire) * ss(-0.015, 0.0, d) * ss(0.4, 0.9, q.y);
-        col = mix(col, fcol, aa);
-      }
-    }
-  }
-  col *= mix(1.0, 0.55, ss(80.0, -350.0, p.y) * ss(-750.0, -300.0, p.y));
+  col *= mix(1.0, 0.6, ss(80.0, -350.0, p.y) * ss(-750.0, -300.0, p.y));
   return col;
 }` };
 
-
-// 15 — يصلونها يوم الدين (أي يوم الحساب والجزاء والقيامة). Close on a wall of fire. At «يصلونها» dark figures, seen from
-// behind, faceless, are walking up into it and it closes over them; at «يوم الدين» the camera pulls far back: the fire
-// is a wall from one end of the horizon to the other, under a black, smoking sky.
-P.s15 = { note: 'cinematic: figures walk into a wall of fire; at يوم الدين the camera pulls back to its full breadth', glsl: CINE_HEAD + /* glsl */ `
-float fireF(vec2 w) {
-  // a wall of flame: base at y=-300, tongues rising, turbulent, hottest low
-  float h = w.y + 300.0;
-  if (h < -40.0) return 0.0;
-  vec2 wq = w + 60.0 * vec2(vfbm(w * 0.003 + vec2(0.0, -T * 0.8), 3) - 0.5, 0.0);
-  float f1 = vfbm(vec2(wq.x * 0.004, wq.y * 0.0018 - T * 1.1), 5);
-  float f2 = vfbm(vec2(wq.x * 0.014 + 5.0, wq.y * 0.0032 - T * 2.4), 5);
-  float top = 700.0 + 700.0 * f1;
-  float m = ss(top, top * 0.35, h) * ss(0.22, 0.55, f2 + 0.35 * (1.0 - h / top));
-  return m * ss(-40.0, 10.0, h);
-}
+// OUTRO — Blue hour over the dunes, after sunset, the first star out. A lone traveller, seen from behind, faceless, walks
+// away up the long slope of a dune carrying a small lantern; a line of footprints runs back toward us. Quiet; the end.
+P.outro = { note: 'cinematic: blue hour; a lone traveller with a lantern walks away over the dunes', glsl: CINE_HEAD + /* glsl */ `
+const float F = 1983.0, HC = 1.6, HY = 500.0;
 vec3 shade(vec2 p) {
-  float enter = ss(WS[0] - 0.2, WS[1] + 0.2, L);
-  float back = ease_(ss(WS[1] - 0.05, WS[2] + 0.75, L));
-  float s = mix(1.0, 0.22, back);
-  vec2 w = (p - vec2(0.0, 140.0 * back)) / s + vec2(0.0, -380.0 * (1.0 - back));
-  // sky: smoke, lit red from below
-  vec3 col = vec3(0.012, 0.009, 0.010);
-  float sm = vfbm(vec2(w.x * 0.0012 + T * 0.01, w.y * 0.0016 - T * 0.03), 5);
-  col += vec3(0.5, 0.12, 0.04) * sm * sm * exp(-max(w.y - 300.0, 0.0) / 1600.0) * 0.6;
-  // the ground in front, dark, catching the glow
-  if (w.y < -300.0) col = vec3(0.02, 0.012, 0.01) + vec3(0.45, 0.1, 0.03) * exp((w.y + 300.0) / 260.0) * (0.6 + 0.4 * vfbm(w * 0.01, 3));
-  // the wall of fire, as broad as the horizon
-  float fm = fireF(w);
-  float tur = vfbm(vec2(w.x * 0.03, w.y * 0.006 - T * 3.4), 4);
-  vec3 fc = mix(vec3(0.7, 0.1, 0.02), vec3(1.7, 0.85, 0.3), ss(0.3, 0.85, tur) * ss(900.0, -300.0, w.y));
-  col = mix(col, fc, fm);
-  // the figures walk up into it: they shrink with distance and the fire closes over them
-  for (int i = 0; i < 6; i++) {
-    float fi = float(i), h = hash11(fi * 4.1);
-    float st = WS[0] - 0.3 + 0.12 * fi;
-    float pr = clamp((L - st) / 1.4, 0.0, 1.0);
-    float X = (-330.0 + 132.0 * fi + 40.0 * (h - 0.5));
-    float yb = mix(-430.0, -305.0, pr);
-    float ht = mix(400.0, 190.0, pr) * (0.92 + 0.12 * h);
-    vec2 q = vec2(w.x - X * mix(1.0, 0.55, pr), w.y - yb) / ht;
-    if (abs(q.x) > 0.45 || q.y < -0.05 || q.y > 1.05) continue;
-    float d = robeSD(q, (L - st) * 6.0 + h * 5.0, 0.3, 0.0);
-    float a = ss(1.2 / ht, -1.2 / ht, d);
-    float gone = ss(0.72, 1.0, pr);
-    vec3 fcol = vec3(0.01) + vec3(1.0, 0.35, 0.08) * 0.6 * ss(-0.02, 0.0, d);
-    col = mix(col, fcol, a * (1.0 - gone) * enter * (1.0 - ss(0.0, 0.3, back)));
+  // sky: blue hour, a band of last light low on the horizon, one bright star
+  float hy = (p.y - HY) / 460.0;
+  vec3 col = mix(vec3(0.40, 0.30, 0.30), vec3(0.08, 0.12, 0.24), ss(0.0, 0.35, hy));
+  col = mix(col, vec3(0.02, 0.03, 0.07), ss(0.3, 1.0, hy));
+  col += vec3(1.3, 1.25, 1.1) * exp(-dot(p - vec2(220.0, 820.0), p - vec2(220.0, 820.0)) / 5.0);
+  col += vec3(0.5, 0.5, 0.6) * 0.04 * exp(-length(p - vec2(220.0, 820.0)) / 40.0);
+  // the dune: a long ridge rising away to the right; the traveller climbs its slope
+  float ridge = HY - 40.0 + 140.0 * ss(-600.0, 500.0, p.x) - 40.0 * ss(300.0, 600.0, p.x) + 12.0 * (vfbm(vec2(p.x * 0.004, 0.0), 3) - 0.5);
+  if (p.y < ridge) {
+    float k = ridge - p.y;
+    vec3 sand = mix(vec3(0.20, 0.16, 0.20), vec3(0.07, 0.07, 0.11), ss(0.0, 900.0, k));
+    // the sky's last light on the face toward it; wind ripples
+    sand *= 0.9 + 0.12 * sin(p.y * 0.12 + p.x * 0.02 + 3.0 * vfbm(p * 0.01, 3)) * ss(1400.0, 200.0, k);
+    sand += vec3(0.3, 0.2, 0.18) * 0.12 * exp(-k / 25.0);
+    col = sand;
   }
-  // heat shimmer and sparks
-  for (int i = 0; i < 30; i++) {
-    float fi = float(i);
-    float ph = fract(hash11(fi) + T * (0.15 + 0.1 * hash11(fi + 1.0)));
-    vec2 ep = vec2(-600.0 + 1200.0 * hash11(fi + 2.0) + 30.0 * sin(T * 2.0 + fi), -300.0 + ph * 1300.0) * s + vec2(0.0, 140.0 * back);
-    col += vec3(1.4, 0.6, 0.18) * (1.0 - ph) * exp(-dot(p - ep, p - ep) / 6.0);
-  }
-  col *= mix(1.0, 0.5, ss(80.0, -350.0, p.y) * ss(-750.0, -300.0, p.y));
-  return col;
-}` };
-
-// 16 — وما هم عنها بغائبين (أي لا يغيبون عن العذاب ساعة واحدة، ولا يخفف عنهم من عذابها). An hourglass stands before fire seen
-// out of focus. Its sand runs; at «عنها» the camera has come close; at «بغائبين», when one hour would be done, the glass
-// turns over by itself and runs again: no hour passes in which they are away from it.
-P.s16 = { note: 'cinematic: an hourglass before blurred fire turns over at بغائبين and runs on', glsl: CINE_HEAD + /* glsl */ `
-float bulbR(float y) { float u = (abs(y) - 0.5) / 0.47; return 0.4 * sqrt(max(1.0 - u * u, 0.0)) * ss(0.0, 0.06, abs(y)) + 0.035 * ss(0.1, 0.0, abs(y)); }
-// one hourglass drawn upright, local coords: y in -1..1 is the glass; aTop sand in the upper bulb, aBot in the lower; run 0/1
-vec3 glass(vec2 q, vec3 col, float aTop, float aBot, float run, float px) {
-  float r = bulbR(q.y);
-  float inG = step(abs(q.y), 0.97);
-  float dIn = abs(q.x) - r;
-  // sand: the lower bulb fills from its floor as a heap; the upper holds what is left, sitting on the neck with a dip
-  float lowLevel = -0.97 + 0.9 * aBot;
-  float heap = lowLevel + 0.12 * aBot * (1.0 - abs(q.x) / 0.4);
-  float upLevel = 0.03 + 0.9 * aTop;
-  float dip = 0.1 * aTop * (1.0 - abs(q.x) / 0.4);
-  float sand = 0.0;
-  if (q.y < 0.0) sand = step(q.y, heap);
-  else sand = step(q.y, upLevel - dip) * step(0.0, aTop - 0.02);
-  vec3 sc = vec3(0.78, 0.55, 0.32) * (0.75 + 0.35 * vn(q * 300.0)) * (0.7 + 0.3 * ss(-1.0, 1.0, q.x));
-  // the thread of falling sand
-  float strm = run * ss(px * 1.5, 0.0, abs(q.x) - 0.006) * step(heap, q.y) * step(q.y, 0.02) * step(0.02, aTop);
-  vec3 inside = col * 0.9 + vec3(0.02, 0.012, 0.01);
-  inside = mix(inside, sc, max(sand * ss(px, -px, dIn), strm));
-  col = mix(col, inside, ss(px, -px, dIn) * inG);
-  // the glass wall: a bright thin edge, a highlight down one side
-  float edge = ss(px * 2.5, 0.0, abs(dIn)) * inG;
-  col += vec3(1.0, 0.7, 0.45) * 0.35 * edge;
-  col += vec3(1.0, 0.85, 0.7) * 0.18 * ss(0.03, 0.0, abs(q.x + r * 0.6)) * ss(0.0, 0.1, abs(q.y)) * inG * step(abs(q.x), r);
-  // the frame: two turned wooden plates and three posts
-  float plate = max(abs(q.x) - 0.5, abs(abs(q.y) - 1.03) - 0.06);
-  plate = length(max(vec2(abs(q.x) - 0.48, abs(abs(q.y) - 1.03) - 0.04), 0.0)) - 0.02;
-  float post = max(abs(abs(q.x) - 0.44) - 0.022 - 0.008 * sin(q.y * 30.0), abs(q.y) - 1.0);
-  float post2 = max(abs(q.x) - 0.018, abs(q.y) - 1.0) + 1e5 * step(0.0, 1.0); // hidden centre post (behind the glass)
-  float fr = min(plate, post);
-  vec3 wood = vec3(0.16, 0.08, 0.04) * (0.7 + 0.5 * vfbm(vec2(q.x * 30.0, q.y * 4.0), 3));
-  wood += vec3(1.0, 0.45, 0.15) * 0.25 * ss(-0.01, 0.0, fr) * ss(-0.5, 0.5, q.x);
-  col = mix(col, wood, ss(px, -px, fr));
-  return col;
-}
-vec3 shade(vec2 p) {
-  // fire, out of focus: soft discs of orange and red, flickering, filling the background
-  vec3 col = vec3(0.03, 0.01, 0.008);
+  // the traveller walks away up the slope; the camera stays
+  float pr = clamp(L / max(D, 1.0), 0.0, 1.0);
+  vec2 path0 = vec2(-60.0, -300.0), path1 = vec2(130.0, 410.0);
+  vec2 base = mix(path0, path1, 0.35 + 0.45 * pr);
+  float ht = mix(330.0, 120.0, 0.35 + 0.45 * pr);
+  // footprints back toward us
   for (int i = 0; i < 26; i++) {
     float fi = float(i);
-    vec2 c = vec2(-600.0 + 1200.0 * hash11(fi), -200.0 + 1200.0 * hash11(fi + 3.0));
-    c.y += 60.0 * sin(T * (0.6 + hash11(fi + 7.0)) + fi);
-    float r = 120.0 + 180.0 * hash11(fi + 5.0);
-    float fl = 0.6 + 0.4 * sin(T * (3.0 + 4.0 * hash11(fi + 9.0)) + fi * 2.0);
-    float disc = ss(r, r * 0.85, length(p - c));
-    col += mix(vec3(0.6, 0.12, 0.03), vec3(1.0, 0.5, 0.15), hash11(fi + 11.0)) * 0.22 * disc * fl;
+    float s = 0.35 + 0.45 * pr - fi * 0.028;
+    if (s < 0.0) break;
+    vec2 fp = mix(path0, path1, s) + vec2(mod(fi, 2.0) < 0.5 ? -1.0 : 1.0, 0.0) * mix(14.0, 5.0, s);
+    float sz = mix(14.0, 4.0, s);
+    vec2 d = (p - fp) / vec2(sz * 0.6, sz * 0.3);
+    col *= 1.0 - 0.45 * exp(-dot(d, d)) * ss(0.0, 0.05, 0.35 + 0.45 * pr - s);
   }
-  col += vec3(0.5, 0.12, 0.03) * 0.5 * vfbm(vec2(p.x * 0.002, p.y * 0.002 - T * 0.3), 4) * ss(-400.0, 600.0, p.y);
-  // the camera comes in on the glass over «وما هم عنها»
-  float zoom = mix(1.0, 1.25, ease_(ss(0.0, WS[2] + 0.3, L)));
-  vec2 c0 = vec2(0.0, 390.0);
-  float S = 295.0 * zoom;
-  // the turn at «بغائبين»
-  float t0 = WS[3] - 0.05, t1 = WS[3] + 0.6;
-  float turn = ease_(ss(t0, t1, L));
-  float drainRate = 0.11;
-  float aTopPre = 0.75 - drainRate * clamp(L, 0.0, t0);
-  float aTop, aBot, run;
-  float ang = 3.14159 * turn;
-  if (L < t1) {
-    aTop = aTopPre; aBot = 0.93 - aTopPre - 0.05 + 0.0; aBot = 1.0 - aTop - 0.12; run = 1.0 - ss(t0, t0 + 0.15, L);
-  } else {
-    // turned: what lay below is now above and runs down again
-    ang = 0.0;
-    float a0 = 1.0 - aTopPre - 0.12;
-    aTop = a0 - drainRate * (L - t1); aBot = 1.0 - aTop - 0.12; run = ss(t1, t1 + 0.1, L);
-  }
-  vec2 q = rot2(-ang) * ((p - c0) / S);
-  float px = 1.0 / S;
-  if (abs(q.x) < 0.6 && abs(q.y) < 1.15) col = glass(q, col, aTop, max(aBot, 0.0), run, px);
-  // contact shadow / table edge
-  float table = ss(c0.y - 1.15 * S + 4.0, c0.y - 1.15 * S - 4.0, p.y);
-  col = mix(col, vec3(0.035, 0.02, 0.015) + vec3(0.35, 0.1, 0.03) * 0.25 * vfbm(p * vec2(0.004, 0.05), 3), table);
-  col *= mix(1.0, 0.5, ss(80.0, -350.0, p.y) * ss(-750.0, -300.0, p.y));
-  return col;
-}` };
-
-// 17 — وما أدراك ما يوم الدين (تعظيم لشأن يوم القيامة). A pale, sunless light over a plain. We stand among people, seen from
-// behind, faceless; at «أدراك» the camera begins to rise; at «يوم الدين» it is high above, and the multitude reaches every
-// way to the horizon: the greatness of the Day shown by how many stand in it.
-P.s17 = { note: 'cinematic: rising from among a crowd until the multitude fills the plain to the horizon', glsl: CINE_HEAD + /* glsl */ `
-const float F = 1983.0;
-float H, PH;
-vec2 projW(vec3 w, out float dep) {
-  vec3 v = w - vec3(0.0, H, 0.0);
-  vec3 f = vec3(0.0, -sin(PH), cos(PH)), u = vec3(0.0, cos(PH), sin(PH));
-  dep = dot(v, f);
-  return vec2(v.x, dot(v, u)) * F / max(dep, 0.01);
-}
-vec3 shade(vec2 p) {
-  float rise = ease_(ss(WS[1] - 0.1, WS[4] + 0.7, L));
-  H = mix(1.75, 16.0, rise * rise);
-  PH = mix(0.03, 0.17, rise);
-  vec2 pp = p - vec2(0.0, 330.0);
-  vec3 rd = normalize(vec3(pp.x / F, 0.0, 0.0) + vec3(0.0, -sin(PH), cos(PH)) + vec3(0.0, cos(PH), sin(PH)) * (pp.y / F));
-  // sky: a pale, even, sunless light, brighter toward the horizon
-  vec3 col = mix(vec3(0.62, 0.60, 0.56), vec3(0.24, 0.26, 0.30), ss(0.0, 0.6, rd.y));
-  if (rd.y < 0.0) {
-    float t = -H / rd.y;
-    vec3 w = rd * t;
-    col = mix(vec3(0.26, 0.25, 0.24) * (0.9 + 0.15 * vfbm(w.xz * 0.2, 3)), vec3(0.62, 0.60, 0.56), 1.0 - exp(-t / 900.0));
-    // beyond the drawn rows the multitude goes on as a fine grain to the horizon
-    float far = ss(150.0, 260.0, t);
-    float gr = vn(vec2(w.x * 1.2, w.z * 0.6));
-    col = mix(col, mix(vec3(0.40, 0.39, 0.37), vec3(0.62, 0.60, 0.56), 1.0 - exp(-t / 1400.0)) * (0.92 + 0.12 * gr), far);
-  }
-  // near the camera, while it is low: whole figures, seen from behind, in rows
-  float low = 1.0;
-  {
-    for (int k = 95; k >= 0; k--) {
-      float fk = float(k);
-      float Z = 3.2 * pow(1.042, fk) * (1.0 + 0.03 * (hash11(fk) - 0.5));
-      float dep; vec2 b = projW(vec3(0.0, 0.0, Z), dep);
-      vec2 tp = projW(vec3(0.0, 1.7, Z), dep);
-      float ht = tp.y - b.y;
-      float qy = (pp.y - b.y) / ht;
-      if (qy < -0.05 || qy > 1.05 || ht < 1.5) continue;
-      float sc = F / dep, sp = 0.72, off = hash11(fk * 5.3) * sp;
-      float X = pp.x / sc;
-      float j0 = floor((X - off) / sp + 0.5);
-      for (int jj = -1; jj <= 1; jj++) {
-        float j = j0 + float(jj), hj = hash12(vec2(j, fk + 40.0));
-        if (hj < 0.18) continue;
-        float Xj = j * sp + off + 0.45 * (hash12(vec2(j, fk + 77.0)) - 0.5);
-        float hs = 0.86 + 0.2 * hash12(vec2(j * 1.7, fk));
-        vec2 q = vec2((pp.x - Xj * sc) / (ht * hs), (pp.y - b.y) / (ht * hs));
-        if (abs(q.x) > 0.4) continue;
-        float d = robeSD(q, 0.6 * sin(T * 0.7 + hj * 30.0), 0.15, 0.0);
-        float a = ss(1.0 / (ht * hs), -1.0 / (ht * hs), d) * min(ht / 4.0, 1.0);
-        vec3 rc = mix(vec3(0.58, 0.56, 0.52), vec3(0.42, 0.40, 0.37), hj) * mix(1.05, 0.8, ss(-0.15, 0.15, q.x));
-        rc = mix(rc, vec3(0.62, 0.60, 0.56), 1.0 - exp(-dep / 900.0));
-        col = mix(col, rc, a);
-      }
-    }
-  }
-  col *= 0.72;
-  col *= mix(1.0, 0.5, ss(80.0, -350.0, p.y) * ss(-750.0, -300.0, p.y));
-  return col;
-}` };
-
-// 18 — ثم ما أدراك ما يوم الدين (ثم أكده). The question again, stronger. One person alone on a vast, empty, pale plain,
-// seen from behind, faceless. At «ثم» we are close behind; over «ما أدراك» the camera draws back and back until the figure
-// is a speck in an immensity of ground and sky; at «يوم الدين» the whole horizon, end to end, turns to a line of light.
-P.s18 = { note: 'cinematic: a lone figure on an empty plain; the camera draws far back; the whole horizon turns to light', glsl: CINE_HEAD + /* glsl */ `
-const float F = 1983.0;
-vec3 shade(vec2 p) {
-  float back = ease_(ss(WS[1] - 0.1, WS[4] + 0.2, L));
-  float dist = mix(4.0, 150.0, back * back);
-  float H = mix(1.6, 14.0, back);
-  float line = ease_(ss(WS[4] - 0.1, WS[5] + 0.6, L));
-  float hy = 360.0 + 60.0 * back;
-  vec3 col;
-  if (p.y > hy) {
-    float u = (p.y - hy) / 600.0;
-    col = mix(vec3(0.42, 0.42, 0.44), vec3(0.10, 0.11, 0.14), ss(0.0, 1.0, u));
-    col *= 1.0 - 0.35 * line * ss(0.0, 0.8, u);
-  } else {
-    float z = F * H / max(hy - p.y, 1e-3);
-    col = mix(vec3(0.30, 0.29, 0.28), vec3(0.40, 0.40, 0.41), 1.0 - exp(-z / 3000.0));
-    col *= 0.85 + 0.2 * vfbm(vec2(p.x * z / F, z) * 0.08, 3);
-  }
-  // the horizon becomes a line of light from one end to the other
-  float dy = p.y - hy;
-  col += vec3(1.0, 0.92, 0.75) * line * (1.6 * exp(-dy * dy / 18.0) + 0.35 * exp(-abs(dy) / 70.0));
-  // the figure
-  float sc = F / dist;
-  float yb = hy - F * H / dist;
-  float ht = 1.7 * sc;
-  vec2 q = vec2(p.x - 0.0, p.y - yb) / max(ht, 0.5);
-  if (ht > 1.5) {
-    float d = robeSD(q, 0.0, 0.1, 0.0);
+  vec2 q = (p - base) / ht;
+  if (abs(q.x) < 0.5 && q.y > -0.05 && q.y < 1.1) {
+    float d = robeSD(q, L * 5.0, 0.05, 0.0);
     float a = ss(1.2 / ht, -1.2 / ht, d);
-    vec3 fc = vec3(0.05, 0.05, 0.06) + vec3(1.0, 0.9, 0.7) * 0.5 * line * ss(-0.02, 0.0, d);
+    vec3 fc = vec3(0.025, 0.025, 0.04) + vec3(0.6, 0.45, 0.4) * 0.25 * ss(-0.02, 0.0, d) * ss(0.4, 1.0, q.y);
     col = mix(col, fc, a);
-    col *= 1.0 - 0.3 * exp(-(q.x * q.x / 0.05 + q.y * q.y / 0.0008));
-  } else {
-    col = mix(col, vec3(0.04), 0.95 * exp(-dot(p - vec2(0.0, yb + 1.0), p - vec2(0.0, yb + 1.0)) / 1.2));
   }
-  col *= mix(1.0, 0.5, ss(80.0, -350.0, p.y) * ss(-750.0, -300.0, p.y));
-  return col;
-}` };
-
-// 19 — يوم لا تملك نفس لنفس شيئا والأمر يومئذ لله (أي لا يقدر أحد على نفع أحد ولا خلاصه مما هو فيه …). A misty grey plain.
-// Two people, faceless, face each other a few paces apart. At «تملك» one reaches out to the other, who reaches back; at
-// «لنفس» the hands come close but do not meet; the gap does not close; at «شيئا» their arms fall. At «والأمر» others
-// stand all across the plain, and at «يومئذ» every head bows and every motion stops; at «لله» a deep, even light comes
-// down over everything from above, and all is still.
-P.s19 = { note: 'cinematic: two people reach for each other and cannot; then all heads bow, all is still, light from above', glsl: CINE_HEAD + /* glsl */ `
-vec3 shade(vec2 p) {
-  float reach = ss(WS[2] - 0.1, WS[3] + 0.3, L);
-  float near_ = ss(WS[3], WS[4] + 0.3, L);
-  float fallA = ss(WS[5] - 0.1, WS[5] + 0.5, L);
-  float others = ss(WS[6] - 0.2, WS[6] + 0.6, L);
-  float bowAll = ease_(ss(WS[7] - 0.1, WS[7] + 0.8, L));
-  float light = ease_(ss(WS[8] - 0.2, WS[8] + 1.2, L));
-  float still = bowAll;
-  float hy = 380.0;
-  vec3 col = mix(vec3(0.34, 0.35, 0.37), vec3(0.10, 0.11, 0.13), ss(hy, 960.0, p.y));
-  if (p.y < hy) col = mix(vec3(0.16, 0.16, 0.17), vec3(0.32, 0.33, 0.35), ss(hy - 500.0, hy, p.y));
-  // mist drifting low over the plain; it stops when everything is stilled
-  float mt = T * (1.0 - still) * 0.04 + WS[7] * still * 0.04;
-  col = mix(col, vec3(0.38, 0.39, 0.41), 0.35 * vfbm(vec2(p.x * 0.002 + mt, p.y * 0.006), 4) * ss(hy + 200.0, hy - 200.0, p.y));
-  // light from above at «لله»: deep and even, no source shown
-  col += vec3(0.55, 0.52, 0.45) * light * (0.06 + 0.3 * ss(hy, 960.0, p.y));
-  // the multitude across the plain, far rows, appearing at «والأمر», bowing at «يومئذ»
-  if (others > 0.0) {
-    for (int k = 6; k >= 0; k--) {
-      float fk = float(k);
-      float yb = hy - 18.0 - fk * 26.0;
-      float ht = 70.0 + fk * 22.0;
-      float sp = 0.75 * ht;
-      float off = hash11(fk) * sp;
-      float j0 = floor((p.x - off) / sp + 0.5);
-      for (int jj = -1; jj <= 1; jj++) {
-        float j = j0 + float(jj), hj = hash12(vec2(j, fk));
-        if (hj < 0.3) continue;
-        float X = j * sp + off + 0.3 * sp * (hj - 0.5);
-        if (abs(X) < 300.0 && k > 3) continue;
-        vec2 q = vec2(p.x - X, p.y - yb) / ht;
-        if (abs(q.x) > 0.4 || q.y < -0.05 || q.y > 1.05) continue;
-        float d = robeSD(q, 0.0, bowAll * (0.8 + 0.2 * hj), 0.0);
-        float a = ss(1.2 / ht, -1.2 / ht, d) * others * ss(0.0, 0.3, others - hj * 0.5);
-        vec3 fc = mix(vec3(0.10, 0.10, 0.11), vec3(0.24, 0.24, 0.26), fk / 6.0) + vec3(0.5, 0.48, 0.42) * 0.25 * light * ss(-0.02, 0.0, d) * ss(0.6, 1.0, q.y);
-        col = mix(col, fc, a);
-      }
-    }
-  }
-  // the two, nearest, face to face
-  for (int s = 0; s < 2; s++) {
-    float sg = s == 0 ? 1.0 : -1.0;
-    float apart = 262.0 - 14.0 * near_ + 50.0 * fallA;
-    vec2 base = vec2(-sg * apart, hy - 300.0);
-    float ht = 520.0;
-    vec2 q = (p - base) / ht; q.x *= sg;
-    float arm = mix(0.0, mix(0.85, 1.0, near_), reach) * (1.0 - fallA);
-    float d = robeSD(q, 0.0, max(0.15 * fallA, bowAll), arm);
-    float a = ss(1.0 / ht, -1.0 / ht, d);
-    vec3 fc = vec3(0.07, 0.07, 0.08) + vec3(0.6, 0.57, 0.5) * 0.3 * (0.3 + light) * ss(-0.012, 0.0, d) * ss(0.4, 1.0, q.y);
-    col = mix(col, fc, a);
-    col *= 1.0 - 0.3 * exp(-(q.x * q.x / 0.04 + q.y * q.y / 0.0006));
-  }
-  col *= mix(1.0, 0.5, ss(80.0, -350.0, p.y) * ss(-750.0, -300.0, p.y));
+  // the lantern in the right hand, swinging gently, its warm light on the sand
+  vec2 lp = base + vec2(0.17, 0.46) * ht + vec2(0.012 * sin(L * 5.0), 0.0) * ht;
+  float r = length(p - lp);
+  col += vec3(1.6, 0.9, 0.4) * exp(-r * r / (0.0004 * ht * ht + 2.0)) + vec3(1.0, 0.6, 0.25) * 0.15 * exp(-r / (0.5 * ht));
+  col += vec3(1.0, 0.6, 0.25) * 0.06 * exp(-length((p - base) / vec2(1.0, 0.3)) / (0.6 * ht));
+  col *= mix(1.0, 0.6, ss(80.0, -350.0, p.y) * ss(-750.0, -300.0, p.y));
   return col;
 }` };
