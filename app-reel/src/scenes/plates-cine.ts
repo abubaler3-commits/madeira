@@ -3004,3 +3004,142 @@ vec3 shade(vec2 p) {
   col *= mix(1.0, 0.5, ss(80.0, -350.0, p.y) * ss(-750.0, -300.0, p.y));
   return col;
 }` };
+
+// 7 (rebuilt on the user's request) — الذي خلقك فسواك فعدلك. A drop (نطفة) falls into the dark and divides into cells at
+// «خلقك»; at «فسواك» a skeleton is raised like a building on a construction grid, bone by bone from the feet up; at «فعدلك»
+// a smooth, faceless sculpted body closes over it and stands upright, a plumb line and level lines showing it in balance.
+P.s7 = { note: 'cinematic (new style): a drop divides into cells, a skeleton is built up on a grid like a building, a faceless body closes over it, upright and balanced', glsl: CINE_HEAD + /* glsl */ `
+float capR(vec2 p, vec2 a, vec2 b, float ra, float rb) { vec2 pa = p - a, ba = b - a; float h = clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0); return length(pa - ba * h) - mix(ra, rb, h); }
+float ell(vec2 p, vec2 c, vec2 r) { return (length((p - c) / r) - 1.0) * min(r.x, r.y); }
+float bodyD(vec2 p) {
+  vec2 q = vec2(abs(p.x), p.y);
+  float d = ell(p, vec2(0.0, 702.0), vec2(30.0, 39.0));
+  d = smin(d, capR(p, vec2(0.0, 640.0), vec2(0.0, 672.0), 14.0, 12.0), 8.0);
+  float t = ell(p, vec2(0.0, 566.0), vec2(66.0, 66.0));
+  t = smin(t, ell(p, vec2(0.0, 482.0), vec2(56.0, 62.0)), 18.0);
+  t = smin(t, ell(p, vec2(0.0, 432.0), vec2(66.0, 44.0)), 16.0);
+  t = smin(t, capR(q, vec2(0.0, 616.0), vec2(78.0, 610.0), 22.0, 19.0), 14.0);
+  d = smin(d, t, 10.0);
+  float lg = capR(q, vec2(34.0, 425.0), vec2(38.0, 265.0), 30.0, 19.0);
+  lg = smin(lg, capR(q, vec2(38.0, 265.0), vec2(40.0, 122.0), 19.0, 11.0), 6.0);
+  lg = smin(lg, ell(q, vec2(43.0, 106.0), vec2(16.0, 10.0)), 6.0);
+  d = smin(d, lg, 10.0);
+  float ar = capR(q, vec2(84.0, 606.0), vec2(97.0, 472.0), 17.0, 12.0);
+  ar = smin(ar, capR(q, vec2(97.0, 472.0), vec2(105.0, 350.0), 12.0, 9.0), 5.0);
+  ar = smin(ar, ell(q, vec2(107.0, 324.0), vec2(10.0, 24.0)), 5.0);
+  return smin(d, ar, 5.0);
+}
+float BONE, BEDGE;
+void bone(float d, float e) { BONE = max(BONE, e * ss(1.2, -1.2, d)); BEDGE = max(BEDGE, e * ss(1.5, 0.0, abs(d + 1.8)) ); }
+float el(float P, float a) { return ease_(ss(a, a + 0.12, P)); }
+void skeleton(vec2 p, float P) {
+  BONE = 0.0; BEDGE = 0.0;
+  float e; vec2 q;
+  e = el(P, 0.0);  q = vec2(abs(p.x), p.y - (1.0 - e) * 50.0);
+  bone(min(capR(q, vec2(40.0, 262.0), vec2(41.0, 122.0), 7.0, 5.5), min(length(q - vec2(40.0, 262.0)) - 10.0, length(q - vec2(41.0, 120.0)) - 8.0)), e);
+  bone(ell(q, vec2(44.0, 106.0), vec2(14.0, 6.0)), e);
+  e = el(P, 0.08); q = vec2(abs(p.x), p.y - (1.0 - e) * 50.0);
+  bone(min(capR(q, vec2(33.0, 418.0), vec2(39.0, 274.0), 7.5, 6.5), min(length(q - vec2(27.0, 422.0)) - 10.0, length(q - vec2(39.0, 270.0)) - 11.0)), e);
+  e = el(P, 0.18); q = vec2(abs(p.x), p.y - (1.0 - e) * 50.0);
+  bone(max(abs(ell(q, vec2(0.0, 438.0), vec2(58.0, 34.0))) - 6.0, q.y - 458.0), e);
+  bone(ell(q, vec2(0.0, 432.0), vec2(13.0, 22.0)), e);
+  for (int i = 0; i < 18; i++) {
+    float fi = float(i);
+    e = el(P, 0.26 + fi * 0.014); q = vec2(abs(p.x), p.y - (1.0 - e) * 40.0);
+    float w = 10.0 - 3.0 * ss(12.0, 17.0, fi);
+    bone(sdBox(q - vec2(0.0, 458.0 + fi * 11.5), vec2(w, 4.0)) - 1.2, e);
+  }
+  for (int k = 0; k < 10; k++) {
+    float fk = float(k);
+    e = el(P, 0.5 + fk * 0.018); q = vec2(abs(p.x), p.y - (1.0 - e) * 40.0);
+    float yk = 612.0 - 12.5 * fk, wk = 38.0 + 15.0 * sin(3.1416 * (fk + 1.5) / 12.0);
+    float f = yk - 34.0 * (q.x / wk) * (q.x / wk), fp = -68.0 * q.x / (wk * wk);
+    float dd = abs(q.y - f) / sqrt(1.0 + fp * fp) - 3.2;
+    bone(max(dd, max(q.x - wk, 8.0 - q.x)), e);
+  }
+  e = el(P, 0.62); q = vec2(abs(p.x), p.y - (1.0 - e) * 40.0);
+  bone(capR(p - vec2(0.0, (1.0 - e) * 40.0), vec2(0.0, 612.0), vec2(0.0, 522.0), 5.0, 3.5), e);
+  bone(capR(q, vec2(8.0, 630.0), vec2(76.0, 620.0), 3.8, 3.5), e);
+  e = el(P, 0.7); q = vec2(abs(p.x), p.y - (1.0 - e) * 50.0);
+  bone(min(capR(q, vec2(86.0, 604.0), vec2(97.0, 478.0), 6.0, 5.0), min(length(q - vec2(85.0, 607.0)) - 10.0, length(q - vec2(97.0, 474.0)) - 8.0)), e);
+  e = el(P, 0.77); q = vec2(abs(p.x), p.y - (1.0 - e) * 50.0);
+  bone(min(capR(q, vec2(95.0, 468.0), vec2(102.0, 352.0), 3.6, 3.4), capR(q, vec2(101.0, 468.0), vec2(110.0, 352.0), 3.2, 3.0)), e);
+  bone(ell(q, vec2(107.0, 328.0), vec2(8.0, 18.0)), e);
+  e = el(P, 0.86); q = vec2(abs(p.x), p.y - (1.0 - e) * 60.0);
+  bone(min(ell(q, vec2(0.0, 708.0), vec2(29.0, 34.0)), ell(q, vec2(0.0, 680.0), vec2(20.0, 14.0))), e);
+  bone(capR(q, vec2(0.0, 650.0), vec2(0.0, 666.0), 5.0, 5.0), e);
+}
+vec3 shade(vec2 pIn) {
+  vec2 p = (pIn - vec2(0.0, 40.0)) / 0.9 + vec2(0.0, 100.0);
+  float C = ss(WS[1] - 0.12, WS[2] - 0.15, L);
+  float P = ss(WS[2] - 0.2, WS[3] - 0.1, L);
+  float F = ease_(ss(WS[3] - 0.15, WS[3] + 0.7, L));
+  vec3 col = vec3(0.012, 0.012, 0.014) + vec3(0.07, 0.06, 0.05) * exp(-length((p - vec2(-200.0, 700.0)) / vec2(700.0, 900.0)));
+  col += vec3(0.03, 0.028, 0.025) * ss(100.0, 60.0, p.y) * ss(-300.0, 60.0, p.y);
+  // the construction grid: head-unit levels and a plumb line, like a builder's drawing
+  float grid = 0.0;
+  for (int k = 0; k <= 8; k++) { float y = 102.0 + 80.0 * float(k); grid = max(grid, ss(1.2, 0.0, abs(p.y - y)) * ss(170.0, 150.0, abs(p.x)) * (0.5 + 0.5 * step(0.5, fract(p.x / 12.0)))); }
+  float plumb = ss(1.2, 0.0, abs(p.x)) * ss(80.0, 100.0, p.y) * ss(800.0, 760.0, p.y);
+  float scaf = ss(0.0, 0.15, P) * (1.0 - 0.7 * F);
+  col += vec3(0.9, 0.65, 0.3) * (grid * 0.18 + plumb * 0.3) * scaf;
+  // the drop, falling into the dark
+  vec2 cc = vec2(0.0, 472.0);
+  float fall = ss(0.0, max(WS[1] - 0.05, 0.2), L);
+  if (C < 0.01) {
+    vec2 dp = vec2(0.0, mix(960.0, cc.y, fall * fall));
+    vec2 v = (p - dp) / vec2(13.0, 13.0 + 10.0 * (1.0 - fall));
+    float r = length(v);
+    float z = sqrt(max(1.0 - r * r, 0.0));
+    col = mix(col, vec3(0.55, 0.6, 0.65) * (0.3 + 0.7 * z) + vec3(1.0) * exp(-length(v - vec2(-0.35, 0.4)) * 8.0), ss(1.0, 0.9, r));
+  }
+  // cells dividing: 1, 2, 4 ... 32, a pearly cluster
+  float cellA = ss(0.0, 0.02, C) * (1.0 - ss(0.2, 0.55, P));
+  if (cellA > 0.0) {
+    float n = exp2(floor(min(C * 5.99, 5.0)));
+    float sub = fract(C * 5.99);
+    float Rc = 15.0 + 12.0 * C;
+    float rc = Rc / sqrt(n) * 1.08 * (0.9 + 0.1 * ss(0.0, 0.3, sub));
+    vec3 acc = vec3(0.0); float aa = 0.0;
+    for (int i = 0; i < 32; i++) {
+      float fi = float(i); if (fi >= n) break;
+      float rr = n < 1.5 ? 0.0 : Rc * sqrt((fi + 0.5) / n) * 0.82;
+      vec2 c = cc + rr * vec2(cos(fi * 2.39996 + C), sin(fi * 2.39996 + C));
+      vec2 v = (p - c) / rc; float r = length(v);
+      if (r < 1.0) {
+        float z = sqrt(1.0 - r * r);
+        vec3 cl = vec3(0.75, 0.66, 0.6) * (0.25 + 0.75 * max(dot(normalize(vec3(v, z)), normalize(vec3(-0.5, 0.6, 0.6))), 0.0)) + vec3(0.9, 0.7, 0.5) * 0.25 * pow(1.0 - z, 2.0);
+        float a = ss(1.0, 0.92, r);
+        acc = acc + cl * a * (1.0 - aa); aa = aa + a * (1.0 - aa);
+      }
+    }
+    col = mix(col, acc / max(aa, 1e-3), aa * cellA);
+    col += vec3(1.0, 0.8, 0.55) * 0.12 * exp(-length(p - cc) / 50.0) * cellA;
+  }
+  // the skeleton raised bone by bone
+  skeleton(p, P);
+  vec3 boneC = vec3(0.82, 0.76, 0.64) * (0.55 + 0.25 * vfbm(p * 0.05, 2)) * (0.75 + 0.25 * ss(-200.0, 200.0, -p.x + p.y * 0.3 - 450.0 * 0.3));
+  col = mix(col, boneC * 0.85, BONE * (1.0 - F));
+  col += vec3(1.0, 0.75, 0.4) * 0.15 * BEDGE * (1.0 - BONE) * (1.0 - F);
+  // the body closing over it: faceless, smooth, sculpted like warm stone, upright
+  float d = bodyD(p);
+  if (F > 0.0 && d < 2.0) {
+    vec2 e = vec2(1.5, 0.0);
+    float hx = exp(-max(-bodyD(p - e.xy), 0.0) / 11.0) - exp(-max(-bodyD(p + e.xy), 0.0) / 11.0);
+    float hy = exp(-max(-bodyD(p - e.yx), 0.0) / 11.0) - exp(-max(-bodyD(p + e.yx), 0.0) / 11.0);
+    vec3 n = normalize(vec3(-hx, -hy, 0.2));
+    vec3 Ld = normalize(vec3(-0.55, 0.5, 0.65));
+    float dif = max(dot(n, Ld), 0.0);
+    float rim = pow(1.0 - n.z, 3.0) * ss(-0.2, 0.6, n.x * 0.6 + n.y * 0.4 + 0.3);
+    vec3 skin = vec3(0.6, 0.52, 0.45) * (0.12 + 0.85 * dif) + vec3(1.0, 0.82, 0.6) * 0.35 * rim;
+    skin *= 0.92 + 0.08 * vfbm(p * 0.03, 3);
+    float reveal = ss(0.0, 1.0, F * 1.4 - (p.y - 100.0) / 700.0 * 0.4);
+    col = mix(col, skin, ss(1.5, -1.5, d) * reveal);
+  }
+  // balance: the plumb line and level lines at shoulders and hips glow as it stands true
+  float lv = max(ss(1.4, 0.0, abs(p.y - 616.0)), ss(1.4, 0.0, abs(p.y - 432.0))) * ss(150.0, 120.0, abs(p.x));
+  float glowB = F * (1.0 - 0.6 * ss(WS[3] + 0.8, D, L));
+  col += vec3(1.0, 0.75, 0.35) * (lv * 0.5 + plumb * 0.6) * glowB * ss(0.0, 1.0, 1.0 - ss(-1.0, 1.0, bodyD(p)) * 0.6);
+  col += vec3(0.9, 0.7, 0.45) * 0.04 * exp(-abs(p.y - 96.0) / 6.0) * ss(160.0, 0.0, abs(p.x)) * max(P, F);
+  col *= mix(1.0, 0.5, ss(80.0, -350.0, pIn.y) * ss(-750.0, -300.0, pIn.y));
+  return col;
+}` };
