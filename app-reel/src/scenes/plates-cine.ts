@@ -1871,7 +1871,90 @@ vec3 shade(vec2 p) {
   return col;
 }` };
 
-//@@16-19
+// 16 — وما هم عنها بغائبين (أي لا يغيبون عن العذاب ساعة واحدة، ولا يخفف عنهم من عذابها …). No people: the hours. A great dial
+// of dark stone, twelve hour-slots cut round its rim, in a fire-lit darkness. A single bronze hand sweeps round; every hour it
+// passes kindles red and stays alight: not one goes dark. At «بغائبين» the ring is complete and burns whole.
+P.s16 = { note: 'cinematic (new style): a stone hour dial; the hand sweeps and every hour it passes kindles and stays lit', glsl: CINE_HEAD + /* glsl */ `
+float HA, RING;
+float hourLit(int k) { float a = float(k) / 12.0; return ss(a - 0.005, a + 0.03, HA); }
+// height of the carved dial face at uv (dial radius 1)
+float dialH(vec2 uv) {
+  float r = length(uv), a = atan(uv.x, uv.y);
+  float h = 0.0;
+  h += 0.03 * ss(1.02, 1.0, r) - 0.03;                         // the edge
+  h -= 0.012 * ss(0.006, 0.0, abs(r - 0.93) - 0.012);          // ring grooves
+  h -= 0.012 * ss(0.006, 0.0, abs(r - 0.70) - 0.008);
+  h -= 0.008 * ss(0.006, 0.0, abs(r - 0.25) - 0.006);
+  float sec = a / 6.28318 * 12.0; float sf = fract(sec + 0.5) - 0.5;
+  float slot = max(abs(sf) * 6.28318 / 12.0 * r - 0.028, abs(r - 0.815) - 0.085);
+  h -= 0.04 * ss(0.004, -0.004, slot);
+  float fine = fract(a / 6.28318 * 60.0 + 0.5) - 0.5;
+  h -= 0.006 * ss(0.03, 0.0, abs(fine)) * ss(0.006, 0.0, abs(r - 0.96) - 0.015);
+  h += 0.004 * (vfbm(uv * 14.0, 4) - 0.5) + 0.002 * (vfbm(uv * 60.0, 3) - 0.5);
+  return h;
+}
+vec3 shade(vec2 p) {
+  HA = L / max(WS[3] + 0.25, 0.5);
+  RING = ss(WS[3] - 0.1, WS[3] + 0.6, L);
+  vec3 ro = vec3(0.6, -1.9 + 0.3 * L / D, -8.4 + 0.9 * ease_(L / D));
+  vec3 ta = vec3(0.0, 0.05, 0.0);
+  vec2 pp = p - vec2(0.0, 360.0);
+  vec3 rd = camRay(pp, ta - ro, 0.0, 0.6);
+  vec3 col = vec3(0.01, 0.006, 0.005) + vec3(0.3, 0.07, 0.01) * 0.12 * ss(-200.0, -1000.0, p.y);
+  float t = -ro.z / rd.z;
+  if (t > 0.0) {
+    vec2 uv = (ro + rd * t).xy;
+    float r = length(uv);
+    if (r < 1.05) {
+      float e = 0.0025;
+      float h0 = dialH(uv), hx = dialH(uv + vec2(e, 0.0)), hy = dialH(uv + vec2(0.0, e));
+      vec3 n = normalize(vec3(-(hx - h0) / e, -(hy - h0) / e, 1.0));
+      n.z = -n.z; // the face looks toward -z (the camera)
+      vec3 alb = vec3(0.045, 0.04, 0.038) * (0.7 + 0.6 * vfbm(uv * 5.0, 4));
+      // light from the twelve hours: each lit slot a red-hot coal lighting the stone round it
+      vec3 lit = vec3(0.0); float emit = 0.0;
+      float a = atan(uv.x, uv.y);
+      for (int k = 0; k < 12; k++) {
+        float ak = float(k) / 12.0 * 6.28318;
+        vec2 c = 0.815 * vec2(sin(ak), cos(ak));
+        float on = hourLit(k);
+        float flick = 0.85 + 0.15 * sin(T * 7.0 + float(k) * 2.3);
+        vec3 lv = vec3(c - uv, -0.06); float dl = length(lv);
+        lit += vec3(1.0, 0.3, 0.05) * on * flick * max(dot(n, lv / dl) * -1.0 * -1.0, 0.0) * 0.02 / (dl * dl + 0.01) * (1.0 + RING);
+      }
+      // the slots glow where their hour is lit
+      float sec = a / 6.28318 * 12.0; int kk = int(mod(floor(sec + 0.5), 12.0));
+      float onK = 0.0;
+      for (int k = 0; k < 12; k++) if (k == kk) onK = hourLit(k);
+      float slotM = ss(-0.01, -0.03, h0 + 0.0) * ss(0.72, 0.74, r) * ss(0.91, 0.89, r);
+      vec3 coal = mix(vec3(0.6, 0.06, 0.0), vec3(2.0, 0.7, 0.12), 0.5 + 0.5 * vfbm(uv * 30.0 + T * 0.6, 3)) * (0.8 + 0.5 * RING);
+      vec3 c = alb * (vec3(0.05, 0.05, 0.06) + lit * 6.0);
+      c += vec3(0.25, 0.22, 0.2) * 0.04 * pow(max(dot(n, normalize(vec3(-0.5, 0.6, -0.6))), 0.0), 3.0);
+      c = mix(c, coal * onK, slotM * onK);
+      // the hand: a bronze blade from the centre, its counterweight behind, a hub
+      float ha = HA * 6.28318;
+      vec2 hd = vec2(sin(ha), cos(ha));
+      vec2 q = vec2(dot(uv, vec2(hd.y, -hd.x)), dot(uv, hd));
+      float blade = max(abs(q.x) - mix(0.035, 0.006, clamp(q.y / 0.85, 0.0, 1.0)), max(q.y - 0.86, -q.y - 0.22));
+      blade = min(blade, length(uv) - 0.07);
+      vec2 qs = q - vec2(0.02, -0.03);
+      float shadow = max(abs(qs.x) - mix(0.04, 0.01, clamp(qs.y / 0.85, 0.0, 1.0)), max(qs.y - 0.86, -qs.y - 0.22));
+      c *= 1.0 - 0.6 * ss(0.02, -0.01, shadow);
+      float bm = ss(0.003, -0.003, blade);
+      vec3 bronze = vec3(0.55, 0.32, 0.14) * (0.15 + 0.85 * ss(-0.03, 0.0, -abs(q.x) + 0.01)) * (0.2 + 1.2 * RING * 0.5) + vec3(1.0, 0.45, 0.12) * 0.25 * ss(0.012, 0.0, abs(q.x));
+      c = mix(c, bronze, bm);
+      c *= ss(1.05, 1.03, r);
+      col = mix(col, c, ss(1.05, 1.035, r));
+      // the whole ring breathing heat at the end
+      col += vec3(1.0, 0.3, 0.05) * 0.25 * RING * exp(-pow((r - 0.815) / 0.08, 2.0));
+    }
+  }
+  col = col / (1.0 + 0.4 * col);
+  col *= mix(1.0, 0.45, ss(80.0, -350.0, p.y) * ss(-750.0, -300.0, p.y));
+  return col;
+}` };
+
+//@@17-19
 
 // INTRO — نور الهداية. Night in the desert, deep and still under the stars. On the sand close to us stands an old brass
 // oil lamp, cold. A spark; the wick catches; the small flame steadies and its light spreads out over the ripples of the
