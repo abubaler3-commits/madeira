@@ -1648,7 +1648,227 @@ vec3 shade(vec2 p) {
   return col;
 }` };
 
-//@@14-19
+// 14 — وإن الفجار لفي جحيم (ثم ذكر ما يصير إليه الفجار من الجحيم والعذاب المقيم). No people. Night over a plain of black
+// cracked rock under low smoke. At «الفجار» the cracks begin to glow far off and the glow runs in toward us along them; at
+// «جحيم» the whole plain takes fire: flames stand up out of every crack to the horizon, the smoke above burns red, embers.
+P.s14 = { note: 'cinematic (new style): a cracked black plain; glow runs along the cracks; at جحيم the whole plain takes fire', glsl: CINE_HEAD + /* glsl */ `
+vec3 RO; float RUN, FIRE, ZF;
+// cracks: distance to the nearest Voronoi edge in the rock (m)
+float crackD(vec2 x) {
+  vec2 g = x / 1.3; vec2 i = floor(g), f = fract(g);
+  vec2 mr = vec2(0.0); float md = 8.0; vec2 mg = vec2(0.0);
+  for (int y = -1; y <= 1; y++) for (int xx = -1; xx <= 1; xx++) {
+    vec2 b = vec2(float(xx), float(y)); vec2 r = b + hash22(i + b) - f; float d = dot(r, r);
+    if (d < md) { md = d; mr = r; mg = b; }
+  }
+  md = 8.0;
+  for (int y = -2; y <= 2; y++) for (int xx = -2; xx <= 2; xx++) {
+    vec2 b = mg + vec2(float(xx), float(y)); vec2 r = b + hash22(i + b) - f;
+    if (dot(mr - r, mr - r) > 1e-5) md = min(md, dot(0.5 * (mr + r), normalize(r - mr)));
+  }
+  return md * 1.3;
+}
+float glowAt(vec2 xz) { return ss(ZF - 4.0, ZF + 4.0, xz.y) * RUN; }
+vec3 fireRamp(float k) { // black-body-ish: deep red → orange → yellow-white
+  return mix(mix(vec3(0.5, 0.04, 0.0), vec3(1.6, 0.45, 0.06), ss(0.0, 0.5, k)), vec3(2.6, 1.9, 0.9), ss(0.55, 1.0, k));
+}
+vec3 sky(vec3 rd) {
+  // a low ceiling of smoke, lit from beneath by what burns
+  float el = max(rd.y, 0.0);
+  vec2 uv = rd.xz / max(rd.y + 0.06, 0.02) * 0.35;
+  float sm = vfbm(uv + vec2(T * 0.04, T * 0.02), 5);
+  float sm2 = vfbm(uv * 2.3 - vec2(T * 0.06, 0.0), 4);
+  vec3 c = vec3(0.006, 0.006, 0.008) * (0.6 + sm);
+  float under = (0.25 * RUN + 1.0 * FIRE) * exp(-el / 0.25);
+  c += vec3(0.55, 0.12, 0.02) * under * (0.25 + 0.75 * sm * sm2) * 0.6;
+  c += vec3(0.25, 0.05, 0.01) * 0.12 * RUN * exp(-el / 0.04);
+  return c;
+}
+vec3 shade(vec2 p) {
+  RUN = ss(WS[1] - 0.15, WS[1] + 0.3, L);
+  ZF = mix(160.0, RO.z, 0.0);
+  float runA = ease_(ss(WS[1] - 0.1, WS[3] - 0.05, L));
+  FIRE = ease_(ss(WS[3] - 0.15, WS[3] + 0.7, L));
+  float crane = 0.0;
+  RO = vec3(0.0, 1.7, 0.7 * L);
+  ZF = mix(170.0, RO.z + 1.0, pow(runA, 0.6));
+  vec2 pp = p - vec2(0.0, 380.0);
+  vec3 rd = camRay(pp, vec3(0.0, -0.06, 1.0), 0.0, 0.8);
+  vec3 col;
+  float tg = rd.y < 0.0 ? RO.y / -rd.y : 1e9;
+  if (tg < 1e8) {
+    vec3 w = RO + rd * tg; vec2 xz = w.xz + FIRE * 0.06 * vec2(snoise(vec3(w.xz * 0.8, T * 2.0)), snoise(vec3(w.xz * 0.8 + 4.0, T * 2.0)));
+    float e = 0.02 + 0.0015 * tg;
+    float h0 = vfbm(xz * 1.3, 4), hx = vfbm((xz + vec2(e, 0.0)) * 1.3, 4), hz = vfbm((xz + vec2(0.0, e)) * 1.3, 4);
+    vec3 n = normalize(vec3(-(hx - h0) / e * 0.15, 1.0, -(hz - h0) / e * 0.15));
+    float cd = crackD(xz + 0.9 * vec2(vfbm(xz * 0.5, 3), vfbm(xz * 0.5 + 4.0, 3)) + 0.15 * vec2(vfbm(xz * 3.0, 2), vfbm(xz * 3.0 + 2.0, 2)));
+    float g = glowAt(xz);
+    float pxw = 0.0012 * tg;
+    float cw = (0.012 + 0.035 * ss(0.35, 0.75, vfbm(xz * 0.4, 3))) * (0.6 + 0.8 * vfbm(xz * 2.0, 3)) * (1.0 + 2.2 * FIRE * ss(0.3, 0.7, vfbm(xz * 0.3 + 6.0, 3)));
+    float core = ss(cw + pxw, cw * 0.3, cd);
+    float flick = 0.8 + 0.2 * sin(T * 6.0 + xz.x * 3.0 + xz.y * 2.0);
+    vec3 rock = vec3(0.018, 0.016, 0.016) * (0.7 + 0.6 * h0);
+    // light on the rock: the crack's own glow close by, the burning plain, and the sky's red underside
+    float near = exp(-cd / 0.2) * g;
+    rock += vec3(0.9, 0.25, 0.04) * near * 0.35 * (0.5 + 0.5 * n.y);
+    rock += vec3(0.8, 0.22, 0.04) * FIRE * 0.14 * (0.4 + 0.6 * h0) * max(n.y, 0.0);
+    col = rock + fireRamp(0.25 + 0.35 * g * flick + 0.12 * FIRE) * core * g * (0.55 + 0.45 * FIRE);
+    col = mix(col, vec3(0.06, 0.012, 0.004) * (0.3 * RUN + FIRE), 1.0 - exp(-tg / 90.0));
+  } else col = sky(rd);
+  // the fire along the horizon: tongues standing up across the whole width of the plain, smoke rolling above them
+  {
+    float az = atan(rd.x, rd.z);
+    vec3 em = vec3(0.0);
+    for (int k = 0; k < 3; k++) {
+      float fk = float(k);
+      float hz = (0.03 + 0.045 * fk) * FIRE * (0.7 + 0.6 * vfbm(vec2(az * 3.0 + fk * 7.0, 1.0), 3));
+      float base = -0.006 - 0.02 * fk;
+      float v = (rd.y - base) / max(hz, 1e-4);
+      if (v > -0.2 && v < 1.6) {
+        vec2 fq = vec2(az * (90.0 - 25.0 * fk), v * 2.2 - T * (2.2 - 0.4 * fk));
+        fq.x += 0.9 * snoise(fq * 0.5 + fk * 3.0);
+        float n = 0.5 + 0.5 * (0.65 * snoise(fq) + 0.35 * snoise(fq * 2.3 + 5.0));
+        float tongue = n * 1.15 - v * v * 0.9;
+        float m = ss(0.22, 0.34, tongue) * ss(-0.2, 0.05, v);
+        float temp = clamp(tongue * 1.3 - 0.1 + 0.3 * (1.0 - v), 0.0, 1.0);
+        vec3 fc = fireRamp(temp * 0.85) * (0.45 + 0.5 * temp);
+        col = mix(col, fc, m * (1.0 - 0.25 * fk));
+      }
+    }
+    // smoke rising from it, red from beneath
+    float sv = rd.y / (0.22 * FIRE + 1e-3);
+    float sm = ss(0.3, 0.7, vfbm(vec2(az * 6.0, rd.y * 14.0 - T * 0.35), 5)) * ss(1.2, 0.1, sv) * ss(-0.01, 0.03, rd.y) * FIRE;
+    col = mix(col, vec3(0.02, 0.006, 0.003) + vec3(0.45, 0.10, 0.015) * 0.5 * exp(-max(sv, 0.0) * 2.5), sm * 0.85);
+  }
+  // heat glow on the air near the ground, and embers rising
+  col += vec3(0.6, 0.15, 0.02) * 0.05 * FIRE * exp(-abs(rd.y) / 0.08);
+  for (int i = 0; i < 40; i++) {
+    float fi = float(i);
+    float t0 = WS[3] - 0.2 + 0.035 * fi;
+    if (L < t0) continue;
+    float a = L - t0;
+    vec2 ec = vec2((hash11(fi * 4.3) - 0.5) * 1200.0 + 60.0 * sin(a * 2.0 + fi), -700.0 + 1400.0 * hash11(fi * 7.1) + a * (220.0 + 180.0 * hash11(fi)));
+    float sz = 1.5 + 3.5 * hash11(fi * 2.9);
+    vec2 v = vec2(0.3 * cos(a * 2.0 + fi), 1.0);
+    vec2 d = p - ec; float along = dot(d, normalize(v)); float perp = length(d - normalize(v) * along);
+    float m = exp(-perp * perp / (sz * sz)) * exp(-along * along / (sz * sz * 9.0));
+    col += vec3(2.0, 0.8, 0.15) * m * ss(0.0, 0.2, a) * (0.6 + 0.4 * sin(T * 9.0 + fi));
+  }
+  col = col / (1.0 + 0.5 * col); col *= 0.85;
+  col *= mix(1.0, 0.4, ss(80.0, -350.0, p.y) * ss(-750.0, -300.0, p.y));
+  return col;
+}` };
+
+// 15 — يصلونها يوم الدين (أي يوم الحساب والجزاء والقيامة). No people: the reckoning itself. Darkness; a great brass balance,
+// close. At «يصلونها» heat and a red light rise from below and grow; at «يوم» the camera draws back to the whole balance;
+// at «الدين» the beam tips, one pan falls: the account is settled.
+P.s15 = { note: 'cinematic (new style): a brass balance in darkness, lit by fire from below; at الدين the beam tips', glsl: CINE_HEAD + /* glsl */ `
+float ANG; vec3 E1, E2;
+float HEAT;
+float sdCyl(vec3 p, float r, float h) { vec2 d = abs(vec2(length(p.xz), p.y)) - vec2(r, h); return min(max(d.x, d.y), 0.0) + length(max(d, 0.0)); }
+float sdSegR(vec3 p, vec3 a, vec3 b, float r) { vec3 pa = p - a, ba = b - a; float h = clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0); return length(pa - ba * h) - r; }
+float pan(vec3 p, vec3 c) {
+  vec3 q = p - c;
+  float bowl = abs(length(q - vec3(0.0, 0.42, 0.0)) - 0.5) - 0.012;
+  bowl = max(bowl, q.y - 0.06);
+  return bowl;
+}
+// returns distance; mat in M: 0 brass, 1 chain
+float M;
+float map(vec3 p) {
+  // the column: a stepped foot, a fluted shaft, a capital
+  float d = sdCyl(p - vec3(0.0, -1.55, 0.0), 0.42, 0.06);
+  d = min(d, sdCyl(p - vec3(0.0, -1.44, 0.0), 0.3, 0.06));
+  float ang = atan(p.z, p.x);
+  float sh = sdCyl(p - vec3(0.0, -0.3, 0.0), 0.075 + 0.006 * cos(ang * 12.0), 1.1);
+  d = min(d, sh);
+  d = min(d, length(p - vec3(0.0, 0.86, 0.0)) - 0.1);
+  d = min(d, sdCyl(p - vec3(0.0, 0.98, 0.0), 0.02, 0.12));
+  // the beam, turned by ANG about the pivot
+  vec3 b = p - vec3(0.0, 0.86, 0.0);
+  b.xy = rot2(-ANG) * b.xy;
+  float taper = 0.035 - 0.012 * abs(b.x) / 1.25;
+  float beam = sdBox3(b, vec3(1.25, taper, 0.03)) - 0.008;
+  beam = min(beam, length(vec3(abs(b.x) - 1.25, b.y, b.z)) - 0.05);
+  d = min(d, beam);
+  // the pans and their chains
+  float dp = min(pan(p, E1 - vec3(0.0, 1.15, 0.0)), pan(p, E2 - vec3(0.0, 1.15, 0.0)));
+  d = min(d, dp);
+  float ch = 1e5;
+  for (int s = 0; s < 2; s++) {
+    vec3 e = s == 0 ? E1 : E2;
+    vec3 pc = e - vec3(0.0, 1.15, 0.0);
+    for (int k = 0; k < 3; k++) {
+      float a = float(k) * 2.094 + 0.5;
+      vec3 rim = pc + vec3(cos(a) * 0.36, 0.06, sin(a) * 0.36);
+      ch = min(ch, sdSegR(p, e - vec3(0.0, 0.03, 0.0), rim, 0.006));
+    }
+  }
+  M = ch < d ? 1.0 : 0.0;
+  return min(d, ch);
+}
+vec3 env(vec3 r) {
+  // what the brass mirrors: darkness, the fire's glow low down, a faint cool light high behind
+  vec3 c = vec3(0.004, 0.003, 0.003);
+  c += vec3(1.2, 0.35, 0.06) * HEAT * pow(max(-r.y, 0.0), 1.5) * (0.6 + 0.4 * vfbm(r.xz * 4.0 + T * 0.3, 3));
+  c += vec3(0.25, 0.28, 0.32) * 0.35 * pow(max(dot(r, normalize(vec3(-0.4, 0.8, 0.6))), 0.0), 18.0);
+  return c;
+}
+vec3 shade(vec2 p) {
+  HEAT = ease_(ss(WS[0] - 0.2, WS[1], L)) * 0.6 + 0.4 * ss(WS[2], D, L) + 0.15;
+  float tip = ss(WS[2] - 0.05, WS[2] + 0.9, L);
+  ANG = 0.3 * (1.0 - exp(-tip * 5.0) * cos(tip * 9.0)) * step(0.0, L - WS[2] + 0.05);
+  vec3 piv = vec3(0.0, 0.86, 0.0);
+  E1 = piv + vec3(cos(ANG), sin(ANG), 0.0) * -1.25;
+  E2 = piv + vec3(cos(ANG), sin(ANG), 0.0) * 1.25;
+  float back = ease_(ss(WS[1] - 0.4, WS[2] + 0.4, L));
+  vec3 ro = mix(vec3(0.55, 0.95, -1.9), vec3(0.9, 0.2, -5.6), back);
+  vec3 ta = mix(vec3(0.0, 0.75, 0.0), vec3(0.0, -0.05, 0.0), back);
+  vec2 pp = p - vec2(0.0, 300.0);
+  vec3 rd = camRay(pp, ta - ro, 0.0, 0.62);
+  vec3 col = vec3(0.0);
+  // the darkness behind, with heat rising through it
+  float hz = vfbm(vec2(pp.x * 0.004, pp.y * 0.002 - T * 0.25), 4);
+  col = vec3(0.012, 0.006, 0.004) + vec3(0.5, 0.12, 0.02) * HEAT * 0.25 * ss(500.0, -900.0, pp.y) * (0.4 + 0.6 * hz);
+  float t = 0.0, hit = 0.0;
+  for (int i = 0; i < 90; i++) {
+    float d = map(ro + rd * t);
+    if (d < 0.0008 * t) { hit = 1.0; break; }
+    t += d * 0.9;
+    if (t > 14.0) break;
+  }
+  if (hit > 0.5) {
+    vec3 x = ro + rd * t;
+    float mat = M;
+    vec2 e = vec2(0.0007, 0.0);
+    vec3 n = normalize(vec3(map(x + e.xyy) - map(x - e.xyy), map(x + e.yxy) - map(x - e.yxy), map(x + e.yyx) - map(x - e.yyx)));
+    float ao = clamp(map(x + n * 0.06) / 0.06, 0.2, 1.0);
+    vec3 r = reflect(rd, n);
+    float fr = 0.6 + 0.4 * pow(1.0 - max(dot(-rd, n), 0.0), 5.0);
+    vec3 brass = vec3(0.95, 0.66, 0.30);
+    vec3 L1 = normalize(vec3(0.2, -1.0, -0.3));   // the fire, from below
+    float dif = max(dot(n, -L1), 0.0);
+    vec3 c = brass * env(r) * fr * 2.4;
+    c += brass * vec3(1.0, 0.35, 0.07) * dif * HEAT * 0.4;
+    c += brass * vec3(0.3, 0.32, 0.36) * 0.06 * max(n.y, 0.0);
+    c += vec3(1.0, 0.85, 0.6) * pow(max(dot(r, normalize(vec3(-0.4, 0.8, 0.6))), 0.0), 60.0) * 0.6;
+    c *= ao;
+    if (mat > 0.5) c *= 0.8;
+    col = c;
+  }
+  // embers drifting up through the dark
+  for (int i = 0; i < 24; i++) {
+    float fi = float(i);
+    vec2 ec = vec2((hash11(fi * 4.3) - 0.5) * 1100.0 + 40.0 * sin(T * 1.3 + fi), mod(-900.0 + 1900.0 * hash11(fi * 7.1) + T * (90.0 + 90.0 * hash11(fi)), 1900.0) - 960.0);
+    float sz = 1.2 + 2.5 * hash11(fi * 2.9);
+    col += vec3(1.8, 0.6, 0.1) * exp(-dot(p - ec, p - ec) / (sz * sz)) * HEAT * (0.5 + 0.5 * sin(T * 7.0 + fi));
+  }
+  col = col / (1.0 + 0.4 * col);
+  col *= mix(1.0, 0.45, ss(80.0, -350.0, p.y) * ss(-750.0, -300.0, p.y));
+  return col;
+}` };
+
+//@@16-19
 
 // INTRO — نور الهداية. Night in the desert, deep and still under the stars. On the sand close to us stands an old brass
 // oil lamp, cold. A spark; the wick catches; the small flame steadies and its light spreads out over the ripples of the
