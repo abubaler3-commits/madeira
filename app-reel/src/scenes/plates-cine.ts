@@ -3353,3 +3353,290 @@ vec3 shade(vec2 p) {
   col *= mix(1.0, 0.5, ss(80.0, -350.0, p.y) * ss(-750.0, -300.0, p.y));
   return col;
 }` };
+
+// 9 — كلا بل تكذبون بالدين (أي إنما يحملكم على مواجهة الكريم … بالمعاصي، تكذيب في قلوبكم بالمعاد والجزاء والحساب). Inside a dark
+// hall, two great doors stand ajar onto the dawn; a beam falls across the floor, dust turning in it. At «تكذبون» the doors swing
+// shut on the light; by «بالدين» only a hairline of it is left at the seam, then that goes too.
+P.s9 = { note: 'cinematic (new style): two great doors ajar onto dawn swing shut on the beam at تكذبون', glsl: CINE_HEAD + /* glsl */ `
+const float DW = 200.0, DY0 = 110.0, ACY = 480.0;
+bool inArch(vec2 q) { return (abs(q.x) < DW && q.y > DY0 && q.y < ACY) || (length(q - vec2(0.0, ACY)) < DW && q.y >= ACY); }
+vec3 outside(vec2 p) {
+  vec3 c = mix(vec3(1.0, 0.72, 0.45), vec3(0.45, 0.55, 0.75), ss(250.0, 900.0, p.y));
+  c += vec3(1.0, 0.85, 0.6) * 1.6 * exp(-length(p - vec2(30.0, 230.0)) / 60.0);
+  c = mix(c, vec3(0.35, 0.25, 0.18) * 0.8, ss(202.0, 198.0, p.y + 10.0 * sin(p.x * 0.02)));
+  return c;
+}
+vec3 leaf(vec2 dp, float u, float side) {
+  float pl = fract((dp.x + DW) / 42.0);
+  float grain = vfbm(vec2(dp.x * 0.08, dp.y * 0.006) + side * 7.0, 4);
+  vec3 w = vec3(0.16, 0.1, 0.06) * (0.6 + 0.7 * grain) * (0.75 + 0.25 * ss(0.0, 0.08, pl) * ss(1.0, 0.92, pl));
+  float strap = 0.0;
+  for (int i = 0; i < 3; i++) { float y = 200.0 + 170.0 * float(i); strap = max(strap, ss(16.0, 13.0, abs(dp.y - y))); }
+  vec3 iron = vec3(0.05, 0.05, 0.055) * (0.8 + 0.4 * vfbm(dp * 0.05, 2));
+  w = mix(w, iron, strap);
+  vec2 rv = vec2(fract(dp.x / 42.0) - 0.5, 0.0) * 42.0; float rivet = 0.0;
+  for (int i = 0; i < 3; i++) { float y = 200.0 + 170.0 * float(i); rivet = max(rivet, ss(5.0, 3.5, length(vec2(rv.x, dp.y - y)))); }
+  w += vec3(0.25, 0.22, 0.2) * rivet * 0.5;
+  return w;
+}
+vec3 shade(vec2 p) {
+  float CL = ease_(ss(WS[2] - 0.15, WS[3] + 0.45, L));
+  float th = mix(1.15, 0.0, CL) + 0.03 * sin(L * 0.8) * (1.0 - CL);
+  float g = DW * (1.0 - cos(th));
+  float seam = (1.0 - ss(WS[3] + 0.4, D - 0.2, L));
+  // the hall: dark stone around the doorway
+  vec2 sb = vec2(p.x / 120.0, p.y / 60.0); sb.x += 0.5 * mod(floor(sb.y), 2.0);
+  vec2 sf = fract(sb);
+  float joint = ss(0.03, 0.0, min(min(sf.x, 1.0 - sf.x) * 2.0, min(sf.y, 1.0 - sf.y)));
+  vec3 col = vec3(0.045, 0.04, 0.038) * (0.7 + 0.5 * vfbm(p * 0.01, 3)) * (1.0 - 0.6 * joint);
+  // floor
+  if (p.y < DY0) col = vec3(0.04, 0.035, 0.032) * (0.7 + 0.4 * vfbm(vec2(p.x / (1.0 + (DY0 - p.y) / 200.0) * 0.02, 600.0 / (DY0 - p.y + 20.0)), 3));
+  // the doorway: dawn outside through the gap, and the two leaves
+  if (inArch(p)) {
+    if (abs(p.x) < g) col = outside(p);
+    float sc = 1.0 + 0.18 * sin(th);
+    for (int s = 0; s < 2; s++) {
+      float sd = s == 0 ? -1.0 : 1.0;
+      float u = (sd * p.x + DW) / max(DW * cos(th), 1.0);
+      if (u >= 0.0 && u <= 1.0) {
+        float vy = (p.y - 300.0) / mix(1.0, sc, u) + 300.0;
+        vec2 dp = vec2(-DW + DW * u, vy);
+        if (inArch(vec2(dp.x * 1.0, vy))) {
+          vec3 w = leaf(dp, u, sd);
+          float lit = 0.18 + 0.9 * exp(-(1.0 - u) * 12.0) * (1.0 - CL * 0.8);
+          col = w * lit * 1.4;
+          col += vec3(1.0, 0.7, 0.4) * 0.6 * ss(0.985, 1.0, u) * (1.0 - CL);
+        }
+      }
+    }
+    // the hairline at the seam once shut
+    col += vec3(1.0, 0.78, 0.5) * 1.2 * ss(2.0, 0.0, abs(p.x)) * ss(0.92, 1.0, CL) * seam;
+  }
+  // the beam across the floor and through the air, with dust
+  float fl = DY0 - p.y;
+  float beamW = g * (1.0 + max(fl, 0.0) / 160.0) + 4.0;
+  float onFloor = step(0.0, fl) * ss(beamW, beamW - 20.0, abs(p.x + fl * 0.25)) * exp(-max(fl, 0.0) / 700.0);
+  col += vec3(1.0, 0.72, 0.42) * 0.3 * onFloor * ss(0.0, 30.0, g);
+  float air = ss(beamW + 60.0, beamW - 20.0, abs(p.x + max(fl, 0.0) * 0.25)) * ss(DY0 + 520.0, DY0 - 50.0, p.y) * ss(-500.0, DY0, p.y);
+  col += vec3(1.0, 0.75, 0.45) * 0.06 * air * ss(0.0, 30.0, g);
+  vec2 dg = floor(p / 7.0);
+  float mote = step(0.993, hash12(dg)) * (0.5 + 0.5 * sin(L * 2.0 + hash12(dg + 5.0) * 6.28));
+  col += vec3(1.0, 0.8, 0.55) * mote * air * 0.5 * ss(0.0, 30.0, g);
+  col += vec3(1.0, 0.75, 0.45) * 0.08 * exp(-max(fl, 0.0) / 30.0) * ss(2.0, 0.0, abs(p.x) - g) * step(0.0, fl) * seam;
+  col *= mix(1.0, 0.5, ss(80.0, -350.0, p.y) * ss(-750.0, -300.0, p.y));
+  return col;
+}` };
+
+// 10 — وإن عليكم لحافظين. Night over a sleeping valley: a few windows lit low down, mist in the folds, and above it all the
+// stars wheel about the pole, leaving their trails, as if every moment were being kept. At «لحافظين» the trails run on and
+// close into full rings: nothing passes unwatched. (No figure is shown for the guardians.)
+P.s10 = { note: 'cinematic (new style): star trails wheel about the pole over a sleeping valley and close into rings at لحافظين', glsl: CINE_HEAD + /* glsl */ `
+float trails(vec2 p, vec2 pole, float sp, float len, float seed) {
+  vec2 d = p - pole; float r = length(d), a = atan(d.y, d.x);
+  float ri = floor(r / sp), fr = r / sp - ri - 0.5;
+  float has = step(0.55, hash11(ri * 1.37 + seed));
+  float a0 = hash11(ri * 7.13 + seed) * 6.2832;
+  float da = mod(a0 - a, 6.2832);
+  float on = ss(len + 0.02, len - 0.02, da) * has;
+  float head = 0.55 + 0.45 * ss(len, 0.0, da);
+  float bright = pow(hash11(ri * 3.7 + seed), 3.0);
+  return on * exp(-fr * fr * sp * sp / 0.9) * head * (0.15 + 1.2 * bright);
+}
+vec3 shade(vec2 p) {
+  float len = 0.35 + 0.25 * L / D + 5.9 * ease_(ss(WS[2] - 0.1, D - 0.15, L));
+  vec2 pole = vec2(180.0, 1180.0);
+  vec3 col = mix(vec3(0.02, 0.035, 0.08), vec3(0.05, 0.08, 0.16), ss(900.0, 250.0, p.y));
+  col += vec3(0.15, 0.12, 0.1) * 0.25 * exp(-(p.y - 230.0) / 120.0) * step(230.0, p.y);
+  float tr = trails(p, pole, 6.0, len, 1.0) + trails(p, pole, 9.3, len, 7.0) * 0.8;
+  vec2 dd = p - pole;
+  float temp = hash11(floor(length(dd) / 6.0) * 2.1);
+  col += mix(vec3(0.7, 0.8, 1.0), vec3(1.0, 0.85, 0.65), temp) * tr * 0.55;
+  // hills of the valley, three ridges, the nearest darkest
+  float h1 = 300.0 + 90.0 * (vfbm(vec2(p.x * 0.0018, 1.0), 4) - 0.5) + 60.0 * cos(p.x * 0.003);
+  float h2 = 230.0 + 110.0 * (vfbm(vec2(p.x * 0.0025, 5.0), 4) - 0.5) - 50.0 * cos(p.x * 0.004 + 1.0);
+  float h3 = 150.0 + 70.0 * (vfbm(vec2(p.x * 0.003, 9.0), 4) - 0.5) + 70.0 * ss(-500.0, 540.0, p.x);
+  if (p.y < h1) col = vec3(0.025, 0.035, 0.06) + vec3(0.04, 0.05, 0.08) * exp(-(h1 - p.y) / 40.0);
+  if (p.y < h2) col = vec3(0.015, 0.02, 0.035) + vec3(0.04, 0.05, 0.07) * exp(-(h2 - p.y) / 30.0) * 0.6;
+  // mist lying in the fold between the ridges
+  col += vec3(0.12, 0.14, 0.2) * 0.18 * exp(-abs(p.y - (h3 + 15.0)) / 22.0) * (0.6 + 0.4 * vfbm(p * vec2(0.004, 0.02) + vec2(L * 0.05, 0.0), 3));
+  if (p.y < h3) {
+    col = vec3(0.01, 0.012, 0.02);
+    // a sleeping village on the slope: a few warm windows, most dark
+    vec2 cell = floor(vec2(p.x / 26.0, (p.y - h3) / 18.0));
+    vec2 cf = fract(vec2(p.x / 26.0, (p.y - h3) / 18.0));
+    float band = ss(-20.0, -60.0, p.y - h3) * ss(-260.0, -120.0, p.y - h3) * ss(-480.0, -80.0, p.x) * ss(300.0, 40.0, p.x);
+    float lit = step(0.96, hash12(cell)) * band;
+    float win = ss(0.22, 0.12, abs(cf.x - 0.5)) * ss(0.26, 0.16, abs(cf.y - 0.5));
+    col += vec3(1.0, 0.65, 0.3) * win * lit * (0.55 + 0.15 * sin(L * 0.7 + hash12(cell) * 6.0));
+    col += vec3(1.0, 0.6, 0.3) * 0.03 * band * exp(-abs(p.y - h3 + 120.0) / 120.0);
+  }
+  col *= mix(1.0, 0.5, ss(80.0, -350.0, p.y) * ss(-750.0, -300.0, p.y));
+  return col;
+}` };
+
+// 11 — كراماً كاتبين (… كراماً فلا تقابلوهم بالقبائح … فإنهم يكتبون عليكم جميع أعمالكم). Macro: a polished copper plate under a soft
+// window light. At «كراماً» a gleam runs across the clean metal; at «كاتبين» a steel burin cuts, line after line, with a curl of
+// bright copper rising before its point; nothing that is cut can be taken back. (No hand and no figure.)
+P.s11 = { note: 'cinematic (new style): a steel burin cuts line after line into a polished copper plate, a bright shaving curling before it', glsl: CINE_HEAD + /* glsl */ `
+float lineY(float x, float k) { return 640.0 - 32.0 * k + 26.0 * sin(x * 0.0075 + k * 0.5) + 9.0 * sin(x * 0.021 + k * 1.3); }
+float lineDY(float x, float k) { return 26.0 * 0.0075 * cos(x * 0.0075 + k * 0.5) + 9.0 * 0.021 * cos(x * 0.021 + k * 1.3); }
+const float X0 = -380.0, X1 = 380.0, NL = 11.0;
+vec3 shade(vec2 p) {
+  float U = 3.0 + (NL - 3.0) * ss(WS[1] - 0.25, D - 0.1, L);
+  float gleam = ss(WS[0] - 0.1, WS[1], L);
+  // the plate: polished copper, fine brushing, the soft reflection of a window drifting
+  vec3 cu = vec3(0.55, 0.28, 0.16) * (0.85 + 0.15 * vfbm(vec2(p.x * 0.002, p.y * 0.08), 3));
+  cu += vec3(1.0, 0.7, 0.5) * 0.35 * exp(-length((p - vec2(-180.0 + 20.0 * L, 520.0)) / vec2(260.0, 360.0)));
+  cu += vec3(1.0, 0.8, 0.6) * 0.5 * exp(-abs(p.x + p.y * 0.4 - mix(-700.0, 900.0, gleam)) / 50.0) * ss(0.0, 0.2, gleam) * ss(1.0, 0.8, gleam);
+  vec3 col = cu * 0.85;
+  // engraved lines: dark grooves swelling and tapering, the lower lip catching the light
+  float k0 = floor((640.0 - p.y) / 32.0 + 0.5);
+  for (int j = -1; j <= 1; j++) {
+    float k = k0 + float(j);
+    if (k < 0.0 || k >= NL) continue;
+    float f = clamp(U - k, 0.0, 1.0);
+    float xe = mix(X0, X1, f);
+    if (p.x < X0 || p.x > xe) continue;
+    float t = (p.x - X0) / (X1 - X0);
+    float w = 1.0 + 3.2 * sin(3.1416 * t) * (0.8 + 0.2 * sin(k * 2.0));
+    float dy = (p.y - lineY(p.x, k)) / sqrt(1.0 + pow(lineDY(p.x, k), 2.0));
+    float groove = ss(w, w - 1.0, abs(dy));
+    col = mix(col, vec3(0.08, 0.035, 0.02), groove);
+    col += vec3(1.0, 0.72, 0.5) * 0.6 * ss(1.3, 0.0, abs(dy + w)) * ss(0.5, 1.5, w);
+    col += vec3(0.3, 0.15, 0.08) * 0.4 * ss(1.0, 0.0, abs(dy - w));
+  }
+  // the burin at the cutting point of the current line, coming from lower right; a shaving curling before it
+  float kc = clamp(floor(U), 0.0, NL - 1.0);
+  float fc = clamp(U - kc, 0.0, 1.0);
+  vec2 head = vec2(mix(X0, X1, fc), lineY(mix(X0, X1, fc), kc));
+  vec2 dir = normalize(vec2(0.75, -0.66));
+  vec2 lq = p - head; vec2 ll = vec2(dot(lq, dir), dot(lq, vec2(-dir.y, dir.x)));
+  float halfW = mix(2.0, 15.0, ss(0.0, 60.0, ll.x));
+  float tool = ss(1.0, -1.0, abs(ll.y) - halfW) * step(0.0, ll.x) * ss(420.0, 380.0, ll.x);
+  vec3 steel = mix(vec3(0.15, 0.16, 0.18), vec3(0.85, 0.88, 0.92), ss(-halfW, halfW, ll.y) * 0.8 + 0.1 * sin(ll.x * 0.01));
+  steel += vec3(1.0) * 0.5 * ss(2.0, 0.0, abs(ll.y - halfW * 0.4));
+  col = mix(col, steel, tool);
+  col *= 1.0 - 0.35 * exp(-length(p - head - dir * 140.0 - vec2(10.0, -25.0)) / 60.0) * (1.0 - tool);
+  vec2 sc = head + vec2(-10.0, 16.0);
+  vec2 sd = p - sc; float sr = length(sd), sa = atan(sd.y, sd.x) + 3.1416;
+  float spd = 1e3;
+  for (int n = 0; n < 3; n++) { float rr = 3.0 + 2.0 * (sa + 6.2832 * float(n)); spd = min(spd, abs(sr - rr)); }
+  float shav = ss(1.8, 0.4, spd) * step(sr, 16.0) * step(0.02, fc) * step(fc, 0.98);
+  col = mix(col, vec3(1.0, 0.65, 0.4) * 1.1, shav);
+  col += vec3(1.0, 0.85, 0.6) * 0.8 * exp(-length(p - head) / 5.0) * step(0.02, fc) * step(fc, 0.98);
+  col *= 0.95 - 0.35 * ss(500.0, 1100.0, length(p - vec2(0.0, 520.0)));
+  col *= mix(1.0, 0.5, ss(80.0, -350.0, p.y) * ss(-750.0, -300.0, p.y));
+  return col;
+}` };
+
+// 12 — يعلمون ما تفعلون. An endless vaulted archive: shelves of rolled scrolls on either hand running away out of sight under
+// stone arches, a lamp at each arch. At «يعلمون» the seals on the nearest scrolls warm; at «تفعلون» seal after seal lights,
+// racing down the length of the hall: all of it known.
+P.s12 = { note: 'cinematic (new style): an endless vaulted archive of scrolls; seal after seal lights down the hall at تفعلون', glsl: CINE_HEAD + /* glsl */ `
+const float WX = 2.0, WH = 3.2, VR = 2.0;
+vec3 shade(vec2 p) {
+  vec3 ro = vec3(0.0, 1.45, L * 0.7);
+  vec3 rd = camRay(p - vec2(0.0, 260.0), vec3(0.0, 0.02, 1.0), 0.0, 0.95);
+  float Z = ro.z + 0.8 + 2.5 * ss(WS[0], WS[1], L) + 40.0 * ease_(ss(WS[2] - 0.15, D, L));
+  float t = 1e4; int kind = 0;
+  if (abs(rd.x) > 1e-4) { float tw = (sign(rd.x) * WX - ro.x) / rd.x; float y = ro.y + rd.y * tw; if (tw > 0.0 && y < WH && y > 0.0) { t = tw; kind = 1; } }
+  if (rd.y < 0.0) { float tf = -ro.y / rd.y; if (tf < t) { t = tf; kind = 2; } }
+  { // barrel vault
+    float oy = ro.y - WH; float a = rd.x * rd.x + rd.y * rd.y, b = 2.0 * (ro.x * rd.x + oy * rd.y), c = ro.x * ro.x + oy * oy - VR * VR;
+    float disc = b * b - 4.0 * a * c;
+    if (disc > 0.0) { float tv = (-b + sqrt(disc)) / (2.0 * a); vec3 x = ro + rd * tv; if (tv > 0.0 && x.y >= WH && tv < t) { t = tv; kind = 3; } }
+  }
+  vec3 x = ro + rd * t;
+  float zl = floor(x.z / 2.4 + 0.5) * 2.4;
+  vec3 lamp = vec3(0.0, WH + 0.9, zl);
+  float lgt = 0.25 + 1.4 / (1.0 + dot(x - lamp, x - lamp) * 0.9);
+  vec3 col = vec3(0.0);
+  if (kind == 1) {
+    float u = mod(x.z, 0.9), w = x.y - 0.3;
+    float shelfI = floor(w / 0.55), sv = mod(w, 0.55);
+    vec3 wood = vec3(0.12, 0.07, 0.04) * (0.7 + 0.5 * vfbm(vec2(x.z * 3.0, x.y * 30.0), 3));
+    col = wood * 0.5;
+    if (w > 0.0 && shelfI < 5.0 && u > 0.05 && sv > 0.05) {
+      vec2 g = vec2(u - 0.05, sv - 0.05);
+      vec2 ci = floor(g / vec2(0.16, 0.155)); vec2 cf = g - (ci + 0.5) * vec2(0.16, 0.155);
+      float hsh = hash12(ci + vec2(floor(x.z / 0.9) * 7.0, shelfI * 13.0 + sign(x.x) * 31.0));
+      float rr = 0.062 + 0.012 * hsh;
+      float r = length(cf);
+      if (r < rr && ci.x < 5.0 && ci.y < 3.0) {
+        float roll = 0.5 + 0.5 * sin(r * 260.0 + hsh * 6.0);
+        col = mix(vec3(0.3, 0.25, 0.18), vec3(0.5, 0.43, 0.32), roll) * (0.45 + 0.55 * ss(rr, rr * 0.5, r));
+        float seal = ss(0.034, 0.028, r);
+        float on = ss(x.z - 0.3, x.z + 0.3, Z + 3.0 * (hsh - 0.5));
+        col = mix(col, mix(vec3(0.25, 0.03, 0.02), vec3(1.6, 0.95, 0.4), on), seal);
+        col += vec3(1.0, 0.6, 0.25) * 0.9 * exp(-r / 0.03) * on;
+      } else col = vec3(0.03, 0.02, 0.015);
+    }
+    float board = ss(0.04, 0.03, sv) * step(0.0, w);
+    col = mix(col, wood, board);
+    col = mix(col, wood * 0.8, ss(0.05, 0.04, u));
+  } else if (kind == 2) {
+    vec2 tl = fract(x.xz / vec2(1.0, 1.0));
+    float jt = ss(0.02, 0.0, min(min(tl.x, 1.0 - tl.x), min(tl.y, 1.0 - tl.y)));
+    col = vec3(0.12, 0.1, 0.085) * (0.7 + 0.3 * vfbm(x.xz * 2.0, 3)) * (1.0 - 0.5 * jt);
+    // the glow of the lamps and lit seals mirrored in the polished stone
+    col += vec3(1.0, 0.7, 0.4) * 0.12 * exp(-abs(x.x) * 1.5) * (0.6 + 0.4 * cos(x.z * 2.618));
+  } else if (kind == 3) {
+    float rib = ss(0.12, 0.06, abs(mod(x.z, 2.4) - 1.2) - 1.05);
+    col = mix(vec3(0.1, 0.085, 0.07), vec3(0.2, 0.17, 0.13), rib) * (0.7 + 0.3 * vfbm(x.xz * 3.0, 3));
+  }
+  col *= lgt;
+  // the lamps themselves
+  for (int i = 0; i < 12; i++) {
+    vec3 lp = vec3(0.0, WH + 0.9, (floor(ro.z / 2.4) + 1.0 + float(i)) * 2.4);
+    vec3 v = lp - ro; float tz = dot(v, rd); if (tz < 0.0) continue;
+    float dl = length(v - rd * tz);
+    col += vec3(1.0, 0.7, 0.4) * (exp(-dl * dl / (0.0003 * tz * tz)) * 1.2 + exp(-dl / (0.04 * tz)) * 0.06) * step(tz, t + 0.5);
+  }
+  col = mix(col, vec3(0.05, 0.035, 0.025), 1.0 - exp(-t / 16.0));
+  col *= mix(1.0, 0.5, ss(80.0, -350.0, p.y) * ss(-750.0, -300.0, p.y));
+  return col;
+}` };
+
+// outro — after rain, the weather clears over a green valley at golden hour, the last drops falling through the light, a
+// rainbow standing over it; the brand and @nuuralhidayaa sit in the overlay.
+P.outro = { note: 'cinematic (new style): rain clearing over a green valley at golden hour, a rainbow', glsl: CINE_HEAD + /* glsl */ `
+vec3 shade(vec2 p) {
+  float clr = ss(0.0, 3.5, L);
+  vec3 col = mix(vec3(0.95, 0.7, 0.45), vec3(0.35, 0.45, 0.62), ss(250.0, 950.0, p.y));
+  col += vec3(1.0, 0.8, 0.5) * 0.7 * exp(-length(p - vec2(-560.0, 330.0)) / 260.0);
+  // rain clouds breaking up and drifting off
+  float cl = vfbm(p * vec2(0.0016, 0.0035) + vec2(L * 0.06, 0.0), 5);
+  float cov = ss(0.35 + 0.35 * clr, 0.75 + 0.2 * clr, cl) * ss(320.0, 700.0, p.y);
+  vec3 cc = mix(vec3(0.28, 0.27, 0.3), vec3(1.0, 0.75, 0.5), ss(0.5, 0.8, cl) * 0.6 + 0.4 * exp(-length(p - vec2(-560.0, 330.0)) / 500.0));
+  col = mix(col, cc, cov * 0.85);
+  // the rainbow, faint, its inside a touch brighter
+  vec2 rc = vec2(250.0, -250.0);
+  float rr = length(p - rc), rb = (rr - 820.0) / 55.0;
+  vec3 spec = clamp(vec3(1.5 - abs(rb - 0.85) * 2.2, 1.4 - abs(rb - 0.45) * 2.2, 1.4 - abs(rb - 0.05) * 2.2), 0.0, 1.0);
+  float rbA = ss(0.0, 0.25, rb + 0.1) * ss(1.2, 0.9, rb) * ss(0.5, 2.5, L) * (1.0 - cov) * ss(150.0, 400.0, p.y);
+  col += spec * 0.22 * rbA;
+  col *= 1.0 + 0.06 * ss(820.0, 700.0, rr) * ss(150.0, 400.0, p.y);
+  // ridges stepping down to a green valley, lit gold from the left
+  for (int k = 0; k < 4; k++) {
+    float fk = float(k);
+    float y = 330.0 - 70.0 * fk + 80.0 * (vfbm(vec2(p.x * (0.0012 + 0.0005 * fk) + fk * 5.0, fk), 4) - 0.5) + 40.0 * fk * sin(p.x * 0.002 + fk);
+    if (p.y < y) {
+      float slope = vfbm(vec2(p.x * 0.004, p.y * 0.01) + fk, 3);
+      vec3 g = mix(vec3(0.12, 0.2, 0.08), vec3(0.4, 0.45, 0.15), slope * ss(400.0, -500.0, p.x) * 0.9);
+      g *= 0.5 + 0.5 * exp(-(y - p.y) / 70.0);
+      g = mix(g, vec3(0.6, 0.55, 0.5), 0.55 * (1.0 - fk / 3.0) * 0.6);
+      col = g * mix(1.0, 0.55, fk / 3.0) + vec3(0.6, 0.5, 0.35) * 0.15 * (1.0 - fk / 3.0);
+    }
+  }
+  // the river catching the sky
+  float rv = abs(p.x - 140.0 * sin(p.y * 0.006) - 40.0) - mix(3.0, 30.0, ss(130.0, -200.0, p.y));
+  col = mix(col, vec3(0.9, 0.75, 0.55) * 0.7, ss(2.0, -2.0, rv) * ss(140.0, 110.0, p.y) * ss(-400.0, -100.0, p.y));
+  // the last rain falling through the light
+  vec2 rp = vec2(p.x + p.y * 0.18, p.y + L * 1600.0);
+  vec2 ri = floor(rp / vec2(9.0, 140.0));
+  float drop = step(0.9, hash12(ri)) * ss(1.0, 0.0, abs(fract(rp.x / 9.0) - 0.5) * 9.0) * ss(0.0, 0.3, fract(rp.y / 140.0)) * ss(0.7, 0.3, fract(rp.y / 140.0));
+  col += vec3(1.0, 0.85, 0.65) * 0.12 * drop * (1.0 - clr);
+  col += vec3(0.6, 0.6, 0.6) * 0.08 * exp(-abs(p.y - 180.0) / 40.0) * (0.5 + 0.5 * vfbm(p * vec2(0.003, 0.02) + vec2(L * 0.05, 0.0), 3));
+  col *= mix(1.0, 0.5, ss(80.0, -350.0, p.y) * ss(-750.0, -300.0, p.y));
+  return col;
+}` };
