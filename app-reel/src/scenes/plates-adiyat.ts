@@ -925,11 +925,11 @@ vec3 shade(vec2 p) {
   vec3 col;
   if (L < tc) {
     NH = 5;
-    float R = mix(3.0, 1.4, ease_(ss(0.0, tc + 0.4, L)));
+    float R = mix(3.2, 2.5, ease_(ss(0.0, tc + 0.4, L)));
     for (int i = 0; i < 5; i++) { float fi = float(i);
       float a = fi * 1.2566 + 0.3;
       vec2 dir = vec2(cos(a), sin(a));
-      vec2 xz = dir * R * (0.85 + 0.3 * hash11(fi));
+      vec2 xz = dir * R * (0.9 + 0.2 * hash11(fi)) + vec2(0.0, 3.2);
       HP[i] = vec3(xz.x, 0.0, xz.y); HHD[i] = headTo(-dir);
       HSC[i] = 1.6; HPH[i] = fract(T * 2.1 + fi * 0.29); HP[i].y = sandH(HP[i].xz) + 0.72 * HSC[i]; }
     setNoon();
@@ -1313,11 +1313,11 @@ vec3 shade(vec2 p) {
     ro = vec3(0.0, 1.1 - 0.1 * L, 0.7 * L); fw = normalize(vec3(0.0, -0.16, 1.0)); fov = 0.85;
   } else if (L < c2) {
     float lt = L - c1;
-    ERUPT = ss(0.0, 1.0, lt) * 0.7 + 0.3 * ss(0.0, 0.2, lt); CRK = 0.6 + 1.6 * ss(0.0, 0.8, lt);
-    DUSTK = 1.4; DUSTH = 1.2; HAZE = 0.02; DT0 = 1.0; DT1 = 25.0;
+    ERUPT = ss(0.0, 1.0, lt) * 0.3 + 0.2 * ss(0.0, 0.2, lt); CRK = 0.8 + 1.6 * ss(0.0, 0.8, lt);
+    DUSTK = 0.35; DUSTH = 1.0; HAZE = 0.01; DT0 = 1.0; DT1 = 25.0;
     float shake = 0.008 * exp(-lt * 2.0) * ss(0.0, 0.05, lt);
     SUNL = normalize(vec3(-1.0, 0.05, 0.25)); SUNC = vec3(1.0, 0.55, 0.3) * 0.45;
-    ro = vec3(0.3, 2.2, -4.0 + 0.3 * lt); fw = normalize(vec3(sin(T * 61.0) * shake, -0.62 + cos(T * 53.0) * shake, 1.0)); fov = 0.95;
+    ro = vec3(0.3, 3.6, -4.0 + 0.3 * lt); fw = normalize(vec3(sin(T * 61.0) * shake, -1.35 + cos(T * 53.0) * shake, 1.0)); fov = 0.95;
   } else {
     float lt = L - c2;
     ERUPT = 0.4; CRK = 2.2; DUSTK = 0.3; DUSTH = 1.5; HAZE = 0.012; DT0 = 4.0; DT1 = 80.0;
