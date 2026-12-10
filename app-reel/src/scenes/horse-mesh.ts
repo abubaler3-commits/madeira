@@ -164,7 +164,7 @@ vec3 meshPt(int h, int j, vec3 rest, float ph) {
 // legs 0..3 = FL, FR, HL, HR: bone of the hoof, its sole at rest, and the phase the hoof lands
 int hoofBone(int i) { return i == 0 ? 10 : (i == 1 ? 14 : (i == 2 ? 18 : 22)); }
 vec3 hoofRest(int i) { return i == 0 ? vec3(0.53, -1.112, -0.07) : (i == 1 ? vec3(0.46, -1.102, 0.1) : (i == 2 ? vec3(-0.68, -1.112, -0.12) : vec3(-0.46, -1.112, 0.095))); }
-float hoofOff(int i) { return i == 0 ? 0.32 : (i == 1 ? 0.42 : (i == 2 ? 0.0 : 0.12)); }
+float hoofOff(int i) { return i == 0 ? 0.383 : (i == 1 ? 0.195 : (i == 2 ? 0.0 : 0.883)); }   // footfalls of the reference gallop (left lead)
 vec3 meshHoof(int h, int i, float ph) { return meshPt(h, hoofBone(i), hoofRest(i), ph); }
 // the muzzle (nostrils) of horse h
 vec3 meshNose(int h, float ph) { return meshPt(h, 3, vec3(1.22, 0.33, 0.0), ph); }
