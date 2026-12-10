@@ -1374,8 +1374,9 @@ vec3 shade(vec2 p) {
     // ما في القبور: wide, the whole field opened, a column of light rising out of every grave
     float lt = L - c2;
     ERUPT = 0.3; GOPEN = 1.0; TILT = 0.55; CRK = 1.2; DUSTK = 0.4; DUSTH = 1.5; HAZE = 0.014; DT0 = 4.0; DT1 = 80.0;
-    ro = vec3(-3.0 + 1.0 * lt, 7.0 + 1.5 * lt, -9.0); fw = normalize(vec3(0.12, -0.62, 1.0)); fov = 0.9;
-    rise = 1.0;
+    float lm = 1.8 * ease_(ss(0.0, 3.2, lt));  // the slot is long with this reciter: settle instead of drifting into the glare
+    ro = vec3(-3.0 + 1.0 * lm, 7.0 + 1.5 * lm, -9.0); fw = normalize(vec3(0.12, -0.62, 1.0)); fov = 0.9;
+    rise = 1.0 - 0.3 * ss(1.2, 3.2, lt);
   }
   if (SETUP) { CRO = ro; CFW = fw; CFOV = fov; return vec3(0.0); }
   vec3 rd = camRay(p, fw, 0.0, fov);
@@ -1436,6 +1437,8 @@ vec3 shade(vec2 p) {
       acc += vec3(1.0, 0.8, 0.5) * op * (exp(-r * r / (w * w)) * 0.9 + exp(-r / (w * 3.0)) * 0.12) * (1.0 - h) * fl;
     }
     col += acc * rise * 0.5;
+    // keep the verse and tafsir readable over the glowing field: a soft dark band behind the text
+    col *= 1.0 - 0.5 * ss(-620.0, -380.0, p.y) * ss(160.0, -60.0, p.y);
   }
   col += cutPop(L, c1) + cutPop(L, c2);
   return band(adGrade(col), p);
