@@ -285,6 +285,14 @@ vec3 shadeHorse(vec3 lq, vec3 lrd, float ph, vec3 sunL, vec3 sunC, vec3 skyC) {
 int NH; vec3 HP[5]; float HPH[5]; float HHD[5]; float HSC[5];
 vec3 SUNL; vec3 SUNC; vec3 SKYC; float DUSTK; float DUSTH; float HAZE; float SKYS = 1.0; float DT0 = 0.0; float DT1 = 60.0;
 bool SETUP = false; vec3 CRO = vec3(0.0); vec3 CFW = vec3(0.0, 0.0, 1.0); float CFOV = 1.0;
+float GRV = 0.0; float GOPEN = 0.0;
+// v9: a field of graves (low mounds, a plain upright stone at the head of each) on the cracked plain
+const vec2 GSP = vec2(2.6, 3.6);
+vec2 gCell(vec2 xz) { return floor(xz / GSP); }
+vec2 gCtr(vec2 c) { return (c + 0.5) * GSP + (fract(sin(vec2(dot(c, vec2(127.1, 311.7)), dot(c, vec2(269.5, 183.3)))) * 43758.5453) - 0.5) * vec2(0.5, 0.35); }
+float gOpen(vec2 c) { return GOPEN * (0.55 + 0.45 * fract(sin(dot(c, vec2(41.3, 289.1))) * 15731.7)); }
+// the open slit of a grave: 1 inside the torn earth
+float gSlit(vec2 xz) { vec2 c = gCell(xz); vec2 q = xz - gCtr(c); float op = gOpen(c); return op <= 0.0 ? 0.0 : ss(0.06 + 0.28 * op, 0.02, abs(q.x + 0.04 * sin(q.y * 7.0 + c.x))) * ss(0.95, 0.75, abs(q.y)) * min(op * 3.0, 1.0); }
 float TRK = 0.0; float TRKX = 1e5; float RKD = 0.0; float CRK = 0.0; float ERUPT = 0.0; float REVEAL = -1e5; float LAG = 0.0;
 float NIGHT = 0.0; float MOONR = 0.03; vec3 HORC = vec3(1.0, 0.66, 0.38) * 0.9; vec3 MIDC = vec3(0.32, 0.38, 0.55); vec3 ZENC = vec3(0.1, 0.13, 0.25); vec3 FOGC = vec3(0.5, 0.42, 0.38); vec3 FOGS = vec3(1.0, 0.7, 0.42) * 0.9;
 float ROCKX = -1e5; int GROUNDM = 0; float DUNEK = 0.0; float LODT = 0.0; float SHR = 40.0; vec3 FLASHP = vec3(0.0); float FLASHI = 0.0;
@@ -352,7 +360,9 @@ float sandH(vec2 xz) {
     float open = ss(0.025 + 0.25 * ERUPT, 0.0, edge) * min(ERUPT * 3.0, 1.0);
     float lift = ERUPT * (0.15 + 0.55 * fract(v.z * 13.1)) * ss(0.0, 0.5, edge);
     float craq = ss(0.02, 0.0, edge) * 0.02;
-    return 0.04 * vfbm(xz * 0.8, 3) + lift - open * 0.9 - craq;
+    float gm = 0.0;
+    if (GRV > 0.0) { vec2 c = gCell(xz); vec2 q = xz - gCtr(c); gm = GRV * 0.17 * exp(-(q.x * q.x / 0.12 + q.y * q.y / 0.55)) - 0.9 * gSlit(xz); }
+    return 0.04 * vfbm(xz * 0.8, 3) + lift - open * 0.9 - craq + gm;
   }
   if (GROUNDM == 3) { // smooth sand over a stone floor carved with a star lattice; REVEAL strips the sand
     float u = revealK(xz);
@@ -513,6 +523,7 @@ vec3 world(vec3 ro, vec3 rd, vec2 p) {
     float sh = GBON > 0.5 ? meshShadow(x + n * 0.02) : (tS < SHR ? horseShadow(x + n * 0.02) : 1.0);
     col = alb * (SUNC * dif * sh * 1.2 + SKYC * (0.35 + 0.25 * n.y));
     col += vec3(1.0, 0.78, 0.45) * crk * 4.0;
+    if (GRV > 0.0) { float sl = gSlit(x.xz); col = mix(col, vec3(1.0, 0.82, 0.55) * 3.0, sl * ss(0.0, -0.2, x.y)); }
     if (GROUNDM == 3) { float u = revealK(x.xz), l = star8(x.xz * 0.9); col += vec3(1.0, 0.78, 0.45) * (u * (exp(-l * l / 0.00025) * 3.0 + exp(-l / 0.05) * 0.35) + (1.0 - u) * step(-1e4, REVEAL) * ss(REVEAL - 2.0, REVEAL, x.x) * exp(-l * l / 0.0008) * 0.25); }
     if (GROUNDM == 1) col += SUNC * 0.6 * rk * pow(max(dot(reflect(rd, n), SUNL), 0.0), 24.0) * sh;
     if (FLASHI > 0.0) { vec3 fl = FLASHP - x; float fd = length(fl); col += (alb + 0.15) * vec3(1.0, 0.5, 0.18) * FLASHI * max(dot(n, fl / fd), 0.0) / (1.0 + fd * fd * 6.0); }
@@ -1298,42 +1309,94 @@ vec3 shade(vec2 p) {
 // push low over a vast plain of dry cracked earth; deep in the cracks a faint light begins. Shot B, «بعثر»: close, the
 // earth tears open, slabs heave, and a hard golden-white light floods up from below through the dust. Shot C, «ما في
 // القبور»: high and wide, the whole plain broken open, every crack burning with the light rising out of it.
-P.s9 = { note: 'ad 3D dusk: low push over cracked dry earth, faint light deep in the cracks; at بعثر the earth tears open, slabs heave, golden light floods up through the dust; wide on the whole plain burning from below', cut: [[3, -0.05], [6, -0.05]], glsl: AD_HEAD + /* glsl */ `
+P.s9 = { note: 'ad 3D dusk: a quiet field of graves (low mounds, plain upright stones) on cracked earth; at بعثر the earth over them tears open, stones tilt and golden light floods up; wide on the whole field opened, columns of light rising out of every grave', cut: [[3, -0.05], [6, -0.05]], glsl: AD_HEAD + /* glsl */ `
+float TILT = 0.0;
+float gStone(vec3 x) {
+  vec2 c0 = gCell(x.xz); float d = 1e3;
+  for (int j = -1; j <= 1; j++) {
+    vec2 c = c0 + vec2(0.0, float(j));
+    vec2 g = gCtr(c); float h = fract(sin(dot(c, vec2(12.9898, 78.233))) * 43758.5453);
+    vec3 q = x - vec3(g.x + 0.03 * (h - 0.5), -0.06, g.y + 0.98);
+    q.xz = rot2(0.12 * (h - 0.5)) * q.xz;
+    float tl = TILT * gOpen(c) / max(GOPEN, 1e-3) * (0.25 + 0.5 * h) * (h > 0.5 ? 1.0 : -1.0);
+    q.yz = rot2(tl) * q.yz; q.xy = rot2(0.4 * tl * (h - 0.5)) * q.xy;
+    q.y -= 0.3;
+    vec3 b = abs(q) - vec3(0.15, 0.32, 0.035);
+    float s = length(max(b, 0.0)) + min(max(b.x, max(b.y, b.z)), 0.0) - 0.012;
+    s = max(s, length(q.xy - vec2(0.0, 0.17)) - 0.165 - 0.32 * step(q.y, 0.17)); // rounded top
+    d = min(d, s);
+  }
+  d += 0.004 * vfbm(x.xy * 30.0 + x.z * 11.0, 2);
+  return min(d, 0.5);
+}
 vec3 shade(vec2 p) {
   float c1 = WS[3] - 0.05, c2 = WS[6] - 0.05;
   vec3 col;
-  GROUNDM = 2;
+  GROUNDM = 2; GRV = 1.0;
   setNoon(); HORC = vec3(0.42, 0.26, 0.2); MIDC = vec3(0.12, 0.1, 0.14); ZENC = vec3(0.03, 0.03, 0.06);
   FOGC = vec3(0.12, 0.08, 0.07); FOGS = vec3(0.4, 0.22, 0.14);
-  SUNL = normalize(vec3(0.2, 0.06, 1.0)); SUNC = vec3(1.0, 0.55, 0.3) * 0.7; SKYC = vec3(0.2, 0.18, 0.25) * 0.35; SKYS = 3.0;
+  SUNL = normalize(vec3(0.6, 0.09, 1.0)); SUNC = vec3(1.0, 0.55, 0.3) * 0.8; SKYC = vec3(0.2, 0.18, 0.25) * 0.4; SKYS = 3.0;
   NH = 0; SHR = 0.0;
-  vec3 ro, fw; float fov;
+  vec3 ro, fw; float fov; float rise = 0.0;
   if (L < c1) {
-    ERUPT = 0.0; CRK = 0.06 + 0.25 * ss(0.0, c1, L); DUSTK = 0.0; HAZE = 0.02;
-    ro = vec3(0.0, 1.1 - 0.1 * L, 0.7 * L); fw = normalize(vec3(0.0, -0.16, 1.0)); fov = 0.85;
+    // a slow push low along the rows of graves at dusk; the cracks barely warm
+    ERUPT = 0.0; GOPEN = 0.0; TILT = 0.0; CRK = 0.04 + 0.12 * ss(0.0, c1, L); DUSTK = 0.0; HAZE = 0.02;
+    ro = vec3(0.0, 1.6, -4.2 + 0.8 * L); fw = normalize(vec3(0.06, -0.24, 1.0)); fov = 0.8;
   } else if (L < c2) {
+    // بعثر: from above, the earth over the graves tears open, the stones tip, light pours up out of them
     float lt = L - c1;
-    ERUPT = ss(0.0, 1.0, lt) * 0.3 + 0.2 * ss(0.0, 0.2, lt); CRK = 0.8 + 1.6 * ss(0.0, 0.8, lt);
-    DUSTK = 0.35; DUSTH = 1.0; HAZE = 0.01; DT0 = 1.0; DT1 = 25.0;
+    ERUPT = 0.25 * ss(0.0, 0.8, lt); GOPEN = ease_(ss(0.0, 0.6, lt)); TILT = 0.55 * ease_(ss(0.0, 0.5, lt)); CRK = 0.4 + 0.8 * ss(0.0, 0.8, lt);
+    DUSTK = 0.5; DUSTH = 1.0; HAZE = 0.01; DT0 = 1.0; DT1 = 25.0;
     float shake = 0.008 * exp(-lt * 2.0) * ss(0.0, 0.05, lt);
-    SUNL = normalize(vec3(-1.0, 0.05, 0.25)); SUNC = vec3(1.0, 0.55, 0.3) * 0.45;
-    ro = vec3(0.3, 3.6, -4.0 + 0.3 * lt); fw = normalize(vec3(sin(T * 61.0) * shake, -1.35 + cos(T * 53.0) * shake, 1.0)); fov = 0.95;
+    vec2 g = gCtr(vec2(0.0, 2.0));
+    ro = vec3(g.x - 1.6, 3.4 - 0.3 * lt, g.y - 4.2 + 0.25 * lt); fw = normalize(vec3(g.x + 0.2, 0.0, g.y + 0.4) - ro + vec3(sin(T * 61.0), cos(T * 53.0), 0.0) * shake); fov = 0.9;
+    rise = ss(0.2, 1.0, lt);
   } else {
+    // ما في القبور: wide, the whole field opened, a column of light rising out of every grave
     float lt = L - c2;
-    ERUPT = 0.4; CRK = 2.2; DUSTK = 0.3; DUSTH = 1.5; HAZE = 0.012; DT0 = 4.0; DT1 = 80.0;
-    ro = vec3(-6.0 + 1.5 * lt, 12.0 + 2.0 * lt, -14.0); fw = normalize(vec3(0.15, -0.95, 1.0)); fov = 0.9;
+    ERUPT = 0.3; GOPEN = 1.0; TILT = 0.55; CRK = 1.2; DUSTK = 0.4; DUSTH = 1.5; HAZE = 0.014; DT0 = 4.0; DT1 = 80.0;
+    ro = vec3(-3.0 + 1.0 * lt, 7.0 + 1.5 * lt, -9.0); fw = normalize(vec3(0.12, -0.62, 1.0)); fov = 0.9;
+    rise = 1.0;
   }
   if (SETUP) { CRO = ro; CFW = fw; CFOV = fov; return vec3(0.0); }
   vec3 rd = camRay(p, fw, 0.0, fov);
   col = world(ro, rd, p) * 0.75;
-  if (L >= c1 && L < c2) {
-    float lt = L - c1;
-    for (int i = 0; i < 6; i++) {
-      float fi = float(i);
-      vec3 c = vec3((hash11(fi) - 0.5) * 5.0, 0.0, 1.0 + 4.0 * hash11(fi + 3.0)); c.y = sandH(c.xz);
-      float a = lt - 0.08 * fi;
-      col += burst(p, c, mod(a, 0.9), floor(a / 0.9) * 3.0 + fi, ro, fw, fov, vec3(0.0, 0.8, 0.0), 5.0, 0.0) * vec3(2.0, 1.4, 0.8);
+  float tS = traceSand(ro, rd); if (tS < 0.0) tS = 200.0;
+  // the headstones
+  float t = 0.05, hit = -1.0;
+  for (int i = 0; i < 90; i++) {
+    vec3 x = ro + rd * t; float d = gStone(x);
+    if (d < 0.0008 * (1.0 + t)) { hit = t; break; }
+    t += d * 0.8; if (t > min(tS, 60.0)) break;
+  }
+  if (hit > 0.0) {
+    vec3 x = ro + rd * hit; vec2 e = vec2(0.002, 0.0);
+    vec3 n = normalize(vec3(gStone(x + e.xyy) - gStone(x - e.xyy), gStone(x + e.yxy) - gStone(x - e.yxy), gStone(x + e.yyx) - gStone(x - e.yyx)));
+    vec3 alb = mix(vec3(0.34, 0.31, 0.27), vec3(0.5, 0.46, 0.4), vfbm(x.xy * 9.0 + x.z * 3.0, 3)) * (0.85 + 0.25 * vn(x.xz * 40.0 + x.y * 20.0));
+    float dif = max(dot(n, SUNL), 0.0);
+    vec3 sc = alb * (SUNC * dif * 1.1 + SKYC * (0.4 + 0.3 * n.y));
+    // the light from the opened ground below washes up their faces
+    sc += alb * vec3(1.0, 0.72, 0.4) * GOPEN * 1.4 * exp(-max(x.y, 0.0) * 3.0) * (0.5 + 0.5 * max(-n.y, 0.0) + 0.3);
+    float fog = 1.0 - exp(-hit * HAZE);
+    col = mix(sc, FOGC, fog) * 0.75;
+  }
+  // columns of light rising out of the open graves (screen-space, over the nearby cells)
+  if (rise > 0.0) {
+    vec2 cc = gCell(ro.xz + normalize(vec2(fw.x, fw.z) + 1e-4) * 10.0);
+    vec3 acc = vec3(0.0);
+    for (int i = -3; i <= 3; i++) for (int j = -3; j <= 4; j++) {
+      vec2 c = cc + vec2(float(i), float(j)); float op = gOpen(c); if (op <= 0.0) continue;
+      vec2 g = gCtr(c);
+      vec3 b = vec3(g.x, 0.0, g.y), tp = b + vec3(0.0, 2.0 + 14.0 * rise * op, 0.0);
+      float d0, d1; vec2 s0 = projP(b, ro, fw, fov, d0), s1 = projP(tp, ro, fw, fov, d1);
+      if (d0 <= 0.2 || d1 <= 0.2) continue;
+      vec2 ab = s1 - s0; float h = clamp(dot(p - s0, ab) / max(dot(ab, ab), 1e-3), 0.0, 1.0);
+      float w = 1100.0 / d0 * (0.25 + 0.35 * h);
+      float r = length(p - s0 - ab * h);
+      float fl = 0.75 + 0.25 * sin(h * 23.0 - T * 4.0 + c.x * 3.0 + c.y);
+      acc += vec3(1.0, 0.8, 0.5) * op * (exp(-r * r / (w * w)) * 0.9 + exp(-r / (w * 3.0)) * 0.12) * (1.0 - h) * fl;
     }
+    col += acc * rise * 0.5;
   }
   col += cutPop(L, c1) + cutPop(L, c2);
   return band(adGrade(col), p);
