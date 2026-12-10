@@ -1030,7 +1030,7 @@ vec3 shade(vec2 p) {
 // hour, a long oasis lagoon mirrors the sky, date palms black against the sun, the horses galloping along the far
 // shore, a slow telephoto track. Cut on «لكنود»: macro on a flat stone in the sand, its face scratched with a tally of
 // strokes added one by one, the counted misfortunes, while the oasis behind it falls out of focus.
-P.s6 = { note: 'ad 3D: golden-hour oasis, palms mirrored in a still lagoon; cut on لكنود to a macro of dark rough stone, a tally carved into it stroke by stroke under raking light', cut: [[3, -0.05]], glsl: AD_HEAD + /* glsl */ `
+P.s6 = { note: 'ad 3D: golden-hour oasis, palms mirrored in a still lagoon: a fast skim over the water, a rising sweep along the shore; cut on لكنود to a macro of dark rough stone, a tally carved into it stroke by stroke under raking light', cut: [[2, -0.05], [3, -0.05]], glsl: AD_HEAD + /* glsl */ `
 // a date palm as a screen-space silhouette: trunk + drooping fronds, sized by perspective
 float palm(vec2 p, vec3 base, float hgt, float lean, float seed, vec3 ro, vec3 fw, float fov) {
   float m = 0.0, d0; vec2 sb = projP(base, ro, fw, fov, d0);
@@ -1100,12 +1100,18 @@ vec3 shade(vec2 p) {
       HP[i] = vec3(hx, 0.0, 19.0 + 2.5 * sin(hx * 0.07) + 3.3 + 0.9 * fi);
       HSC[i] = 1.6; HPH[i] = fract(T * 1.7 + fi * 0.37); HHD[i] = headTo(vec2(1.0, 0.175 * cos(hx * 0.07))); HP[i].y = sandH(HP[i].xz) + 0.72 * HSC[i]; }
     DUSTK = 0.0; HAZE = 0.006; SHR = 0.0;
-    float camH = 0.42;
-    vec3 ro = vec3(camX - 1.2, -0.12 + camH, zc - 3.6 + 0.7 * L);
-    float pit = -0.1;
-    vec3 fw = normalize(vec3(0.0, tan(pit), 1.0));
-    if (SETUP) { CRO = ro; CFW = fw; CFOV = 1.0; return vec3(0.0); }
-    vec3 rd = camRay(p, fw, 0.0, 1.0);
+    float ca = WS[2] - 0.05, pit = -0.1, camH = 0.42;   // (pit, camH: the mirrored-horse lookup, unused with NH = 0)
+    vec3 ro, fw; float fv;
+    if (L < ca) {
+      // speed-track: skimming the still water, fast and low, the palms racing past against the low sun
+      ro = vec3(camX - 1.2 + 6.0 * L, 0.12, zc - 3.6 + 1.8 * L); fw = normalize(vec3(0.22, -0.06, 1.0)); fv = 0.95;
+    } else {
+      // a fast rising lateral sweep along the shore, the trunks slicing across the frame
+      float lt = L - ca;
+      ro = vec3(camX + 4.0 + 9.0 * lt, 0.5 + 1.4 * ease_(ss(0.0, 1.5, lt)), zc - 6.5); fw = normalize(vec3(-0.35, -0.02, 1.0)); fv = 0.8;
+    }
+    if (SETUP) { CRO = ro; CFW = fw; CFOV = fv; return vec3(0.0); }
+    vec3 rd = camRay(p, fw, 0.0, fv);
     col = world(ro, rd, p) * 0.7;
     if (rd.y < 0.0) {
       float tW = (-0.12 - ro.y) / rd.y; vec3 xw = ro + rd * tW;
@@ -1154,7 +1160,7 @@ vec3 shade(vec2 p) {
     vec3 SC = vec3(0.0, sandH(vec2(0.0)) + 0.02, 0.0);
     TALLY = clamp((lt - 0.05) / 0.22, 0.0, 5.0);
     SUNL = normalize(vec3(-1.0, 0.16, 0.25)); SUNC = vec3(0.92, 0.88, 0.82) * 2.6; SKYC = vec3(0.3, 0.33, 0.42) * 0.2;
-    vec3 ro = SC + vec3(-0.36 + 0.05 * lt, 0.46 - 0.04 * lt, -0.56 + 0.05 * lt);
+    vec3 ro = SC + vec3(-0.42 + 0.16 * lt, 0.46 - 0.05 * lt, -0.56 + 0.05 * lt);
     vec3 fw = normalize(SC + vec3(0.0, -0.1, 0.06) - ro);
     if (SETUP) { CRO = ro; CFW = fw; CFOV = 0.55; return vec3(0.0); }
     vec3 rd = camRay(p, fw, 0.0, 0.55);
@@ -1188,7 +1194,7 @@ vec3 shade(vec2 p) {
     float dS; vec2 sp = projP(ro + SUNL * 100.0, ro, fw, 0.55, dS);
     col += flareA(p, sp, 0.05, vec3(1.0, 0.68, 0.38));
   }
-  col += cutPop(L, tc);
+  col += cutPop(L, tc) + cutPop(L, WS[2] - 0.05);
   return band(adGrade(col), p);
 }` };
 
@@ -1196,7 +1202,7 @@ vec3 shade(vec2 p) {
 // above, a sharp shaft of light sweeps slowly across the dark land; where it passes, the hoofprints left in the sand
 // light up and stay lit: nothing done is lost. Shot B, «على ذلك»: low over the tracks, the beam runs along them, each
 // print igniting gold as it is reached. Shot C, «لشهيد»: wide, the whole trail glowing across the dunes.
-P.s7 = { note: 'ad 3D night: a shaft of light sweeps the dark dunes and every hoofprint it touches lights up and stays lit; low along the glowing tracks; wide on the whole lit trail', cut: [[1, -0.05], [3, -0.05]], glsl: AD_HEAD + /* glsl */ `
+P.s7 = { note: 'ad 3D night: a shaft of light sweeps the dark dunes and every hoofprint it touches lights up and stays lit; low along the glowing tracks; a fast track at print height; wide on the whole lit trail', cut: [[1, -0.05], [2, -0.05], [3, -0.05]], glsl: AD_HEAD + /* glsl */ `
 float trkS(float x) { return 2.5 * 0.06 * cos(x * 0.06) + 1.2 * 0.17 * cos(x * 0.17 + 1.0); }
 float printM(vec2 xz) { return ss(-0.008, -0.03, tracks(xz)); }
 // the lit trail: prints behind the sweeping front FX glow; the beam itself is a soft disc round BC
@@ -1217,7 +1223,7 @@ vec3 litGround(vec3 ro, vec3 rd, vec3 col) {
   return col;
 }
 vec3 shade(vec2 p) {
-  float c1 = WS[1] - 0.05, c2 = WS[3] - 0.05;
+  float c1 = WS[1] - 0.05, c2 = WS[3] - 0.05, cb = WS[2] - 0.05;
   vec3 col;
   setNight(); MOONR = 0.0;
   SUNL = normalize(vec3(0.55, 0.3, 0.6)); SKYS = 2.0; HAZE = 0.004;
@@ -1232,7 +1238,13 @@ vec3 shade(vec2 p) {
   } else if (L < c2) {
     float lt = L - c1;
     vec3 ctr = vec3(xs - 0.6, 0.0, trackZ(xs - 0.6));
-    ro = ctr + vec3(-3.2, 0.9, -1.6); ro.y = sandH(ro.xz) + 0.9; fw = normalize(ctr + vec3(0.5, 0.1, 0.2) - ro); fov = 0.75;
+    if (L < cb) { ro = ctr + vec3(-3.2 - 2.5 * lt, 0.9, -1.6); ro.y = sandH(ro.xz) + 0.9; fw = normalize(ctr + vec3(0.5, 0.1, 0.2) - ro); fov = 0.75; }
+    else {
+      // speed-track at the height of the prints, racing along them as the light catches each one
+      float l2 = L - cb; vec3 c2v = vec3(xs + 1.5, 0.0, trackZ(xs + 1.5));
+      ro = vec3(xs - 3.0 - 4.0 * l2, 0.0, trackZ(xs - 3.0 - 4.0 * l2) - 0.7); ro.y = sandH(ro.xz) + 0.22;
+      fw = normalize(c2v - ro + vec3(0.0, 0.05, 0.0)); fov = 0.9;
+    }
   } else {
     float lt = L - c2;
     vec3 ctr = vec3(xs - 8.0, 0.0, trackZ(xs - 8.0));
@@ -1254,7 +1266,7 @@ vec3 shade(vec2 p) {
     acc += exp(-r * r / (R * R)) * (60.0 / 16.0);
   }
   col += vec3(0.75, 0.82, 1.0) * acc * 0.012;
-  col += cutPop(L, c1) + cutPop(L, c2);
+  col += cutPop(L, c1) + cutPop(L, c2) + cutPop(L, cb);
   return band(adGrade(col), p);
 }` };
 
@@ -1262,7 +1274,7 @@ vec3 shade(vec2 p) {
 // «وإنه لحب»: macro, the lens glides along stacks of gold coins, rims flashing, everything beyond the focus falling into
 // black. Shot B, «الخير»: low and wide, a city of gold stacks, each throwing a long dark shadow. Shot C, «لشديد»: the
 // stacks climb, taller and taller, the camera tilting up with them.
-P.s8 = { note: 'ad 3D dark studio: macro glide along gold coin stacks under one hard key light; low wide on towering stacks with long shadows; the stacks climb at لشديد', cut: [[2, -0.05], [3, -0.05]], glsl: AD_HEAD + /* glsl */ `
+P.s8 = { note: 'ad 3D dark studio: macro glide along gold coin stacks under one hard key light; low wide on towering stacks with long shadows; the stacks climb at لشديد', cut: [[1, -0.05], [2, -0.05], [3, -0.05]], glsl: AD_HEAD + /* glsl */ `
 const float CR = 0.012, CT = 0.0022;
 float GROW = 0.0; float STR = 1e3;
 float stackH(vec2 c) { float h = hash12(c * 1.37 + 4.0); return h < 0.28 || length((c + 0.5) * 0.033) > STR ? 0.0 : (0.006 + 0.17 * pow(h, 2.2)) * GROW * (0.6 + 0.4 * hash12(c + 9.0)); }
@@ -1299,12 +1311,14 @@ vec3 shade(vec2 p) {
   if (L < c1) {
     SUNL = normalize(vec3(-0.85, 0.22, 0.45));
     GROW = 0.55; STR = 0.4;
-    ro = vec3(-0.12 + 0.025 * L, 0.035, -0.36); fw = normalize(vec3(0.3, -0.1, 1.0)); fov = 0.55; foc = 0.24;
+    float ca = WS[1] - 0.05;
+    if (L < ca) { ro = vec3(-0.16 + 0.09 * L, 0.035, -0.36); fw = normalize(vec3(0.3, -0.1, 1.0)); fov = 0.55; foc = 0.24; }
+    else { float l2 = L - ca; ro = vec3(-0.34, 0.045, -0.28 + 0.22 * l2); fw = normalize(vec3(1.0, -0.1, 0.2)); fov = 0.62; foc = 0.3; }   // a fast side dolly along the lit faces of the stacks
   } else if (L < c2) {
     float lt = L - c1;
     SUNL = normalize(vec3(-0.9, 0.12, 0.3));
     GROW = 0.8; STR = 0.28;
-    ro = vec3(0.02 * lt - 0.05, 0.022, -0.52); fw = normalize(vec3(0.05, 0.08, 1.0)); fov = 0.85; foc = 0.5;
+    ro = vec3(0.08 * lt - 0.09, 0.022, -0.52 + 0.03 * lt); fw = normalize(vec3(0.05, 0.08, 1.0)); fov = 0.85; foc = 0.5;
   } else {
     float lt = L - c2;
     SUNL = normalize(vec3(-0.9, 0.12, 0.3));
@@ -1349,7 +1363,7 @@ vec3 shade(vec2 p) {
     col *= exp(-blur * blur * 0.6);
   }
   col *= 0.6;
-  col += cutPop(L, c1) + cutPop(L, c2);
+  col += cutPop(L, c1) + cutPop(L, c2) + cutPop(L, WS[1] - 0.05);
   return band(adGrade(col), p);
 }` };
 
@@ -1357,7 +1371,7 @@ vec3 shade(vec2 p) {
 // push low over a vast plain of dry cracked earth; deep in the cracks a faint light begins. Shot B, «بعثر»: close, the
 // earth tears open, slabs heave, and a hard golden-white light floods up from below through the dust. Shot C, «ما في
 // القبور»: high and wide, the whole plain broken open, every crack burning with the light rising out of it.
-P.s9 = { note: 'ad 3D dusk: a quiet field of graves (low mounds, plain upright stones) on cracked earth; at بعثر the earth over them tears open, stones tilt and golden light floods up; wide on the whole field opened, columns of light rising out of every grave', cut: [[3, -0.05], [6, -0.05]], glsl: AD_HEAD + /* glsl */ `
+P.s9 = { note: 'ad 3D dusk: a quiet field of graves (low mounds, plain upright stones) on cracked earth; at بعثر the earth over them tears open, stones tilt and golden light floods up; wide on the whole field opened, columns of light rising out of every grave', cut: [[1, -0.05], [3, -0.05], [6, -0.05]], glsl: AD_HEAD + /* glsl */ `
 float TILT = 0.0;
 float gStone(vec3 x) {
   vec2 c0 = gCell(x.xz); float d = 1e3;
@@ -1395,7 +1409,13 @@ vec3 shade(vec2 p) {
     ERUPT = 0.16 * q * q; CRK = 0.02 + 0.25 * q * q; DUSTK = 0.4 * q; DUSTH = 0.25; HAZE = 0.02; DT0 = 0.2; DT1 = 6.0;
     SUNL = normalize(vec3(-0.9, 0.08, 0.45)); SUNC = vec3(1.0, 0.55, 0.3) * 1.2;
     float shake = 0.006 * q * (0.5 + 0.5 * sin(T * 37.0));
-    ro = vec3(0.4 + 0.12 * L, 0.32, 0.1 * L); fw = normalize(vec3(sin(T * 61.0) * shake, -0.42 + cos(T * 53.0) * shake, 1.0)); fov = 0.85;
+    float ca = WS[1] - 0.05;
+    if (L < ca) { ro = vec3(0.4 + 1.6 * L, 0.32, 0.6 * L); fw = normalize(vec3(sin(T * 61.0) * shake, -0.42 + cos(T * 53.0) * shake, 1.0)); fov = 0.85; }
+    else {
+      // speed-track sideways through the field of graves, the stones whipping past in the foreground
+      float l2 = L - ca; GRV = 1.0; CRK = 0.02 + 0.1 * q * q; ERUPT = 0.0;
+      ro = vec3(-4.0 + 3.2 * l2, 0.75, 2.2); fw = normalize(vec3(0.55 + sin(T * 61.0) * shake, -0.16, 1.0)); fov = 0.8;
+    }
   } else if (L < c2) {
     // بعثر: an intense golden-white light erupts up from beneath the broken earth, silhouetting the dust and the
     // debris thrown up through it, every fragment rimmed with light
@@ -1478,7 +1498,7 @@ vec3 shade(vec2 p) {
     // keep the verse and tafsir readable over the glowing field: a soft dark band behind the text
     col *= 1.0 - 0.5 * ss(-620.0, -380.0, p.y) * ss(160.0, -60.0, p.y);
   }
-  col += cutPop(L, c1) + cutPop(L, c2);
+  col += cutPop(L, c1) + cutPop(L, c2) + cutPop(L, WS[1] - 0.05);
   return band(adGrade(col), p);
 }` };
 
