@@ -641,29 +641,63 @@ vec3 shade(vec2 p) {
   return band(adGrade(col), p);
 }` };
 
-P.basmala = { note: 'ad: blue hour, sand streaming off a dune crest in slow motion, slow push-in', glsl: AD_HEAD + /* glsl */ `
+P.basmala = { note: 'ad: a slow push through a dark pointed stone arch toward first light over the desert; beams of dawn and drifting dust through the opening', glsl: AD_HEAD + /* glsl */ `
+// pointed arch opening: two circles of radius R about (+-(R-W), SPR), plus the straight jambs below the springing line
+const float AW = 330.0, SPR = 120.0, AR = 560.0;
+float archD(vec2 p) {
+  float c = AR - AW;
+  float up = max(length(p - vec2(-c, SPR)) - AR, length(p - vec2(c, SPR)) - AR);
+  float jamb = abs(p.x) - AW;
+  return p.y > SPR ? max(up, -(p.y - SPR) - 1e4) : jamb;
+}
 vec3 shade(vec2 p) {
-  p *= 1.0 - 0.09 * ease_(clamp(L / D, 0.0, 1.0)); p.y -= 40.0 * L;
-  vec2 q = p + vec2(L * 70.0, 0.0);
-  vec3 col = mix(vec3(0.55, 0.45, 0.48), vec3(0.08, 0.11, 0.22), ss(250.0, 950.0, p.y));
-  col += vec3(1.0, 0.7, 0.45) * 0.25 * exp(-(p.y - 250.0) / 90.0) * step(250.0, p.y);
-  float crest = 330.0 + 140.0 * sin(q.x * 0.0022 + 0.6) + 40.0 * vfbm(vec2(q.x * 0.004, 1.0), 3);
-  float slope = cos(q.x * 0.0022 + 0.6);
-  if (p.y < crest) {
-    float side = ss(-0.25, 0.25, slope + 0.3 * (vfbm(q * 0.003, 3) - 0.5));
-    vec3 sand = mix(vec3(0.05, 0.06, 0.1), vec3(0.32, 0.25, 0.25), side);
-    float rp = sin((q.x * 0.3 + q.y * 1.6) * 0.09 + 3.0 * vfbm(q * 0.006, 3));
-    sand *= 0.95 + 0.05 * rp;
-    col = sand * (0.6 + 0.4 * exp(-(crest - p.y) / 120.0));
-    col += vec3(0.9, 0.6, 0.45) * 0.25 * ss(6.0, 0.0, crest - p.y) * side;
+  float k = ease_(clamp(L / D, 0.0, 1.0));
+  vec2 q = p / (1.0 + 0.16 * k) + vec2(0.0, 60.0 * k);           // the push-in through the doorway
+  vec2 sp = vec2(70.0, 60.0);                                   // where the sun is about to rise
+  float hz = 50.0 + 10.0 * sin(q.x * 0.004);
+  // beyond the arch: dawn sky, layered dunes, the glow of the coming sun
+  vec3 sky = mix(vec3(1.0, 0.62, 0.38), vec3(0.32, 0.36, 0.55), ss(hz, hz + 520.0, q.y));
+  sky = mix(sky, vec3(0.05, 0.07, 0.15), ss(hz + 400.0, hz + 1150.0, q.y));
+  sky += vec3(1.0, 0.7, 0.42) * 0.9 * exp(-length((q - sp) * vec2(0.5, 1.4)) / 170.0);
+  vec3 col = sky;
+  for (int i = 0; i < 3; i++) {
+    float fi = float(i);
+    float dl = hz - 20.0 - 55.0 * fi + 26.0 * sin(q.x * (0.006 - 0.0012 * fi) + fi * 2.1) + 14.0 * vfbm(vec2(q.x * 0.01, fi), 3);
+    vec3 dc = mix(vec3(0.62, 0.38, 0.3), vec3(0.09, 0.07, 0.09), 0.3 + 0.33 * fi);
+    float rim = exp(-(dl - q.y) / 6.0) * step(q.y, dl) * (1.0 - 0.3 * fi);
+    if (q.y < dl) col = mix(dc, sky, 0.45 - 0.13 * fi) + vec3(1.0, 0.7, 0.45) * 0.35 * rim;
   }
-  float above = p.y - crest;
-  float veil = vfbm(vec2(q.x * 0.004 + L * 0.5, above * 0.01), 4);
-  float vm = ss(260.0, 0.0, above) * ss(-10.0, 20.0, above) * ss(0.35, 0.75, veil);
-  col += vec3(0.85, 0.65, 0.55) * 0.22 * vm;
-  vec2 g = floor(vec2(q.x * 0.5 + L * 120.0, p.y) / 4.0);
-  col += vec3(1.0, 0.85, 0.7) * step(0.997, hash12(g)) * ss(200.0, 0.0, above) * step(0.0, above) * 0.6;
-  col *= ss(0.0, 0.4, L);
+  col += vec3(1.0, 0.75, 0.5) * 0.08 * ss(0.4, 0.8, vfbm(vec2(q.x * 0.003 + L * 0.06, q.y * 0.012), 4)) * ss(hz + 200.0, hz - 40.0, q.y);
+  // the stone wall around the opening, lit only by what spills through it
+  float ad = archD(q);
+  if (ad > 0.0) {
+    float tex = vfbm(q * 0.012, 4), fine = vn(q * 0.15);
+    vec2 lat = abs(fract(rot2(0.7854) * q / 64.0) - 0.5);                 // a faint carved lattice in the stone
+    float carve = ss(0.03, 0.0, min(lat.x, lat.y)) * ss(60.0, 140.0, ad) * 0.5;
+    vec3 stone = vec3(0.09, 0.075, 0.065) * (0.7 + 0.5 * tex + 0.1 * fine) * (1.0 - carve);
+    float spill = exp(-ad / 110.0);
+    col = stone * (0.25 + 1.8 * spill) + vec3(1.0, 0.62, 0.36) * 0.55 * exp(-ad / 9.0);
+    col *= 0.85 + 0.15 * ss(-900.0, 200.0, q.y);
+  }
+  // the threshold: light from the opening falls across the floor toward the camera
+  float fl = -700.0;
+  if (q.y < fl) {
+    float spread = AW + (fl - q.y) * 0.55;
+    float pool = ss(spread, spread - 120.0, abs(q.x - 0.25 * (fl - q.y))) * exp(-(fl - q.y) / 600.0);
+    col = vec3(0.05, 0.04, 0.035) * (0.6 + 0.4 * vfbm(q * 0.02, 3)) + vec3(1.0, 0.68, 0.42) * 0.45 * pool;
+  }
+  // beams of dawn through the doorway and dust turning in them
+  vec2 dv = q - sp; float ang = atan(dv.x, -dv.y), dist = length(dv);
+  float beam = pow(vn(vec2(ang * 22.0, 0.15 * L)), 3.0) * ss(180.0, 600.0, dist) * exp(-dist / 1300.0);
+  float through = ss(AW + 260.0, AW - 40.0, abs(q.x - 0.0) ) * ss(SPR + 700.0, SPR + 300.0, q.y);
+  col += vec3(1.0, 0.72, 0.45) * 0.22 * beam * through * ss(0.0, 1.2, L);
+  for (int k2 = 0; k2 < 40; k2++) {
+    vec3 h = hash33(vec3(float(k2), 4.0, 9.0));
+    vec2 c = vec2((h.x - 0.5) * 900.0 + 25.0 * sin(T * 0.4 + h.z * 6.0), mod(h.y * 1500.0 + T * (12.0 + 18.0 * h.z), 1500.0) - 800.0);
+    float r = length(q - c), R = 1.5 + 3.5 * h.z;
+    col += vec3(1.0, 0.82, 0.6) * 0.5 * ss(R, R * 0.3, r) * through * (0.4 + 0.6 * h.x);
+  }
+  col *= ss(0.0, 0.5, L);
   return band(adGrade(col), p);
 }` };
 
@@ -1444,11 +1478,124 @@ vec3 shade(vec2 p) {
   return band(adGrade(col), p);
 }` };
 
+// 9 (repeated) — أفلا يعلم إذا بعثر ما في القبور, recited a second time. A new idea: an hourglass on the night sand
+// under a cold moon. Shot A, «أفلا يعلم إذا»: close on the lower bulb, all its sand long settled and still. Shot B,
+// «بعثر ما في القبور»: the glass turns over; the settled sand is thrown up and scattered through the bulb, then pours
+// out again: what lay at rest is overturned and brought out.
+P.s10 = { note: 'ad 3D night (repeat of v9): an hourglass on moonlit sand; at بعثر it turns over and its long-settled sand is thrown up, scattered, and pours out again', cut: [[3, -0.05]], glsl: AD_HEAD + /* glsl */ `
+float TH = 0.0; vec3 HC = vec3(0.0, 0.0, 0.0); float LVA = -0.5, LVB = -2.0, FALL = 0.0;
+vec3 MOON = normalize(vec3(-0.55, 0.5, -0.65));
+float cylY(vec3 p, float r, float h) { vec2 d = abs(vec2(length(p.xz), p.y)) - vec2(r, h); return min(max(d.x, d.y), 0.0) + length(max(d, 0.0)); }
+vec3 toL(vec3 x) { vec3 q = x - HC; q.xy = rot2(TH) * q.xy; return q; }
+float glassL(vec3 q) { return smin(sdEll(q - vec3(0.0, 0.37, 0.0), vec3(0.27, 0.36, 0.27)), sdEll(q - vec3(0.0, -0.37, 0.0), vec3(0.27, 0.36, 0.27)), 0.035); }
+// opaque things: the frame (m 2), the sand inside (m 1), the ground (m 0)
+float hgD(vec3 x, out int m) {
+  vec3 q = toL(x);
+  float fr = min(cylY(q - vec3(0.0, 0.76, 0.0), 0.36, 0.025), cylY(q + vec3(0.0, 0.76, 0.0), 0.36, 0.025));
+  for (int i = 0; i < 3; i++) { float a = float(i) * 2.0944 + 0.4; fr = min(fr, sdCapsule(q, vec3(cos(a) * 0.32, -0.75, sin(a) * 0.32), vec3(cos(a) * 0.32, 0.75, sin(a) * 0.32), 0.016)); }
+  float inner = glassL(q) + 0.012;
+  // sand is held in world space by gravity: below LVA in the lower half of the glass, below LVB in the upper half
+  float wy = x.y;
+  float lowH = wy < HC.y ? 1.0 : 0.0;
+  float sd = max(inner, (wy - HC.y - mix(LVB, LVA, lowH)));
+  // after the turn the sand pours through the neck in a thin stream
+  float st = max(length((x - HC).xz) - 0.009, abs(wy - HC.y + 0.18) - 0.18) + (FALL > 0.0 ? 0.0 : 1.0);
+  sd = min(sd, st);
+  float gnd = x.y + 0.79 + 0.01 * vn(x.xz * 6.0);
+  float d = fr; m = 2;
+  if (sd < d) { d = sd; m = 1; }
+  if (gnd < d) { d = gnd; m = 0; }
+  return d;
+}
+vec3 nightBg(vec3 rd) {
+  float y = max(rd.y, 0.0);
+  vec3 c = mix(vec3(0.06, 0.075, 0.12), vec3(0.008, 0.012, 0.028), pow(y, 0.5));
+  vec2 g = vec2(atan(rd.x, rd.z), asin(clamp(rd.y, -1.0, 1.0))) * 240.0; vec2 h = hash22(floor(g));
+  c += vec3(0.8, 0.85, 1.0) * ss(0.986, 1.0, h.x) * ss(0.09, 0.0, length(fract(g) - h)) * ss(0.0, 0.2, rd.y) * 0.8;
+  return c;
+}
+vec3 shade(vec2 p) {
+  float c1 = WS[3] - 0.05;
+  vec3 ro, tg; float fov, lt;
+  if (L < c1) {
+    lt = L; TH = 0.0; HC = vec3(0.0); LVA = -0.42; LVB = -5.0; FALL = 0.0;
+    ro = vec3(0.25 + 0.05 * L, -0.3 + 0.02 * L, 2.3 - 0.12 * L); tg = vec3(0.0, -0.85, 0.0); fov = 1.05;
+  } else {
+    lt = L - c1;
+    float turn = ease_(ss(0.05, 1.0, lt));
+    TH = 3.14159 * turn; HC = vec3(0.0, 0.12 * sin(3.14159 * turn), 0.0);
+    // the pile leaves the bottom as it turns; once over, the full half sits on top and slowly drains
+    float drain = ss(1.0, 3.5, lt);
+    LVA = turn < 0.5 ? mix(-0.42, -0.8, turn * 2.0) : mix(-0.8, -0.62, drain);
+    LVB = turn < 0.5 ? -5.0 : mix(0.33, 0.24, drain);
+    FALL = ss(1.05, 1.25, lt);
+    ro = vec3(0.6 - 0.1 * lt, 0.25 + 0.03 * lt, 4.6 - 0.15 * lt); tg = vec3(0.0, -1.05, 0.0); fov = 1.05;
+  }
+  vec3 fw = normalize(tg - ro);
+  if (SETUP) { CRO = ro; CFW = fw; CFOV = fov; NH = 0; return vec3(0.0); }
+  vec3 rd = camRay(p, fw, 0.0, fov);
+  vec3 col = nightBg(rd);
+  float t = 0.0, hit = -1.0; int m = 0;
+  for (int i = 0; i < 150; i++) { float d = hgD(ro + rd * t, m); if (d < 0.0004 * (1.0 + t)) { hit = t; break; } t += d * 0.9; if (t > 30.0) break; }
+  if (hit > 0.0) {
+    vec3 x = ro + rd * hit; int mm; hgD(x, m);
+    vec2 e = vec2(0.0007, 0.0);
+    vec3 n = normalize(vec3(hgD(x + e.xyy, mm) - hgD(x - e.xyy, mm), hgD(x + e.yxy, mm) - hgD(x - e.yxy, mm), hgD(x + e.yyx, mm) - hgD(x - e.yyx, mm)));
+    float sh = 1.0, st = 0.01;
+    for (int k = 0; k < 28; k++) { float d = hgD(x + n * 0.002 + MOON * st, mm); sh = min(sh, 12.0 * d / st); st += clamp(d, 0.004, 0.15); if (sh < 0.01 || st > 4.0) break; }
+    sh = clamp(sh, 0.0, 1.0);
+    float dif = max(dot(n, MOON), 0.0); vec3 hv = normalize(MOON - rd); float spc = pow(max(dot(n, hv), 0.0), 50.0);
+    vec3 ML = vec3(0.62, 0.7, 0.9) * 2.4;
+    if (m == 2) {
+      vec3 F0 = vec3(0.95, 0.75, 0.45); vec3 F = F0 + (1.0 - F0) * pow(1.0 - max(dot(n, -rd), 0.0), 5.0);
+      col = F * (ML * (0.25 * dif + 5.0 * spc) * sh + 0.03);
+    } else if (m == 1) {
+      vec3 a = vec3(0.62, 0.52, 0.38) * (0.85 + 0.3 * vn(x.xz * 300.0 + x.y * 200.0));
+      col = a * (ML * dif * (0.35 + 0.65 * sh) * 0.7 + vec3(0.05, 0.06, 0.1));
+    } else {
+      vec3 a = vec3(0.45, 0.42, 0.37) * (0.8 + 0.3 * vn(x.xz * 25.0));
+      col = a * (ML * dif * sh * 0.6 + vec3(0.03, 0.04, 0.07));
+      col = mix(col, vec3(0.05, 0.06, 0.1), 1.0 - exp(-hit * 0.06));
+    }
+  }
+  // the glass: a thin clear shell, seen by its fresnel sheen and the moon's highlight on it
+  {
+    float tg2 = 0.0, gh = -1.0;
+    for (int i = 0; i < 90; i++) { float d = glassL(toL(ro + rd * tg2)); if (abs(d) < 0.0005) { gh = tg2; break; } tg2 += max(abs(d) * 0.8, 0.0006); if (tg2 > 6.0) break; }
+    if (gh > 0.0 && (hit < 0.0 || gh < hit)) {
+      vec3 x = ro + rd * gh; vec2 e = vec2(0.0008, 0.0);
+      vec3 n = normalize(vec3(glassL(toL(x + e.xyy)) - glassL(toL(x - e.xyy)), glassL(toL(x + e.yxy)) - glassL(toL(x - e.yxy)), glassL(toL(x + e.yyx)) - glassL(toL(x - e.yyx))));
+      float fr = 0.04 + 0.96 * pow(1.0 - abs(dot(n, rd)), 5.0);
+      vec3 r = reflect(rd, n);
+      col = col * (1.0 - 0.6 * fr) * vec3(0.94, 0.97, 1.0) + nightBg(r) * fr * 1.5 + vec3(0.75, 0.82, 1.0) * 4.0 * pow(max(dot(r, MOON), 0.0), 220.0);
+    }
+  }
+  // B: the moment it turns, the settled sand is thrown up and hangs scattered through the glass, then falls
+  if (L >= c1) {
+    float burst = ss(0.25, 0.6, lt) * ss(2.2, 1.2, lt);
+    vec3 acc = vec3(0.0);
+    for (int k = 0; k < 120; k++) {
+      vec3 h = hash33(vec3(float(k), 3.0, 8.0));
+      vec3 lp = vec3((h.x - 0.5) * 0.4, -0.1 + 0.55 * h.y, (h.z - 0.5) * 0.4);
+      lp.y -= 0.35 * max(lt - 1.0 - 0.4 * h.z, 0.0) * max(lt - 1.0 - 0.4 * h.z, 0.0);
+      lp.xz *= 0.9 * (1.0 - 0.6 * abs(lp.y - 0.2) / 0.6);
+      vec3 wp = HC + lp + 0.02 * vec3(sin(T * 2.0 + h.x * 20.0), cos(T * 1.7 + h.y * 20.0), 0.0);
+      float dd; vec2 sp = projP(wp, ro, fw, fov, dd); if (dd < 0.1) continue;
+      float r = length(p - sp);
+      acc += vec3(0.95, 0.85, 0.65) * (ss(1.8, 0.5, r) * 1.2 + 0.25 * exp(-r / 4.0)) * (0.4 + 0.6 * h.y);
+    }
+    col += acc * burst;
+  }
+  col *= 0.9;
+  col += cutPop(L, c1);
+  return band(adGrade(col), p);
+}` };
+
 // 10 — وحصل ما في الصدور (يعني أبرز وأظهر ما كانوا يسرون في نفوسهم). Shot A, «وحصل ما في»: a dark, heavy obsidian
 // core turning slowly, wrapped in dense swirling black smoke: what is hidden. Shot B, «الصدور»: the shell cracks from
 // within, lines of light racing over it, then its plates break away outward as the smoke parts, and a pure,
 // transparent, radiant light stands bared where nothing can be concealed.
-P.s10 = { note: 'ad 3D: a black obsidian core turning in dense black smoke; at الصدور the shell cracks from within, the plates break away and the smoke parts, baring a pure radiant inner light', cut: [[3, -0.05]], glsl: AD_HEAD + /* glsl */ `
+P.s11 = { note: 'ad 3D: a black obsidian core turning in dense black smoke; at الصدور the shell cracks from within, the plates break away and the smoke parts, baring a pure radiant inner light', cut: [[3, -0.05]], glsl: AD_HEAD + /* glsl */ `
 float OPEN = 0.0;
 vec3 LP = vec3(0.0, 0.6, 3.2);
 const float R0 = 0.55;
@@ -1550,11 +1697,108 @@ vec3 shade(vec2 p) {
   return band(adGrade(col), p);
 }` };
 
+// 10 (repeated) — وحصل ما في الصدور, recited a second time. حُصِّل: sifted out, extracted, as gold is sifted from the sand.
+// Shot A, «وحصل ما في»: a brass sieve in a dark studio, raking warm key light; the dark sand runs out through the mesh
+// in thin backlit streams and flecks of gold are left glinting on the wires. Shot B, «الصدور»: straight down into
+// the emptied sieve; every gold fleck slides to the centre and gathers into one bright, bared heap of light.
+P.s12 = { note: 'ad 3D dark studio (repeat of v10): a brass sieve; dark sand runs out through the mesh in backlit streams, leaving gold; at الصدور, top-down, the gold gathers in the centre into one bright heap', cut: [[3, -0.05]], glsl: AD_HEAD + /* glsl */ `
+float MND = 0.2;
+float hS(vec2 xz) { float r2 = dot(xz, xz); return MND * max(0.0, 1.0 - r2) * (0.85 + 0.3 * vn(xz * 5.0)) + 0.004 * vn(xz * 50.0) * ss(0.0, 0.05, MND); }
+float sieveD(vec3 x, out int m) {
+  float r = length(x.xz);
+  float d1 = max(max(x.y - hS(x.xz), r - 0.975), -x.y - 0.012);
+  float d2 = max(abs(r - 1.0) - 0.024, abs(x.y - 0.06) - 0.1);
+  m = d1 < d2 ? 1 : 2;
+  return min(d1 * 0.7, d2);
+}
+vec3 shade(vec2 p) {
+  float c1 = WS[3] - 0.05;
+  vec3 ro, fw, tg; float fov, lt;
+  if (L < c1) {
+    lt = L; MND = 0.2 - 0.09 * ss(0.0, 1.9, L);
+    ro = vec3(0.3 - 0.06 * L, 1.35, -4.3 + 0.18 * L); tg = vec3(0.0, -0.45, 0.0); fov = 0.95;
+  } else {
+    lt = L - c1; MND = 0.11 * (1.0 - ease_(ss(0.0, 1.0, lt))) + 0.003;
+    ro = vec3(0.02, 3.7 - 0.25 * lt, -0.4); tg = vec3(0.0, 0.0, 0.1); fov = 0.62;
+  }
+  fw = normalize(tg - ro);
+  if (SETUP) { CRO = ro; CFW = fw; CFOV = fov; NH = 0; return vec3(0.0); }
+  SUNL = normalize(vec3(0.85, 0.45, -0.25));
+  vec3 rd = camRay(p, fw, 0.0, fov);
+  vec3 col = vec3(0.007, 0.006, 0.005) + vec3(0.9, 0.6, 0.35) * 0.03 * exp(-length(p - vec2(380.0, 500.0)) / 700.0);
+  float t = 0.0, hit = -1.0; int m = 1;
+  for (int i = 0; i < 140; i++) { float d = sieveD(ro + rd * t, m); if (d < 0.0004 * (1.0 + t)) { hit = t; break; } t += d; if (t > 6.0) break; }
+  if (hit > 0.0) {
+    vec3 x = ro + rd * hit; int mm; sieveD(x, m);
+    vec2 e = vec2(0.0006, 0.0);
+    vec3 n = normalize(vec3(sieveD(x + e.xyy, mm) - sieveD(x - e.xyy, mm), sieveD(x + e.yxy, mm) - sieveD(x - e.yxy, mm), sieveD(x + e.yyx, mm) - sieveD(x - e.yyx, mm)));
+    vec3 hv = normalize(SUNL - rd);
+    float dif = max(dot(n, SUNL), 0.0), spc = pow(max(dot(n, hv), 0.0), 60.0);
+    vec3 F0 = vec3(1.0, 0.72, 0.38);
+    if (m == 2) {
+      vec3 F = F0 + (1.0 - F0) * pow(1.0 - max(dot(n, -rd), 0.0), 5.0);
+      col = F * (vec3(1.0, 0.75, 0.45) * (0.5 * dif + 6.0 * spc) + 0.05);
+    } else {
+      float th = hS(x.xz);
+      // the mesh: fine brass wires where the sand has run out, dark holes between them
+      vec2 gg = x.xz * 70.0, g = abs(fract(gg) - 0.5), fwv = fwidth(gg);
+      vec2 w2 = 1.0 - smoothstep(vec2(0.1), vec2(0.1) + fwv * 1.5, g);
+      float wire = mix(max(w2.x, w2.y), 0.4, ss(0.3, 0.8, max(fwv.x, fwv.y)));
+      float bare = ss(0.03, 0.004, th);
+      vec3 sand = vec3(0.12, 0.09, 0.062) * (0.9 + 0.2 * vn(x.xz * 160.0)) * (0.3 + 1.3 * dif);
+      vec3 mesh = mix(vec3(0.003), F0 * (vec3(1.0, 0.75, 0.45) * (0.6 * dif + 4.0 * spc) + 0.04), wire);
+      col = mix(sand, mesh, bare);
+    }
+  }
+  // the sand running out through the mesh in thin streams, backlit (shot A: seen below the front rim)
+  if (L < c1) {
+    float flow = 0.4 + 0.6 * ss(0.0, 0.5, L);
+    for (int j = 0; j < 46; j++) {
+      vec3 h = hash33(vec3(float(j), 5.0, 3.0));
+      float rr = 0.92 * sqrt(h.x), a = 6.2832 * h.y;
+      vec3 top = vec3(rr * cos(a), -0.02, rr * sin(a)), bot = top - vec3(0.0, 2.6, 0.0);
+      float d0, d1; vec2 s0 = projP(top, ro, fw, fov, d0), s1 = projP(bot, ro, fw, fov, d1);
+      if (d0 < 0.1 || d1 < 0.1) continue;
+      vec2 ab = s1 - s0; float hh = clamp(dot(p - s0, ab) / max(dot(ab, ab), 1e-3), 0.0, 1.0);
+      float r = length(p - s0 - ab * hh);
+      vec3 P = mix(top, bot, hh);
+      float s = ro.y / max(ro.y - P.y, 1e-3); vec2 xh = ro.xz + s * (P.xz - ro.xz);
+      if (length(xh) < 1.02) continue;           // hidden behind the sieve
+      float grain = ss(0.35, 0.8, vn(vec2(float(j) * 7.0, hh * 60.0 - T * 30.0)));
+      col += vec3(0.95, 0.7, 0.42) * 0.55 * exp(-r * r / 2.2) * (1.0 - hh) * grain * flow * (0.5 + 0.5 * h.z);
+    }
+  }
+  // gold flecks left on the wires; in shot B they slide together into one heap at the centre
+  float gath = L < c1 ? 0.0 : ease_(ss(0.15, 1.5, lt));
+  vec3 gacc = vec3(0.0);
+  for (int k = 0; k < 80; k++) {
+    vec3 h = hash33(vec3(float(k), 11.0, 2.0));
+    float rr = 0.88 * sqrt(h.x), a = 6.2832 * h.y;
+    vec2 xz0 = vec2(rr * cos(a), rr * sin(a));
+    float gk = ss(0.0, 1.0, (gath - 0.3 * h.z) / 0.7);
+    vec2 xz = mix(xz0, 0.05 * (h.xy - 0.5), gk);
+    vec3 P = vec3(xz.x, hS(xz) + 0.004 + 0.02 * gk * h.z, xz.y);
+    float dp; vec2 sp = projP(P, ro, fw, fov, dp); if (dp < 0.1) continue;
+    float r = length(p - sp);
+    float glint = 0.25 + 0.75 * pow(0.5 + 0.5 * sin(T * (4.0 + 5.0 * h.z) + h.x * 40.0), 6.0);
+    float vis = ss(0.08, 0.02, hS(xz0) - 0.01 * h.z);      // a fleck shows once the sand above it has run off
+    gacc += vec3(1.0, 0.8, 0.45) * (ss(3.5, 1.0, r) * 2.2 + 0.6 * exp(-r / 8.0)) * glint * max(vis, gk);
+  }
+  col += gacc * 0.8;
+  if (L >= c1) {
+    float dc; vec2 cp = projP(vec3(0.0, 0.03, 0.0), ro, fw, fov, dc);
+    col += flareA(p, cp, 1.6 * ss(0.7, 1.7, lt), vec3(1.0, 0.82, 0.5));
+  }
+  col *= 0.8;
+  col += cutPop(L, c1);
+  return band(adGrade(col), p);
+}` };
+
 // 11 — إن ربهم بهم يومئذ لخبير (أي لعالم بجميع ما كانوا يصنعون … ولا يظلم مثقال ذرة). A dark studio and one shaft
 // of warm light. Shot A, «إن ربهم بهم»: extreme macro, motes drifting out of focus in the beam, and one single speck
 // held sharp, glowing: the weight of an atom. Shot B, «يومئذ»: close on a golden pan as the speck settles into it. Shot
 // C, «لخبير»: the whole golden balance, perfectly level, in the shaft of light.
-P.s11 = { note: 'ad 3D dark studio: macro of a single glowing golden mote held sharp in a crisp sunbeam; one smooth pull-back from the mote landing in a pan to the whole massive golden balance settling into perfect stillness', cut: [[2, -0.05]], glsl: AD_HEAD + /* glsl */ `
+P.s13 = { note: 'ad 3D dark studio: macro of a single glowing golden mote held sharp in a crisp sunbeam; one smooth pull-back from the mote landing in a pan to the whole massive golden balance settling into perfect stillness', cut: [[2, -0.05]], glsl: AD_HEAD + /* glsl */ `
 float TILT = 0.0;
 // the balance: base, column, beam, two pans on three chains each
 float scaleD(vec3 x, out int m) {
