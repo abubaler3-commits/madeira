@@ -889,11 +889,11 @@ vec3 shade(vec2 p) {
 // 3 — فالمغيرات صبحا (يعني الإغارة وقت الصباح). Shot A, «فالمغيرات»: high over the dune sea at first light, the
 // camera drifts forward; a line of riders' horses races along a dune crest, every one trailing a shadow forty
 // metres long. Cut on «صبحا»: low and long-lens, the sun's disc breaks the horizon behind the charge coming on.
-P.s3 = { note: 'ad 3D: aerial over the dunes at first light, a line of horses racing a crest with very long shadows; cut to the sun breaking behind the oncoming charge', cut: [[1, -0.06]], glsl: AD_HEAD + /* glsl */ `
+P.s3 = { note: 'ad 3D: aerial over the dunes at first light, a line of horses racing a crest with very long shadows; fast-track low beside the charge; cut to the sun breaking behind the oncoming charge', cut: [[0, 0.55], [1, -0.06]], glsl: AD_HEAD + /* glsl */ `
 vec3 shade(vec2 p) {
-  float tc = WS[1] - 0.06;
+  float tc = WS[1] - 0.06, cf = WS[0] + 0.55;
   vec3 col;
-  if (L < tc) {
+  if (L < cf) {
     DUNEK = 2.0;
     NH = 4;
     float x0 = T * 2.1 * HSPD + 260.0;
@@ -909,6 +909,31 @@ vec3 shade(vec2 p) {
     if (SETUP) { CRO = ro; CFW = fw; CFOV = 2.0 * atan((1.0) * tan(0.5 * (0.62))); return vec3(0.0); }
     vec3 rd = camRay(p, fw, 0.0, 0.62);
     col = world(ro, rd, p) * 0.78;
+  } else if (L < tc) {
+    // fast-track: low beside the charge at full gallop, the camera racing level with the lead horse, the dawn sky
+    // behind them and the sand streaming past under the lens
+    float lt = L - cf, rate = 2.4, camX = T * rate * HSPD;
+    DUNEK = 0.4;
+    NH = 2;
+    for (int i = 0; i < 2; i++) { float fi = float(i);
+      HP[i] = vec3(camX - 0.6 - 2.6 * fi + 0.3 * hash11(fi + 3.0), 0.0, 11.5 + 2.6 * fi);
+      HSC[i] = 1.6; HPH[i] = fract(T * rate + fi * 0.37); HHD[i] = 0.0; HP[i].y = sandH(HP[i].xz) + 0.72 * HSC[i]; }
+    SUNL = normalize(vec3(-0.55, 0.06, 1.0)); SKYS = 4.0; DT0 = 1.0; DT1 = 30.0;
+    SUNC = vec3(1.0, 0.62, 0.34) * 1.9; SKYC = vec3(0.38, 0.42, 0.62) * 0.5;
+    DUSTK = 1.4; DUSTH = 0.8; HAZE = 0.006; SHR = 0.0;
+    vec3 ro = vec3(camX + 0.3 * lt, 0.0, 0.0); ro.y = sandH(ro.xz) + 0.45 + 0.03 * sin(T * rate * 6.2832);
+    vec3 fw = normalize(vec3(-0.12, -0.12, 1.0));
+    float fov = 0.75;
+    if (SETUP) { CRO = ro; CFW = fw; CFOV = fov; return vec3(0.0); }
+    vec3 rd = camRay(p, fw, 0.0, fov);
+    col = world(ro, rd, p) * 0.75;
+    for (int h = 0; h < 2; h++) for (int i = 0; i < 4; i++) {
+      float offs = -hoofOff(i), ph = HPH[h], u = fract(ph + offs);
+      vec3 c = meshHoof(h, i, ph - u + 0.004); c.y = sandH(c.xz);
+      col += burst(p, c, u / rate * 0.8, floor(ph + offs) * 5.0 + float(i + 4 * h), ro, fw, fov, vec3(-0.9, 0.3, -0.3), 3.5, 0.0) * vec3(1.0, 0.72, 0.48) * 0.6;
+    }
+    float dS; vec2 sp = projP(ro + SUNL * 100.0, ro, fw, fov, dS);
+    col += flareA(p, sp, 0.1, vec3(1.0, 0.68, 0.38));
   } else {
     float lt = L - tc;
     NH = 5;
@@ -927,16 +952,16 @@ vec3 shade(vec2 p) {
     float dS; vec2 sp = projP(ro + SUNL * 100.0, ro, fw, 0.15, dS);
     col += flareA(p, sp, 0.12 + 0.18 * rise, vec3(1.0, 0.68, 0.38));
   }
-  col += cutPop(L, tc);
+  col += cutPop(L, tc) + cutPop(L, cf);
   return band(adGrade(col), p);
 }` };
 
 // 4 — فأثرن به نقعا (يعني غبارا في مكان معترك الخيول). Shot A, «فأثرن به»: the lens lies in the sand, wide; horses
 // thunder across right over it, hooves throwing sand at the glass. Cut on «نقعا»: the long lens finds the dust they
 // raised, a wall of it climbing into the low sun, the horses dark shapes at its foot.
-P.s4 = { note: 'ad 3D: lens in the sand, horses thunder over it throwing sand; cut to a towering backlit dust wall, the horses dark at its foot', cut: [[2, -0.05]], glsl: AD_HEAD + /* glsl */ `
+P.s4 = { note: 'ad 3D: lens in the sand, horses thunder over it throwing sand; cut to a towering backlit dust wall, the horses dark at its foot; fast-track chase through the dust', cut: [[2, -0.05], [2, 0.5]], glsl: AD_HEAD + /* glsl */ `
 vec3 shade(vec2 p) {
-  float tc = WS[2] - 0.05;
+  float tc = WS[2] - 0.05, cf = WS[2] + 0.5;
   vec3 col;
   if (L < tc) {
     float rate = 2.1;
@@ -961,7 +986,7 @@ vec3 shade(vec2 p) {
       vec3 c = meshHoof(h, i, ph - u + 0.004); c.y = sandH(c.xz);
       col += burst(p, c, u / rate * 0.8, floor(ph + offs) * 5.0 + float(i + 4 * h), ro, fw, fov, vec3(-0.6, 0.2, -0.5), 3.5, 0.0) * 0.5;
     }
-  } else {
+  } else if (L < cf) {
     float lt = L - tc;
     NH = 5;
     for (int i = 0; i < 5; i++) { float fi = float(i);
@@ -976,17 +1001,41 @@ vec3 shade(vec2 p) {
     if (SETUP) { CRO = ro; CFW = fw; CFOV = 2.0 * atan((1.0 - 0.05 * lt) * tan(0.5 * (0.6))); return vec3(0.0); }
     vec3 rd = camRay(p * (1.0 - 0.05 * lt), fw, 0.0, 0.6);
     col = world(ro, rd, p) * 0.6;
+  } else {
+    // fast-track inside the نقع: low behind and beside the horses at full gallop, the camera chasing them through
+    // the dust they raise, sand from the hind hooves flying back past the lens
+    float lt = L - cf, rate = 2.3, camX = T * rate * HSPD;
+    NH = 3;
+    for (int i = 0; i < 3; i++) { float fi = float(i);
+      HP[i] = vec3(camX + 1.6 * fi + 0.5 * hash11(fi + 7.0), 0.0, 7.0 + 2.6 * fi);
+      HSC[i] = 1.6; HPH[i] = fract(T * rate + fi * 0.29); HHD[i] = 0.0; HP[i].y = sandH(HP[i].xz) + 0.72 * HSC[i]; }
+    setNoon(); HORC = vec3(0.85, 0.62, 0.4); MIDC = vec3(0.7, 0.55, 0.4); ZENC = vec3(0.45, 0.42, 0.42);
+    FOGC = vec3(0.62, 0.46, 0.32); FOGS = vec3(0.9, 0.7, 0.5);
+    SUNL = normalize(vec3(0.6, 0.35, 1.0)); SKYS = 2.0; DT0 = 0.5; DT1 = 25.0;
+    SUNC = vec3(1.0, 0.8, 0.58) * 2.0; SKYC = vec3(0.55, 0.47, 0.42) * 0.45;
+    DUSTK = 2.6; DUSTH = 1.6; HAZE = 0.01; SHR = 0.0;
+    vec3 ro = vec3(camX - 4.6 + 0.4 * lt, 0.0, 0.6); ro.y = sandH(ro.xz) + 0.6 + 0.04 * sin(T * rate * 6.2832);
+    vec3 fw = normalize(vec3(camX + 2.0, ro.y - 1.4, 8.0) - ro);
+    float fov = 0.85;
+    if (SETUP) { CRO = ro; CFW = fw; CFOV = fov; return vec3(0.0); }
+    vec3 rd = camRay(p, fw, 0.0, fov);
+    col = world(ro, rd, p) * 0.62;
+    for (int h = 0; h < 3; h++) for (int i = 0; i < 4; i++) {
+      float offs = -hoofOff(i), ph = HPH[h], u = fract(ph + offs);
+      vec3 c = meshHoof(h, i, ph - u + 0.004); c.y = sandH(c.xz);
+      col += burst(p, c, u / rate * 0.8, floor(ph + offs) * 5.0 + float(i + 4 * h), ro, fw, fov, vec3(-1.0, 0.35, -0.6), 3.5, 0.0) * vec3(1.0, 0.8, 0.6) * 0.55;
+    }
   }
-  col += cutPop(L, tc);
+  col += cutPop(L, tc) + cutPop(L, cf);
   return band(adGrade(col), p);
 }` };
 
 // 5 — فوسطن به جمعا (أي توسطن ذلك المكان كلهن جمع). Shot A, «فوسطن به»: straight down from high above, horses
 // close in on one spot from every side, their dust trails drawing a star that tightens to its centre. Cut on
 // «جمعا»: down among them, the camera circles the horses all together in the midst, the dust turning round them.
-P.s5 = { note: 'ad 3D: top-down, horses converge from every side to the centre, dust trails drawing a closing star; cut to an orbit round them all together in the midst', cut: [[2, -0.05]], glsl: AD_HEAD + /* glsl */ `
+P.s5 = { note: 'ad 3D: top-down, horses converge from every side to the centre, dust trails drawing a closing star; cut to an orbit round them all together in the midst; fast-track drone level with the herd', cut: [[2, -0.05], [2, 0.4]], glsl: AD_HEAD + /* glsl */ `
 vec3 shade(vec2 p) {
-  float tc = WS[2] - 0.05;
+  float tc = WS[2] - 0.05, cf = WS[2] + 0.4;
   vec3 col;
   if (L < tc) {
     NH = 5;
@@ -1009,7 +1058,7 @@ vec3 shade(vec2 p) {
     vec3 rd = camRay(p, fw, 0.0, 0.85);
     col = world(ro, rd, p) * 0.34;
     col *= 1.0 - 0.55 * ss(-620.0, -380.0, p.y) * ss(220.0, -60.0, p.y);
-  } else {
+  } else if (L < cf) {
     float lt = L - tc;
     NH = 5;
     float camX = T * 2.1 * HSPD;
@@ -1029,8 +1078,32 @@ vec3 shade(vec2 p) {
     vec3 rd = camRay(p, fw, 0.0, 0.6);
     col = world(ro, rd, p) * 0.72;
     col *= 1.0 - 0.5 * ss(-620.0, -380.0, p.y) * ss(220.0, -60.0, p.y);
+  } else {
+    // fast-track: a low drone racing level with the whole herd galloping together in the midst, side-on from above
+    float lt = L - cf, rate = 2.2, camX = T * rate * HSPD;
+    NH = 5;
+    for (int i = 0; i < 5; i++) { float fi = float(i);
+      vec2 o = i == 0 ? vec2(-2.6, -1.2) : i == 1 ? vec2(0.4, 0.1) : i == 2 ? vec2(-1.0, 1.7) : i == 3 ? vec2(2.8, 1.4) : vec2(1.9, -1.6);
+      HP[i] = vec3(camX + o.x, 0.0, 9.0 + o.y); HHD[i] = 0.0;
+      HSC[i] = 1.6; HPH[i] = fract(T * rate + fi * 0.21); HP[i].y = sandH(HP[i].xz) + 0.72 * HSC[i]; }
+    setNoon();
+    SUNL = normalize(vec3(0.5, 0.55, 0.7)); SKYS = 2.0; DT0 = 2.0; DT1 = 30.0;
+    SUNC = vec3(1.0, 0.92, 0.8) * 1.9; SKYC = vec3(0.5, 0.62, 0.85) * 0.6;
+    DUSTK = 2.0; DUSTH = 1.1; HAZE = 0.008; SHR = 25.0;
+    vec3 ro = vec3(camX - 0.5 + 0.6 * lt, 0.0, -1.5); ro.y = sandH(ro.xz) + 4.2 + 0.4 * lt;
+    vec3 fw = normalize(vec3(camX + 0.2, -0.9, 9.0) - ro);
+    float fov = 0.95;
+    if (SETUP) { CRO = ro; CFW = fw; CFOV = fov; return vec3(0.0); }
+    vec3 rd = camRay(p, fw, 0.0, fov);
+    col = world(ro, rd, p) * 0.7;
+    for (int h = 0; h < 5; h++) for (int i = 0; i < 4; i++) {
+      float offs = -hoofOff(i), ph = HPH[h], u = fract(ph + offs);
+      vec3 c = meshHoof(h, i, ph - u + 0.004); c.y = sandH(c.xz);
+      col += burst(p, c, u / rate * 0.8, floor(ph + offs) * 5.0 + float(i + 4 * h), ro, fw, fov, vec3(-0.9, 0.3, -0.2), 3.5, 0.0) * vec3(1.0, 0.85, 0.65) * 0.45;
+    }
+    col *= 1.0 - 0.5 * ss(-620.0, -380.0, p.y) * ss(220.0, -60.0, p.y);
   }
-  col += cutPop(L, tc);
+  col += cutPop(L, tc) + cutPop(L, cf);
   return band(adGrade(col), p);
 }` };
 
@@ -1104,8 +1177,8 @@ vec3 shade(vec2 p) {
     // tracking along the lagoon at water level, the horses splashing through the shallows, mirrored in the water
     float camX = T * 7.0;
     float zc = 19.0 + 2.5 * sin(camX * 0.07);
-    NH = 3; MOONR = 0.0;
-    for (int i = 0; i < 3; i++) { float fi = float(i);
+    NH = 0; MOONR = 0.0;
+    for (int i = 0; i < 0; i++) { float fi = float(i);
       float hx = camX + 1.9 - 1.45 * fi + 0.3 * hash11(fi + 4.0);
       HP[i] = vec3(hx, 0.0, 19.0 + 2.5 * sin(hx * 0.07) + 7.0 + 1.2 * fi);
       HSC[i] = 1.6; HPH[i] = fract(T * 7.0 / HSPD + fi * 0.37); HHD[i] = headTo(vec2(1.0, 0.175 * cos(hx * 0.07))); HP[i].y = sandH(HP[i].xz) + 0.72 * HSC[i]; }
@@ -1245,7 +1318,7 @@ vec3 shade(vec2 p) {
   float xs = 6.0 * L;
   FX = xs; BC = vec2(xs, trackZ(xs)); BR = 1.6;
   // the horse that leaves the prints, galloping just ahead of the light
-  NH = 1; { float hx = xs + 1.6; HP[0] = vec3(hx, 0.0, trackZ(hx)); HSC[0] = 1.6; HPH[0] = fract(L * 6.0 / HSPD);
+  NH = 0; { float hx = xs + 1.6; HP[0] = vec3(hx, 0.0, trackZ(hx)); HSC[0] = 1.6; HPH[0] = fract(L * 6.0 / HSPD);
     HHD[0] = headTo(normalize(vec2(1.0, trkS(hx)))); HP[0].y = sandH(HP[0].xz) + 0.72 * HSC[0]; }
   vec3 ro, fw; float fov;
   if (L < c1) {
