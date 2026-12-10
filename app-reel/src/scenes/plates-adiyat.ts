@@ -282,7 +282,7 @@ vec3 shadeHorse(vec3 lq, vec3 lrd, float ph, vec3 sunL, vec3 sunC, vec3 skyC) {
 
 // ---- a photographic 3D desert: sand heightfield, up to 5 galloping horses, volumetric backlit dust, low sun
 // configure the globals, then call world(ro, rd)
-const float HSPD = 3.4;   // ground speed per gallop cycle (m/cycle at HSC 1.6): the rig's planted hooves slide back exactly this fast
+const float HSPD = 4.2;   // ground speed per gallop cycle (m/cycle at HSC 1.6): the rig's planted hooves slide back exactly this fast
 int NH; vec3 HP[5]; float HPH[5]; float HHD[5]; float HSC[5];
 vec3 SUNL; vec3 SUNC; vec3 SKYC; float DUSTK; float DUSTH; float HAZE; float SKYS = 1.0; float DT0 = 0.0; float DT1 = 60.0;
 bool SETUP = false; vec3 CRO = vec3(0.0); vec3 CFW = vec3(0.0, 0.0, 1.0); float CFOV = 1.0;
