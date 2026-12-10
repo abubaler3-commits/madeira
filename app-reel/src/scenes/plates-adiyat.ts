@@ -738,8 +738,8 @@ vec3 shade(vec2 p) {
     SUNC = vec3(0.62, 0.74, 1.0) * 1.4;
     DUSTK = 0.6; DUSTH = 0.9; HAZE = 0.004; SHR = 0.0;
     vec3 nos0 = meshNose(0, ph);
-    vec3 ro = vec3(nos0.x - 0.1, nos0.y + 0.15, 0.0);
-    vec3 fw = normalize(vec3(nos0.x - 0.3, nos0.y - 0.3, 4.6) - ro);
+    vec3 ro = vec3(HP[0].x + 0.95, nos0.y + 0.15, 0.0);
+    vec3 fw = normalize(vec3(HP[0].x + 0.75, nos0.y - 0.3, 4.6) - ro);
     float fov = 0.5;
     if (SETUP) { CRO = ro; CFW = fw; CFOV = fov; return vec3(0.0); }
     vec3 rd = camRay(p, fw, 0.0, fov);
@@ -754,8 +754,8 @@ vec3 shade(vec2 p) {
       float dens = vfbm(v * 1.8 + vec2(age * 3.0, float(k) * 7.3 + floor(ph + 0.15) * 3.1), 4);
       float a = ss(1.0, 0.1, length(v)) * ss(0.25, 0.65, dens) * exp(-age * 1.8) * ss(0.0, 0.04, age);
       // backlit: the steam glows where it lies between the lens and the moon
-      float bl = 0.6 + 1.4 * pow(max(dot(normalize(cen - ro), SUNL), 0.0), 6.0);
-      col += vec3(0.82, 0.9, 1.0) * a * 2.2 * bl;
+      float bl = 0.7 + 0.6 * pow(max(dot(normalize(cen - ro), SUNL), 0.0), 6.0);
+      col += vec3(0.82, 0.9, 1.0) * a * 1.3 * bl * ss(0.0, 0.25, age);
     }
     float dS; vec2 sp = projP(ro + SUNL * 100.0, ro, fw, fov, dS);
     col += flareA(p, sp, 0.08, vec3(0.6, 0.75, 1.0));
@@ -818,16 +818,16 @@ vec3 shade(vec2 p) {
     // قدحا: tight on the point of impact; the next strike throws a fan of orange-gold sparks into the dark
     float lt = L - tc;
     float rate = 0.3, spd = rate * 3.6;
-    float ph = hoofOff(1) - 0.08 + lt * rate;
+    float ph = hoofOff(1) - 0.04 + lt * rate;
     HPH[0] = fract(ph);
-    float tC = 0.08 / rate;
+    float tC = 0.04 / rate;
     HP[0] = vec3(-0.6 + spd * (lt - tC), 0.0, 1.4); HP[0].y = sandH(HP[0].xz) + 0.72 * 1.6 - 0.02;
     vec3 hpC = vec3(-0.6, HP[0].y, 1.4);
     vec3 cP = meshHoof(0, 1, hoofOff(1) + 0.004) - HP[0] + hpC; cP.y = sandH(cP.xz);
     SUNL = normalize(vec3(0.8, 0.1, 0.6)); SUNC = vec3(0.6, 0.72, 1.0) * 0.8;
     DT0 = 0.2; DT1 = 6.0; DUSTK = 0.3; DUSTH = 0.25; HAZE = 0.01; SHR = 0.0;
     vec3 ro = cP + vec3(-0.55 + 0.05 * lt, 0.12, -0.95);
-    vec3 fw = normalize(cP + vec3(0.04, 0.16, 0.0) - ro);
+    vec3 fw = normalize(cP + vec3(0.04, -0.12, 0.0) - ro);
     float fov = 0.9;
     if (SETUP) { CRO = ro; CFW = fw; CFOV = fov; return vec3(0.0); }
     vec3 fp; float fi;
