@@ -306,6 +306,13 @@ vec2 rockW(vec2 xz) { return xz + 0.14 * vec2(vn(xz * 3.1), vn(xz * 3.1 + 3.3)) 
 // stone profile: flat-ish top, steep broken flanks, a lumpy cap; d and r in cell units
 float stoneP(float d, float r, float lump) { float k = clamp((r - d) / (r * 0.4), 0.0, 1.0); return k * k * (3.0 - 2.0 * k) * (0.75 + 0.5 * lump); }
 float rockyH(vec2 xz) {
+  if (RKD > 0.5) { // a pavement of broken flint: angular slabs, raised by their own height, split by sharp cracks
+    vec2 w = rockW(xz) * 2.4; vec3 a = vorI(w); float e = a.y - a.x;
+    vec3 b = vorI(w * 3.1 + 2.7); float eb = b.y - b.x;
+    float slab = 0.012 + 0.05 * fract(a.z * 13.1) + 0.12 * min(e, 0.18) * fract(a.z * 5.3);
+    float chip = 0.012 * fract(b.z * 7.7) * ss(0.0, 0.05, eb) + 0.003 * vn(xz * 45.0);
+    return slab + chip - 0.03 * ss(0.035, 0.0, e) - 0.008 * ss(0.02, 0.0, eb);
+  }
   float g = 0.06 * vfbm(xz * 0.5, 3) - 0.03;
   vec2 w = rockW(xz);
   vec3 a = vorI(w * 2.0);
@@ -320,6 +327,7 @@ float rockyH(vec2 xz) {
   return g + max(big, max(mid, grav));
 }
 float rockyMask(vec2 xz) {
+  if (RKD > 0.5) { vec3 a = vorI(rockW(xz) * 2.4); return ss(0.0, 0.04, a.y - a.x); }
   vec2 w = rockW(xz);
   vec3 a = vorI(w * 2.0); float ra = 0.2 + 0.2 * fract(a.z * 7.3);
   vec3 b = vorI(w * 6.0 + 1.3); float rb = 0.22 + 0.15 * fract(b.z * 5.7);
@@ -390,18 +398,18 @@ float traceSand(vec3 ro, vec3 rd) {
   if (rd.y > 0.02) return -1.0;
   float t = 0.05, lh = 0.0, ly = 0.0;
   float tM = 400.0;
-  for (int i = 0; i < 140; i++) {
-    vec3 x = ro + rd * t; float h = x.y - sandH(x.xz);
+  for (int i = 0; i < 200; i++) {
+    LODT = t; vec3 x = ro + rd * t; float h = x.y - sandH(x.xz);
     if (h < 0.0) {
       float a = lh, b = t;
-      for (int j = 0; j < 6; j++) { float m = 0.5 * (a + b); vec3 y = ro + rd * m; if (y.y - sandH(y.xz) < 0.0) b = m; else a = m; }
-      return 0.5 * (a + b);
+      for (int j = 0; j < 8; j++) { float m = 0.5 * (a + b); vec3 y = ro + rd * m; if (y.y - sandH(y.xz) < 0.0) b = m; else a = m; }
+      LODT = 0.0; return 0.5 * (a + b);
     }
     lh = t; ly = h;
-    t += max(0.02, 0.45 * h) + t * 0.035;
+    t += max(0.02, 0.4 * h) + t * 0.03;
     if (t > tM) break;
   }
-  return rd.y < -0.002 ? min(t, tM) : -1.0;
+  LODT = 0.0; return rd.y < -0.002 ? min(t, tM) : -1.0;
 }
 // soft shadow of the horses on a world point toward the sun
 float horseShadow(vec3 x) {
@@ -515,7 +523,7 @@ vec3 world(vec3 ro, vec3 rd, vec2 p) {
       float onStone = rockyMask(x.xz);
       float sid = vorI(rockW(x.xz) * 2.0).z; vec3 stoneC = mix(vec3(0.32, 0.28, 0.24), vec3(0.62, 0.54, 0.44), fract(sid * 17.3) * 0.7 + 0.3 * vn(x.xz * 3.0 + 5.0)) * (0.75 + 0.35 * vn(x.xz * 40.0));
       stoneC = mix(stoneC, vec3(0.1, 0.085, 0.075), ss(0.6, 0.9, vn(x.xz * 11.0 + 2.0)) * 0.35); stoneC *= mix(1.0, 0.42, RKD);
-      vec3 crev = vec3(0.5, 0.36, 0.24) * (0.8 + 0.25 * h21(floor(x.xz * 250.0)));
+      vec3 crev = mix(vec3(0.5, 0.36, 0.24), vec3(0.075, 0.07, 0.068), RKD) * (0.8 + 0.25 * h21(floor(x.xz * 250.0)));
       alb = mix(alb, mix(crev, stoneC, onStone), rk);
     }
     if (GROUNDM == 2) { vec3 v = vorI(x.xz * 0.55); float e = v.y - v.x; alb = mix(vec3(0.42, 0.37, 0.32), vec3(0.55, 0.48, 0.4), vn(x.xz * 3.0)) * grain; alb *= mix(mix(1.0, 0.25, CRKV), 1.0, ss(0.0, 0.03 + 0.2 * ERUPT, e)); }
@@ -530,7 +538,7 @@ vec3 world(vec3 ro, vec3 rd, vec2 p) {
     if (GROUNDM == 1) col += SUNC * 0.6 * rk * pow(max(dot(reflect(rd, n), SUNL), 0.0), 24.0) * sh;
     if (FLASHI > 0.0) { vec3 fl = FLASHP - x; float fd = length(fl); col += (alb + 0.15) * vec3(1.0, 0.5, 0.18) * FLASHI * max(dot(n, fl / fd), 0.0) / (1.0 + fd * fd * 6.0); }
     float glint = step(0.9993, h21(floor(x.xz * 600.0) + floor(T * 8.0))) * pow(max(dot(reflect(rd, n), SUNL), 0.0), 8.0);
-    col += SUNC * glint * 1.2 * sh * ss(12.0, 1.0, tS);
+    col += SUNC * glint * 1.2 * (1.0 - 0.75 * NIGHT) * sh * ss(12.0, 1.0, tS);
     tEnd = tS;
   } else { col = skyCol(rd); tEnd = 400.0; }
   if (gb && (tS < 0.0 || gT < tS + 0.05)) {
@@ -735,7 +743,7 @@ vec3 shade(vec2 p) {
     for (int h = 0; h < 2; h++) for (int i = 0; i < 4; i++) {
       float ph = HPH[h], u = fract(ph - hoofOff(i));
       vec3 c = meshHoof(h, i, ph - u + 0.004); c.y = sandH(c.xz);
-      col += burst(p, c, u / rate * 0.7, floor(ph - hoofOff(i)) * 5.0 + float(i + 4 * h), ro, fw, fov, vec3(-0.8, 0.35, -0.5), 2.4, 0.0) * vec3(0.8, 0.9, 1.2) * 3.0;
+      col += burst(p, c, u / rate * 0.7, floor(ph - hoofOff(i)) * 5.0 + float(i + 4 * h), ro, fw, fov, vec3(-0.8, 0.35, -0.5), 2.4, 0.0) * vec3(0.75, 0.8, 0.95) * 0.85;
     }
   } else if (L < c2) {
     // whip-pan: the camera swings fast onto the whole horse running flat out, black against the moonlit sky
@@ -757,7 +765,7 @@ vec3 shade(vec2 p) {
     for (int i = 0; i < 4; i++) {
       float ph = HPH[0], u = fract(ph - hoofOff(i));
       vec3 c = meshHoof(0, i, ph - u + 0.004); c.y = sandH(c.xz);
-      col += burst(p, c, u / rate * 0.7, floor(ph - hoofOff(i)) * 5.0 + float(i), ro, fw, fov, vec3(-0.9, 0.3, 0.0), 3.0, 0.0) * vec3(0.8, 0.9, 1.2) * 1.4;
+      col += burst(p, c, u / rate * 0.7, floor(ph - hoofOff(i)) * 5.0 + float(i), ro, fw, fov, vec3(-0.9, 0.3, 0.0), 3.0, 0.0) * vec3(0.75, 0.8, 0.95) * 0.6;
     }
     float dS; vec2 sp = projP(ro + SUNL * 100.0, ro, fw, fov, dS);
     col += flareA(p, sp, 0.08, vec3(0.6, 0.75, 1.0));
@@ -804,7 +812,7 @@ vec3 shade(vec2 p) {
 // tracking at hoof height in slow motion; at every footfall the shod hoof strikes the rock and fire jumps out.
 // Cut on «قدحا»: a horse comes straight at the lens, a hoof lands just in front of it and throws a fan of sparks
 // at the camera, the stones lit orange by them.
-P.s2 = { note: 'ad 3D: slow-motion tracking at hoof height over dark flint, sparks at every footfall; cut to a low slow-motion side shot, hooves striking jagged rock, sparks from each impact', cut: [[1, -0.06]], glsl: AD_HEAD + /* glsl */ `
+P.s2 = { note: 'ad 3D: low slow-motion side shot, the whole horse over a pavement of broken flint, sparks at every footfall; cut on قدحا to the legs, a shod hoof striking the flint and throwing a fan of sparks', cut: [[1, -0.06]], glsl: AD_HEAD + /* glsl */ `
 vec3 strikes(vec2 p, int h, float rate, vec3 ro, vec3 fw, float fov, vec3 bias, float spd, out vec3 fp, out float fi) {
   vec3 acc = vec3(0.0); fi = 0.0; fp = vec3(0.0);
   for (int i = 0; i < 4; i++) {
@@ -839,9 +847,9 @@ vec3 shade(vec2 p) {
     vec3 cP = meshHoof(0, 0, hoofOff(0) + 0.004) - HP[0] + hpC; cP.y = sandH(cP.xz);
     SUNL = normalize(vec3(-0.9, 0.12, 0.45)); SUNC = vec3(0.6, 0.72, 1.0) * 1.2;
     DT0 = 0.2; DT1 = 6.0; DUSTK = 0.3; DUSTH = 0.25; HAZE = 0.01; SHR = 0.0;
-    vec3 ro = cP + vec3(0.7 - 0.06 * L, 0.1, -1.55 + 0.08 * L);
-    vec3 fw = normalize(cP + vec3(0.0, 0.3, 0.0) - ro);
-    float fov = 0.8;
+    vec3 ro = cP + vec3(3.3 - 0.3 * L, 0.3, -3.4 + 0.2 * L);
+    vec3 fw = normalize(cP + vec3(-0.7, 0.05, 0.1) - ro);
+    float fov = 0.95;
     if (SETUP) { CRO = ro; CFW = fw; CFOV = fov; return vec3(0.0); }
     vec3 fp; float fi;
     vec3 sp = strikes(p, 0, rate * 3.0, ro, fw, fov, vec3(-0.4, 0.2, -0.5), 1.3, fp, fi);
@@ -862,9 +870,9 @@ vec3 shade(vec2 p) {
     vec3 cP = meshHoof(0, 1, hoofOff(1) + 0.004) - HP[0] + hpC; cP.y = sandH(cP.xz);
     SUNL = normalize(vec3(0.8, 0.1, 0.6)); SUNC = vec3(0.6, 0.72, 1.0) * 0.8;
     DT0 = 0.2; DT1 = 6.0; DUSTK = 0.3; DUSTH = 0.25; HAZE = 0.01; SHR = 0.0;
-    vec3 ro = cP + vec3(-0.55 + 0.05 * lt, 0.12, -0.95);
-    vec3 fw = normalize(cP + vec3(0.04, -0.12, 0.0) - ro);
-    float fov = 0.9;
+    vec3 ro = cP + vec3(-0.35 + 0.12 * lt, 0.16, -2.7 + 0.15 * lt);
+    vec3 fw = normalize(cP + vec3(-0.3, 0.12, 0.0) - ro);
+    float fov = 0.85;
     if (SETUP) { CRO = ro; CFW = fw; CFOV = fov; return vec3(0.0); }
     vec3 fp; float fi;
     vec3 sp = strikes(p, 0, rate * 2.0, ro, fw, fov, vec3(0.3, 0.5, -0.6), 1.6, fp, fi);

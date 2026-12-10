@@ -183,10 +183,17 @@ float meshShadow(vec3 x) {
   vec2 uv = vec2(dot(v, lr), dot(v, lu)) / ext * 0.5 + 0.5;
   if (any(lessThan(uv, vec2(0.0))) || any(greaterThan(uv, vec2(1.0)))) return 1.0;
   float d = dot(v, SUNL), s = 0.0;
-  for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) {
-    float o = texture(SHM, uv + vec2(float(i), float(j)) * 1.2 / 2048.0).r;
+  // 6x6 PCF with a rotated grid: soft edges, no texel blocks on long grazing shadows
+  float ang = fract(sin(dot(x.xz, vec2(12.9898, 78.233))) * 43758.5) * 6.2832;
+  mat2 R = mat2(cos(ang), sin(ang), -sin(ang), cos(ang));
+  for (int i = 0; i < 6; i++) for (int j = 0; j < 6; j++) {
+    vec2 o2 = R * (vec2(float(i), float(j)) - 2.5) * 1.6 / 2048.0;
+    float o = texture(SHM, uv + o2).r;
     s += (o > 1.0 && o - 1000.0 > d + 0.04) ? 0.0 : 1.0;
   }
-  return s / 9.0;
+  s /= 36.0;
+  // the map ends at a square: fade the shadow out before its border so it never ends in a straight edge
+  vec2 e = min(uv, 1.0 - uv);
+  return mix(1.0, s, smoothstep(0.0, 0.12, min(e.x, e.y)));
 }`;
 export { LIGHT_GLSL };
