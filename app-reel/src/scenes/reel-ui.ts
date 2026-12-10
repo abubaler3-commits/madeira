@@ -70,6 +70,10 @@ export function wrap(x: { measureText(s: string): TextMetrics }, s: string, maxW
 
 function scrim(x: CanvasRenderingContext2D, a: number) {
   if (a <= 0) return;
+  // a global cinematic vignette: the edges and corners fall to dark so the eye and the text sit in the middle
+  const v = x.createRadialGradient(W / 2, H * 0.5, H * 0.28, W / 2, H * 0.5, H * 0.62);
+  v.addColorStop(0, 'rgba(2,3,7,0)'); v.addColorStop(1, `rgba(2,3,7,${0.5 * a})`);
+  x.fillStyle = v; x.fillRect(0, 0, W, H);
   const g = x.createLinearGradient(0, 820, 0, H);
   g.addColorStop(0, 'rgba(3,5,10,0)');
   g.addColorStop(0.14, `rgba(3,5,10,${0.5 * a})`);
