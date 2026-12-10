@@ -282,6 +282,7 @@ vec3 shadeHorse(vec3 lq, vec3 lrd, float ph, vec3 sunL, vec3 sunC, vec3 skyC) {
 
 // ---- a photographic 3D desert: sand heightfield, up to 5 galloping horses, volumetric backlit dust, low sun
 // configure the globals, then call world(ro, rd)
+const float HSPD = 3.4;   // ground speed per gallop cycle (m/cycle at HSC 1.6): the rig's planted hooves slide back exactly this fast
 int NH; vec3 HP[5]; float HPH[5]; float HHD[5]; float HSC[5];
 vec3 SUNL; vec3 SUNC; vec3 SKYC; float DUSTK; float DUSTH; float HAZE; float SKYS = 1.0; float DT0 = 0.0; float DT1 = 60.0;
 bool SETUP = false; vec3 CRO = vec3(0.0); vec3 CFW = vec3(0.0, 0.0, 1.0); float CFOV = 1.0;
@@ -625,7 +626,7 @@ vec3 shade(vec2 p) {
   float k = ss(0.0, 3.6, L);
   NH = 5;
   for (int i = 0; i < 5; i++) { float fi = float(i);
-    HP[i] = vec3(-16.0 + T * 11.0 - 6.2 * fi + 0.8 * hash11(fi), 0.0, 172.0 + 7.0 * mod(fi, 2.0) + 2.0 * hash11(fi + 3.0));
+    HP[i] = vec3(-16.0 + T * 2.1 * HSPD - 6.2 * fi + 0.8 * hash11(fi), 0.0, 172.0 + 7.0 * mod(fi, 2.0) + 2.0 * hash11(fi + 3.0));
     HSC[i] = 1.6; HPH[i] = fract(T * 2.1 + fi * 0.29); HHD[i] = 0.0; HP[i].y = sandH(HP[i].xz) + 0.72 * HSC[i]; }
   SUNL = normalize(vec3(0.02, mix(-0.012, 0.0, k), 1.0)); SKYS = 7.0; DT0 = 150.0; DT1 = 210.0;
   SUNC = vec3(1.0, 0.6, 0.32) * 1.6; SKYC = vec3(0.35, 0.38, 0.55) * 0.5;
@@ -715,7 +716,7 @@ vec3 shade(vec2 p) {
   SKYC = vec3(0.12, 0.17, 0.32) * 0.5;
   if (L < c1) {
     // right beside the chest, lens a hand's breadth above the sand, looking up at the forelegs driving down
-    float rate = 1.05, camX = T * 6.5;
+    float rate = 1.05, camX = T * rate * HSPD;
     NH = 2;
     HP[0] = vec3(camX, 0.0, 2.6); HP[1] = vec3(camX - 4.4, 0.0, 6.5);
     HSC[0] = 1.6; HSC[1] = 1.6; HPH[0] = fract(T * rate); HPH[1] = fract(T * rate + 0.43); HHD[0] = 0.0; HHD[1] = 0.0;
@@ -737,7 +738,7 @@ vec3 shade(vec2 p) {
     }
   } else if (L < c2) {
     // whip-pan: the camera swings fast onto the whole horse running flat out, black against the moonlit sky
-    float lt = L - c1, rate = 2.0, camX = T * 13.0;
+    float lt = L - c1, rate = 2.0, camX = T * rate * HSPD;
     NH = 1;
     HP[0] = vec3(camX + 0.4, 0.0, 19.0); HSC[0] = 1.6; HPH[0] = fract(T * rate); HHD[0] = 0.0;
     HP[0].y = sandH(HP[0].xz) + 0.72 * HSC[0];
@@ -763,7 +764,7 @@ vec3 shade(vec2 p) {
     // ضبحا: tight profile of the head, slow motion, the breath forced out in a thick steaming jet, backlit by the moon
     float lt = L - c2;
     float ph = fract(0.3 + lt * 0.75);
-    float camX = lt * 4.0;
+    float camX = lt * 0.75 * HSPD;
     NH = 1;
     HP[0] = vec3(camX, 0.0, 4.6); HSC[0] = 1.6; HPH[0] = ph; HHD[0] = 0.0;
     HP[0].y = sandH(HP[0].xz) + 0.72 * HSC[0];
@@ -828,7 +829,7 @@ vec3 shade(vec2 p) {
   NH = 1; HHD[0] = 0.0; HSC[0] = 1.6;
   if (L < tc) {
     // ultra slow motion, lens on the basalt: one iron-shod forehoof comes down and slams onto the jagged rock
-    float rate = 0.16, spd = rate * 3.6;
+    float rate = 0.16, spd = rate * HSPD;
     float ph = hoofOff(0) - 0.12 + L * rate;           // its contact comes about 0.75 s into the shot
     HPH[0] = fract(ph);
     float tC = (hoofOff(0) - (hoofOff(0) - 0.12)) / rate;
@@ -851,7 +852,7 @@ vec3 shade(vec2 p) {
   } else {
     // قدحا: tight on the point of impact; the next strike throws a fan of orange-gold sparks into the dark
     float lt = L - tc;
-    float rate = 0.3, spd = rate * 3.6;
+    float rate = 0.3, spd = rate * HSPD;
     float ph = hoofOff(1) - 0.04 + lt * rate;
     HPH[0] = fract(ph);
     float tC = 0.04 / rate;
@@ -886,7 +887,7 @@ vec3 shade(vec2 p) {
   if (L < tc) {
     DUNEK = 2.0;
     NH = 4;
-    float x0 = T * 12.0 + 260.0;
+    float x0 = T * 2.1 * HSPD + 260.0;
     for (int i = 0; i < 4; i++) { float fi = float(i);
       HP[i] = vec3(x0 - 2.7 * fi + 0.6 * hash11(fi), 0.0, 40.0 + 1.6 * sin(fi * 2.3));
       HSC[i] = 1.6; HPH[i] = fract(T * 2.1 + fi * 0.31); HHD[i] = 0.0; HP[i].y = sandH(HP[i].xz) + 0.72 * HSC[i]; }
@@ -903,7 +904,7 @@ vec3 shade(vec2 p) {
     float lt = L - tc;
     NH = 5;
     for (int i = 0; i < 5; i++) { float fi = float(i);
-      HP[i] = vec3(-3.4 + 1.7 * fi + 0.5 * hash11(fi + 9.0), 0.0, 72.0 - 11.0 * lt - 5.0 * hash11(fi + 1.0));
+      HP[i] = vec3(-3.4 + 1.7 * fi + 0.5 * hash11(fi + 9.0), 0.0, 72.0 - 5.0 * hash11(fi + 1.0)) + vec3(0.287, 0.0, -0.958) * (2.1 * HSPD * lt);
       HSC[i] = 1.6; HPH[i] = fract(T * 2.1 + fi * 0.27); HHD[i] = headTo(vec2(0.3, -1.0)); HP[i].y = sandH(HP[i].xz) + 0.72 * HSC[i]; }
     float rise = ss(0.0, D - tc, lt);
     SUNL = normalize(vec3(0.004, mix(-0.003, 0.012, rise), 1.0)); SKYS = 6.0; DT0 = 50.0; DT1 = 95.0;
@@ -932,7 +933,7 @@ vec3 shade(vec2 p) {
     float rate = 2.1;
     NH = 3;
     for (int i = 0; i < 3; i++) { float fi = float(i);
-      HP[i] = vec3(-2.4 + 6.5 * L - 2.2 * fi, 0.0, 12.0 + 3.4 * fi + 0.4 * hash11(fi));
+      HP[i] = vec3(-2.4 + rate * HSPD * L - 2.2 * fi, 0.0, 12.0 + 3.4 * fi + 0.4 * hash11(fi));
       HSC[i] = 1.6; HPH[i] = fract(T * rate + fi * 0.35); HHD[i] = 0.0; HP[i].y = sandH(HP[i].xz) + 0.72 * HSC[i]; }
     setNoon(); HORC = vec3(0.85, 0.62, 0.4); MIDC = vec3(0.6, 0.52, 0.45); ZENC = vec3(0.3, 0.36, 0.52);
     FOGC = vec3(0.62, 0.46, 0.32); FOGS = vec3(0.9, 0.7, 0.5);
@@ -955,7 +956,7 @@ vec3 shade(vec2 p) {
     float lt = L - tc;
     NH = 5;
     for (int i = 0; i < 5; i++) { float fi = float(i);
-      HP[i] = vec3(-7.0 + 10.0 * lt + 3.8 * fi - 1.0 * hash11(fi), 0.0, 26.0 + 2.5 * hash11(fi + 5.0) + 1.5 * fi);
+      HP[i] = vec3(-7.0 + 2.1 * HSPD * lt + 3.8 * fi - 1.0 * hash11(fi), 0.0, 26.0 + 2.5 * hash11(fi + 5.0) + 1.5 * fi);
       HSC[i] = 1.6; HPH[i] = fract(T * 2.1 + fi * 0.33); HHD[i] = 0.0; HP[i].y = sandH(HP[i].xz) + 0.72 * HSC[i]; }
     setNoon(); HORC = vec3(0.85, 0.62, 0.4); MIDC = vec3(0.7, 0.55, 0.4); ZENC = vec3(0.45, 0.42, 0.42);
     SUNL = normalize(vec3(-0.55, 0.3, 0.75)); SKYS = 2.0; DT0 = 8.0; DT1 = 60.0;
@@ -980,11 +981,11 @@ vec3 shade(vec2 p) {
   vec3 col;
   if (L < tc) {
     NH = 5;
-    float R = mix(3.2, 2.5, ease_(ss(0.0, tc + 0.4, L)));
+    float R = 2.5 + 2.1 * HSPD * max(tc + 0.4 - L, 0.0);   // they gallop in at their true speed
     for (int i = 0; i < 5; i++) { float fi = float(i);
       float a = fi * 1.2566 + 0.3;
       vec2 dir = vec2(cos(a), sin(a));
-      vec2 xz = dir * R * (0.9 + 0.2 * hash11(fi)) + vec2(0.0, 3.2);
+      vec2 xz = dir * (R + 0.5 * hash11(fi)) + vec2(0.0, 3.2);
       HP[i] = vec3(xz.x, 0.0, xz.y); HHD[i] = headTo(-dir);
       HSC[i] = 1.6; HPH[i] = fract(T * 2.1 + fi * 0.29); HP[i].y = sandH(HP[i].xz) + 0.72 * HSC[i]; }
     setNoon();
@@ -999,7 +1000,7 @@ vec3 shade(vec2 p) {
   } else {
     float lt = L - tc;
     NH = 5;
-    float camX = T * 10.0;
+    float camX = T * 2.1 * HSPD;
     for (int i = 0; i < 5; i++) { float fi = float(i);
       vec2 o = vec2(cos(fi * 2.4) * 2.6, sin(fi * 2.4) * 1.8) * (0.4 + 0.6 * hash11(fi + 2.0));
       HP[i] = vec3(camX + o.x, 0.0, o.y); HHD[i] = 0.0;
@@ -1910,7 +1911,7 @@ vec3 shade(vec2 p) {
   setNoon(); HORC = vec3(1.0, 0.45, 0.22) * 1.1; MIDC = vec3(0.55, 0.3, 0.32); ZENC = vec3(0.12, 0.1, 0.22);
   FOGC = vec3(0.6, 0.32, 0.22); FOGS = vec3(1.0, 0.55, 0.28);
   SUNL = normalize(vec3(0.0, 0.021, 1.0)); SUNC = vec3(1.0, 0.5, 0.25) * 1.6; SKYC = vec3(0.4, 0.3, 0.45) * 0.4; SKYS = 4.0;
-  float camX = T * 8.0;
+  float camX = T * 1.9 * HSPD;
   NH = 2;
   for (int i = 0; i < 2; i++) { float fi = float(i);
     HP[i] = vec3(camX + 1.2 - 2.7 * fi, 0.0, 34.0 + 3.0 * fi);
