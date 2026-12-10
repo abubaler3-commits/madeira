@@ -9,6 +9,10 @@
 //            --samples N averages N sub-frames per frame over shutter×(1/fps): motion blur + temporal AA;
 //            --samples auto picks the count per 32x32 tile (12, 36, 108 or 324, see Engine.render; --refine frame: per frame)
 //            --workers N headless Chromes render chunks of --chunk frames into one ffmpeg, in order (see video())
+//   qa:      bun scripts/render.ts qa [--out ../qa_frames]   1 frame before, on and after every cut (plate boundaries
+//            and the in-plate shot cuts) as PNGs, named by time and slot
+//   PREVIEW=true  (env, video/qa): fast proxy, 540x960 at 30 fps, plates at q=0.3, 1 sample
+//   PREVIEW=false (env, video): final production, 4K 2160x3840 at 60 fps (--scale 2); unset keeps the flags as given
 //   --scale N (all modes): render at N× the 1920x1080 layout (--scale 2 = true 3840x2160); stills are then saved
 //            full-res from the pixel buffer, videos are encoded at the physical size.
 // Uses the Vite dev server at --url (default http://localhost:5173); starts a private one if unreachable.
@@ -22,11 +26,13 @@ const mode = argv[0] ?? 'stills';
 const opt = (k: string, d?: string) => { const i = argv.indexOf(`--${k}`); return i >= 0 ? argv[i + 1] : d; };
 const flag = (k: string) => argv.includes(`--${k}`);
 const APP = path.resolve(import.meta.dir, '..');
-const SCALE = Math.max(1, Math.round(+opt('scale', '1')!));
+const PREVIEW = process.env.PREVIEW === 'true' || process.env.PREVIEW === '1' ? true : process.env.PREVIEW === 'false' || process.env.PREVIEW === '0' ? false : null;
+const SCALE = Math.max(1, Math.round(+opt('scale', PREVIEW === false ? '2' : '1')!));
+const Q = opt('q', PREVIEW ? '0.3' : '0.6')!;
 const OW = 1080 * SCALE, OH = 1920 * SCALE; // output size
 // --samples N (fixed) or --samples auto [--min-samples 4] [--max-samples 324] [--tol 3] [--refine tiles|frame]
 // (adaptive, see Engine.render)
-const SAMPLES = opt('samples', '1') === 'auto'
+const SAMPLES = PREVIEW ? 1 : opt('samples', '1') === 'auto'
   ? { min: +opt('min-samples', '4')!, max: +opt('max-samples', '324')!, tol: +opt('tol', '3')!, refine: opt('refine', 'tiles') as 'tiles' | 'frame' }
   : +opt('samples', '1')!;
 const hist = (h: Record<string, number>) => Object.entries(h).sort((a, b) => +a[0] - +b[0]).map(([k, v]) => `${k}:${v}`).join(' ');
@@ -58,7 +64,7 @@ async function openPage(url: string) {
   page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') logs.push(`[${m.type()}] ${m.text()}`); });
   page.on('pageerror', (e) => logs.push(`[pageerror] ${e.message}`));
   const only = opt('only');
-  await page.goto(`${url}/?export=1${only ? `&only=${only}` : ''}${SCALE !== 1 ? `&scale=${SCALE}` : ''}&lang=${opt('lang', 'ar')}&q=${opt('q', '0.6')}`);
+  await page.goto(`${url}/?export=1${only ? `&only=${only}` : ''}${SCALE !== 1 ? `&scale=${SCALE}` : ''}&lang=${opt('lang', 'ar')}&q=${Q}`);
   await page.waitForFunction(() => (window as any).__pdoom?.ready || (window as any).__pdoom?.error, null, { timeout: 120000 });
   const err = await page.evaluate(() => (window as any).__pdoom.error);
   if (err) throw new Error(`app failed to boot:\n${err}\n${logs.join('\n')}`);
@@ -124,7 +130,7 @@ async function video(url: string, from: number, to: number, fps: number, out: st
   // Frames are sRGB (toSRGB in the final pass): convert with the BT.709 matrix and tag the stream,
   // otherwise ffmpeg converts with BT.601 while players and YouTube decode untagged HD as BT.709.
   // scale tags the matrix and range; primaries and transfer need setparams (the -color_* output flags don't reach the stream).
-  args.push('-vf', 'vflip,scale=out_color_matrix=bt709,setparams=color_primaries=bt709:color_trc=bt709', '-c:v', 'libx264', '-preset', opt('preset', 'slow')!, '-crf', crf, '-pix_fmt', 'yuv420p', '-tune', 'grain', '-x264-params', opt('x264', 'aq-mode=3')!);
+  args.push('-vf', (PREVIEW ? 'vflip,scale=540:960:flags=area:out_color_matrix=bt709' : 'vflip,scale=out_color_matrix=bt709') + ',setparams=color_primaries=bt709:color_trc=bt709', '-c:v', 'libx264', '-preset', opt('preset', PREVIEW ? 'veryfast' : 'slow')!, '-crf', crf, '-pix_fmt', 'yuv420p', '-tune', 'grain', '-x264-params', opt('x264', 'aq-mode=3')!);
   if (!flag('noaudio')) args.push('-c:a', 'aac', '-b:a', '320k', '-shortest');
   args.push('-movflags', '+faststart', out);
   const ff = Bun.spawn(args, { stdin: 'pipe', stdout: 'inherit', stderr: 'inherit' });
@@ -281,7 +287,7 @@ if (mode === 'video') {
     const { browser, page } = await openPage(url);
     const dur: number = await page.evaluate(() => (window as any).__pdoom.duration);
     await browser.close();
-    await video(url, +opt('from', '0')!, +opt('to', String(dur))!, +opt('fps', '60')!, path.resolve(opt('out', path.join(ROOT, 'out/pdoom.mp4'))!));
+    await video(url, +opt('from', '0')!, +opt('to', String(dur))!, +opt('fps', PREVIEW ? '30' : '60')!, path.resolve(opt('out', path.join(ROOT, 'out/pdoom.mp4'))!));
   } finally { stop(); }
   process.exit(0);
 }
@@ -297,6 +303,24 @@ try {
     const times = (opt('t') ?? '0').split(',').map(Number);
     const files = await stills(page, times, opt('out', path.join(ROOT, 'out/stills'))!);
     console.log(files.join('\n'));
+  } else if (mode === 'qa') {
+    // every cut: the plate boundaries and the in-plate shot cuts the reel declares (window.__reelCuts, set at init)
+    await page.evaluate(() => (window as any).__pdoom.still(0.01, 1, 0));
+    const cuts: { t: number; id: string }[] = await page.evaluate(() => (window as any).__reelCuts ?? []);
+    if (!cuts.length) throw new Error('the reel declared no cuts (window.__reelCuts)');
+    const fps = +opt('fps', PREVIEW ? '30' : '60')!, dt = 1 / fps;
+    const dir = opt('out', path.join(ROOT, 'qa_frames'))!;
+    mkdirSync(dir, { recursive: true });
+    for (const c of cuts) for (const [tag, t] of [['a_before', c.t - dt], ['b_on', c.t], ['c_after', c.t + dt]] as const) {
+      if (t < 0) continue;
+      // (frames snap to the fps grid, as in the video)
+      const tf = Math.round(t * fps) / fps;
+      await page.evaluate(([t, s, sh]) => (window as any).__pdoom.still(t, s, sh), [tf, SAMPLES, +opt('shutter', '0.5')!] as const);
+      const f = path.join(dir, `${c.t.toFixed(3).padStart(7, '0')}_${c.id}_${tag}.png`);
+      if (SCALE !== 1) await Bun.write(f, Buffer.from(await page.evaluate(() => (window as any).__pdoom.png()), 'base64'));
+      else await page.screenshot({ path: f, clip: { x: 0, y: 0, width: 1080, height: 1920 } });
+    }
+    console.log(`${cuts.length} cuts -> ${dir}`);
   } else if (mode === 'sheet') {
     const from = +opt('from', '0')!, to = +opt('to', '10')!, n = +opt('n', '12')!;
     let times = Array.from({ length: n }, (_, i) => from + ((to - from) * i) / Math.max(1, n - 1));

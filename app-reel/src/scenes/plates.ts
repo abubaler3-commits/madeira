@@ -4,7 +4,8 @@
 // The art's focus sits in the upper half (p.y ≈ 150..450); the text lives below p.y ≈ -80 under a scrim.
 // Rules: no figures of any kind, no reused picture, one time of day per verse.
 import { P2 } from './plates2';
-export interface Plate { glsl: string; note: string }
+// cut: this plate's in-plate shot cuts as [word index, offset s] (the shader cuts at WS[k] + offset), for the QA dump
+export interface Plate { glsl: string; note: string; cut?: [number, number][] }
 
 export const PLATE_HEAD = /* glsl */ `
 uniform float T, A, L, D;

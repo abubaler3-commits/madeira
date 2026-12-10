@@ -285,7 +285,7 @@ vec3 shadeHorse(vec3 lq, vec3 lrd, float ph, vec3 sunL, vec3 sunC, vec3 skyC) {
 int NH; vec3 HP[5]; float HPH[5]; float HHD[5]; float HSC[5];
 vec3 SUNL; vec3 SUNC; vec3 SKYC; float DUSTK; float DUSTH; float HAZE; float SKYS = 1.0; float DT0 = 0.0; float DT1 = 60.0;
 bool SETUP = false; vec3 CRO = vec3(0.0); vec3 CFW = vec3(0.0, 0.0, 1.0); float CFOV = 1.0;
-float TRK = 0.0; float TRKX = 1e5; float ERUPT = 0.0; float REVEAL = -1e5; float LAG = 0.0;
+float TRK = 0.0; float TRKX = 1e5; float RKD = 0.0; float CRK = 0.0; float ERUPT = 0.0; float REVEAL = -1e5; float LAG = 0.0;
 float NIGHT = 0.0; float MOONR = 0.03; vec3 HORC = vec3(1.0, 0.66, 0.38) * 0.9; vec3 MIDC = vec3(0.32, 0.38, 0.55); vec3 ZENC = vec3(0.1, 0.13, 0.25); vec3 FOGC = vec3(0.5, 0.42, 0.38); vec3 FOGS = vec3(1.0, 0.7, 0.42) * 0.9;
 float ROCKX = -1e5; int GROUNDM = 0; float DUNEK = 0.0; float LODT = 0.0; float SHR = 40.0; vec3 FLASHP = vec3(0.0); float FLASHI = 0.0;
 ${LIGHT_GLSL}
@@ -502,15 +502,17 @@ vec3 world(vec3 ro, vec3 rd, vec2 p) {
       rk = rockM(x.xz);
       float onStone = rockyMask(x.xz);
       float sid = vorI(rockW(x.xz) * 2.0).z; vec3 stoneC = mix(vec3(0.32, 0.28, 0.24), vec3(0.62, 0.54, 0.44), fract(sid * 17.3) * 0.7 + 0.3 * vn(x.xz * 3.0 + 5.0)) * (0.75 + 0.35 * vn(x.xz * 40.0));
-      stoneC = mix(stoneC, vec3(0.1, 0.085, 0.075), ss(0.6, 0.9, vn(x.xz * 11.0 + 2.0)) * 0.35);
+      stoneC = mix(stoneC, vec3(0.1, 0.085, 0.075), ss(0.6, 0.9, vn(x.xz * 11.0 + 2.0)) * 0.35); stoneC *= mix(1.0, 0.42, RKD);
       vec3 crev = vec3(0.5, 0.36, 0.24) * (0.8 + 0.25 * h21(floor(x.xz * 250.0)));
       alb = mix(alb, mix(crev, stoneC, onStone), rk);
     }
     if (GROUNDM == 2) { vec3 v = vorI(x.xz * 0.55); float e = v.y - v.x; alb = mix(vec3(0.42, 0.37, 0.32), vec3(0.55, 0.48, 0.4), vn(x.xz * 3.0)) * grain; alb *= mix(0.25, 1.0, ss(0.0, 0.03 + 0.2 * ERUPT, e)); }
+    float crk = 0.0; if (GROUNDM == 2 && CRK > 0.0) { vec3 v = vorI(x.xz * 0.55); float e = v.y - v.x; crk = CRK * exp(-e * e / (0.0004 + 0.02 * ERUPT)) * (0.6 + 0.4 * vn(x.xz * 2.0 + T)); }
     if (GROUNDM == 3) { float u = revealK(x.xz); alb = mix(alb, vec3(0.3, 0.27, 0.25) * grain, u); }
     float dif = max(dot(n, SUNL), 0.0);
     float sh = GBON > 0.5 ? meshShadow(x + n * 0.02) : (tS < SHR ? horseShadow(x + n * 0.02) : 1.0);
     col = alb * (SUNC * dif * sh * 1.2 + SKYC * (0.35 + 0.25 * n.y));
+    col += vec3(1.0, 0.78, 0.45) * crk * 4.0;
     if (GROUNDM == 3) { float u = revealK(x.xz), l = star8(x.xz * 0.9); col += vec3(1.0, 0.78, 0.45) * (u * (exp(-l * l / 0.00025) * 3.0 + exp(-l / 0.05) * 0.35) + (1.0 - u) * step(-1e4, REVEAL) * ss(REVEAL - 2.0, REVEAL, x.x) * exp(-l * l / 0.0008) * 0.25); }
     if (GROUNDM == 1) col += SUNC * 0.6 * rk * pow(max(dot(reflect(rd, n), SUNL), 0.0), 24.0) * sh;
     if (FLASHI > 0.0) { vec3 fl = FLASHP - x; float fd = length(fl); col += (alb + 0.15) * vec3(1.0, 0.5, 0.18) * FLASHI * max(dot(n, fl / fd), 0.0) / (1.0 + fd * fd * 6.0); }
@@ -537,7 +539,7 @@ vec3 world(vec3 ro, vec3 rd, vec2 p) {
       if (x.y < 4.0 + 4.0 * DUSTH) {
         float dd = dustD(x);
         if (dd > 0.002) {
-          vec3 li = SUNC * ph * (0.6 + 0.4 * ss(0.0, 2.5, x.y)) + SKYC * 0.4;
+          vec3 li = SUNC * ph * (0.6 + 0.4 * ss(0.0, 2.5, x.y)) + SKYC * 0.4 + vec3(1.0, 0.75, 0.42) * CRK * 2.5 * exp(-max(x.y, 0.0) / 2.0);
           acc += tr * dd * dt * li * mix(vec3(1.0, 0.78, 0.58), vec3(0.85, 0.92, 1.05), NIGHT) * 0.5;
           tr *= exp(-dd * dt * 1.3);
         }
@@ -612,13 +614,13 @@ vec3 shade(vec2 p) {
   float k = ss(0.0, 3.6, L);
   NH = 5;
   for (int i = 0; i < 5; i++) { float fi = float(i);
-    HP[i] = vec3(-14.0 + T * 11.0 - 3.6 * fi + 1.5 * hash11(fi), 0.0, 175.0 + 4.0 * hash11(fi + 3.0));
+    HP[i] = vec3(-16.0 + T * 11.0 - 6.2 * fi + 0.8 * hash11(fi), 0.0, 172.0 + 7.0 * mod(fi, 2.0) + 2.0 * hash11(fi + 3.0));
     HSC[i] = 1.6; HPH[i] = fract(T * 2.1 + fi * 0.29); HHD[i] = 0.0; HP[i].y = sandH(HP[i].xz) + 0.72 * HSC[i]; }
   SUNL = normalize(vec3(0.02, mix(-0.012, 0.0, k), 1.0)); SKYS = 7.0; DT0 = 150.0; DT1 = 210.0;
   SUNC = vec3(1.0, 0.6, 0.32) * 1.6; SKYC = vec3(0.35, 0.38, 0.55) * 0.5;
   DUSTK = 3.0; DUSTH = 1.4; HAZE = 0.004; SHR = 0.0;
   vec3 ro = vec3(0.0, 1.7, 0.0);
-  vec3 fw = normalize(vec3(0.0, 0.009, 1.0));
+  vec3 fw = normalize(vec3(0.0, 0.034, 1.0));
   if (SETUP) { CRO = ro; CFW = fw; CFOV = 2.0 * atan((1.0 - 0.04 * k) * tan(0.5 * (0.12))); return vec3(0.0); }
   vec3 rd = camRay(p * (1.0 - 0.04 * k), fw, 0.0, 0.12);
   vec3 col = world(ro, rd, p) * mix(0.35, 0.6, k);
@@ -628,9 +630,10 @@ vec3 shade(vec2 p) {
   return band(adGrade(col), p);
 }` };
 
-P.basmala = { note: 'ad: blue hour, sand streaming off a dune crest in slow motion, slow dolly', glsl: AD_HEAD + /* glsl */ `
+P.basmala = { note: 'ad: blue hour, sand streaming off a dune crest in slow motion, slow push-in', glsl: AD_HEAD + /* glsl */ `
 vec3 shade(vec2 p) {
-  vec2 q = p + vec2(L * 40.0, 0.0);
+  p *= 1.0 - 0.09 * ease_(clamp(L / D, 0.0, 1.0)); p.y -= 40.0 * L;
+  vec2 q = p + vec2(L * 70.0, 0.0);
   vec3 col = mix(vec3(0.55, 0.45, 0.48), vec3(0.08, 0.11, 0.22), ss(250.0, 950.0, p.y));
   col += vec3(1.0, 0.7, 0.45) * 0.25 * exp(-(p.y - 250.0) / 90.0) * step(250.0, p.y);
   float crest = 330.0 + 140.0 * sin(q.x * 0.0022 + 0.6) + 40.0 * vfbm(vec2(q.x * 0.004, 1.0), 3);
@@ -655,63 +658,87 @@ vec3 shade(vec2 p) {
 
 
 // 1 — والعاديات ضبحا (يقسم تعالى بالخيل إذا أجريت … فعدت وضبحت، وهو الصوت الذي يسمع من الفرس حين تعدو).
-// Shot A, «والعاديات»: a long lens tracks the horses running at sunrise, backlit, their dust glowing.
-// Cut on «ضبحا»: close on one head at full stretch, in slow motion; each stride drives a burst of breath out of
-// the nostrils into the low sun: the panting the verse names.
-P.s1 = { note: 'ad 3D: telephoto tracking of horses running into the sunrise; cut to a slow-motion head close-up, breath bursting at ضبحا', glsl: AD_HEAD + /* glsl */ `
+// Night, a cold moon. Shot A, «والعاديات»: a long lens tracks the horses running under the moon, high in the frame.
+// Shot B: macro at hoof height, legs driving through the sand, grains thrown into the moonlight. Shot C, «ضبحا»: close
+// on one head at full stretch in slow motion, a burst of breath steaming out of the nostrils at every stride.
+P.s1 = { note: 'ad 3D night: telephoto tracking under the moon; macro of legs kicking sand; slow-motion head, breath steaming at ضبحا', cut: [[1, -0.5], [1, 0.3]], glsl: AD_HEAD + /* glsl */ `
 vec3 shade(vec2 p) {
-  float tc = WS[1] - 0.06;
+  float c1 = WS[1] - 0.5, c2 = WS[1] + 0.3;
   vec3 col;
-  if (L < tc) {
+  setNight();
+  SKYC = vec3(0.12, 0.17, 0.32) * 0.5;
+  if (L < c1) {
     float camX = T * 12.0;
     NH = 4;
-    HP[0] = vec3(camX + 0.0, 0.0, 42.0); HP[1] = vec3(camX - 3.2, 0.0, 45.0); HP[2] = vec3(camX + 3.0, 0.0, 47.5); HP[3] = vec3(camX - 6.0, 0.0, 49.0);
+    HP[0] = vec3(camX + 0.2, 0.0, 42.0); HP[1] = vec3(camX - 3.6, 0.0, 47.0); HP[2] = vec3(camX + 3.7, 0.0, 52.0); HP[3] = vec3(camX - 7.5, 0.0, 56.0);
     for (int i = 0; i < 4; i++) { float fi = float(i); HSC[i] = 1.6; HPH[i] = fract(T * 2.1 + fi * 0.37); HHD[i] = 0.0;
-      HP[i].x += 0.6 * sin(T * 0.6 + fi * 2.0); HP[i].y = sandH(HP[i].xz) + 0.72 * HSC[i]; }
-    setNight(); MOONR = 0.021;
-    SUNL = normalize(vec3(0.004, 0.047, 1.0)); SKYS = 6.0; DT0 = 30.0; DT1 = 70.0;
-    SUNC = vec3(0.62, 0.74, 1.0) * 1.1; SKYC = vec3(0.12, 0.17, 0.32) * 0.5;
+      HP[i].x += 0.4 * sin(T * 0.6 + fi * 2.0); HP[i].y = sandH(HP[i].xz) + 0.72 * HSC[i]; }
+    MOONR = 0.021;
+    SUNL = normalize(vec3(0.06, 0.09, 1.0)); SKYS = 6.0; DT0 = 30.0; DT1 = 70.0;
+    SUNC = vec3(0.62, 0.74, 1.0) * 1.1;
     DUSTK = 1.1; DUSTH = 0.9; HAZE = 0.0022; SHR = 0.0;
     vec3 ro = vec3(camX - 1.0, 1.4, 0.0);
-    vec3 fw = normalize(vec3(0.0, 0.004, 1.0));
-    if (SETUP) { CRO = ro; CFW = fw; CFOV = 2.0 * atan((1.0) * tan(0.5 * (0.16))); return vec3(0.0); }
-    vec3 rd = camRay(p, fw, 0.0, 0.16);
+    vec3 fw = normalize(vec3(0.0, -0.03, 1.0));
+    if (SETUP) { CRO = ro; CFW = fw; CFOV = 0.3; return vec3(0.0); }
+    vec3 rd = camRay(p, fw, 0.0, 0.3);
     col = world(ro, rd, p) * 0.8;
-    float dS; vec2 sp = projP(ro + SUNL * 100.0, ro, fw, 0.16, dS);
+    float dS; vec2 sp = projP(ro + SUNL * 100.0, ro, fw, 0.3, dS);
     col += flareA(p, sp, 0.06, vec3(0.6, 0.75, 1.0));
+  } else if (L < c2) {
+    // macro on the legs: the lens low beside the near horse, hooves punching the sand
+    float lt = L - c1, rate = 0.8;
+    float camX = T * 6.0;
+    NH = 2;
+    HP[0] = vec3(camX + 0.3, 0.0, 4.4); HP[1] = vec3(camX - 3.8, 0.0, 7.5);
+    HSC[0] = 1.6; HSC[1] = 1.6; HPH[0] = fract(T * rate); HPH[1] = fract(T * rate + 0.43); HHD[0] = 0.0; HHD[1] = 0.0;
+    for (int i = 0; i < 2; i++) HP[i].y = sandH(HP[i].xz) + 0.72 * HSC[i];
+    MOONR = 0.03;
+    SUNL = normalize(vec3(0.25, 0.14, 1.0)); SKYS = 3.0; DT0 = 0.5; DT1 = 10.0;
+    SUNC = vec3(0.62, 0.74, 1.0) * 1.5;
+    DUSTK = 1.0; DUSTH = 0.35; HAZE = 0.01; SHR = 0.0;
+    vec3 ro = vec3(camX + 0.7, 0.22, 0.6);
+    vec3 fw = normalize(vec3(camX + 0.2, 0.75, 4.4) - ro);
+    if (SETUP) { CRO = ro; CFW = fw; CFOV = 0.75; return vec3(0.0); }
+    vec3 rd = camRay(p, fw, 0.0, 0.75);
+    col = world(ro, rd, p) * 0.8;
+    for (int h = 0; h < 2; h++) for (int i = 0; i < 4; i++) {
+      float ph = HPH[h], u = fract(ph - hoofOff(i));
+      vec3 c = meshHoof(h, i, ph - u + 0.004); c.y = sandH(c.xz);
+      col += burst(p, c, u / rate * 0.7, floor(ph - hoofOff(i)) * 5.0 + float(i + 4 * h), ro, fw, 0.75, vec3(-0.7, 0.3, -0.4), 2.4, 0.0) * vec3(0.8, 0.9, 1.2) * 3.0;
+    }
   } else {
-    float lt = L - tc;
+    float lt = L - c2;
     float ph = fract(0.3 + lt * 0.75);
     float camX = lt * 4.0;
     NH = 2;
-    HP[0] = vec3(camX, 0.0, 6.0); HP[1] = vec3(camX - 3.5, 0.0, 9.0);
+    HP[0] = vec3(camX, 0.0, 6.0); HP[1] = vec3(camX - 4.2, 0.0, 10.0);
     HSC[0] = 1.6; HSC[1] = 1.6; HPH[0] = ph; HPH[1] = fract(ph + 0.4); HHD[0] = 0.0; HHD[1] = 0.0;
     for (int i = 0; i < 2; i++) HP[i].y = sandH(HP[i].xz) + 0.72 * HSC[i];
-    setNight(); MOONR = 0.05;
+    MOONR = 0.05;
     SUNL = normalize(vec3(0.16, 0.1, 1.0)); SKYS = 3.0; DT0 = 2.0; DT1 = 16.0;
-    SUNC = vec3(0.62, 0.74, 1.0) * 1.4; SKYC = vec3(0.12, 0.17, 0.32) * 0.5;
+    SUNC = vec3(0.62, 0.74, 1.0) * 1.4;
     DUSTK = 0.9; DUSTH = 0.9; HAZE = 0.004; SHR = 0.0;
-    vec3 ro = vec3(camX + 0.9, 1.45, 0.4);
-    vec3 fw = normalize(vec3(0.05, -0.02, 1.0));
-    if (SETUP) { CRO = ro; CFW = fw; CFOV = 2.0 * atan((1.0) * tan(0.5 * (0.5))); return vec3(0.0); }
+    vec3 ro = vec3(camX + 0.9, 1.3, 0.4);
+    vec3 fw = normalize(vec3(0.05, -0.1, 1.0));
+    if (SETUP) { CRO = ro; CFW = fw; CFOV = 0.5; return vec3(0.0); }
     vec3 rd = camRay(p, fw, 0.0, 0.5);
     col = world(ro, rd, p) * 0.75;
-    // panting: one hard breath per stride out of the nostrils, blown back, glowing in the backlight
+    // panting: one hard breath per stride out of the nostrils, steaming in the cold, glowing in the moonlight
     for (int k = 0; k < 3; k++) {
       float age = (fract(ph + 0.15) + float(k)) / 0.75;
       vec3 nos = meshNose(0, HPH[0]);
-      vec3 cen = nos + vec3(-0.7 * age + 0.06, -0.08 * age, -0.25 * age);
+      vec3 cen = nos + vec3(-0.7 * age + 0.06, 0.05 * age, -0.25 * age);
       float dc; vec2 sc = projP(cen, ro, fw, 0.5, dc);
-      float R = (0.05 + 0.35 * sqrt(age)) / dc / tan(0.25) * 960.0;
+      float R = (0.05 + 0.4 * sqrt(age)) / dc / tan(0.25) * 960.0;
       vec2 v = (p - sc) / R;
       float dens = vfbm(v * 1.6 + vec2(age * 3.0, float(k) * 7.3 + floor(ph + 0.15) * 3.1), 4);
-      float a = ss(1.0, 0.1, length(v)) * ss(0.25, 0.7, dens) * exp(-age * 1.8) * ss(0.0, 0.04, age);
-      col += vec3(0.75, 0.85, 1.0) * a * 0.9;
+      float a = ss(1.0, 0.1, length(v)) * ss(0.22, 0.65, dens) * exp(-age * 1.5) * ss(0.0, 0.04, age);
+      col += vec3(0.8, 0.88, 1.0) * a * 1.1;
     }
     float dS; vec2 sp = projP(ro + SUNL * 100.0, ro, fw, 0.5, dS);
     col += flareA(p, sp, 0.08, vec3(0.6, 0.75, 1.0));
   }
-  col += cutPop(L, tc);
+  col += cutPop(L, c1) + cutPop(L, c2);
   return band(adGrade(col), p);
 }` };
 
@@ -719,7 +746,7 @@ vec3 shade(vec2 p) {
 // tracking at hoof height in slow motion; at every footfall the shod hoof strikes the rock and fire jumps out.
 // Cut on «قدحا»: a horse comes straight at the lens, a hoof lands just in front of it and throws a fan of sparks
 // at the camera, the stones lit orange by them.
-P.s2 = { note: 'ad 3D: slow-motion tracking at hoof height over flint, sparks at every footfall; cut to a hoof landing at the lens, sparks fanning at it', glsl: AD_HEAD + /* glsl */ `
+P.s2 = { note: 'ad 3D: slow-motion tracking at hoof height over dark flint, sparks at every footfall; cut to a low slow-motion side shot, hooves striking jagged rock, sparks from each impact', cut: [[1, -0.06]], glsl: AD_HEAD + /* glsl */ `
 vec3 strikes(vec2 p, int h, float rate, vec3 ro, vec3 fw, float fov, vec3 bias, float spd, out vec3 fp, out float fi) {
   vec3 acc = vec3(0.0); fi = 0.0; fp = vec3(0.0);
   for (int i = 0; i < 4; i++) {
@@ -746,7 +773,8 @@ vec3 shade(vec2 p) {
     NH = 2;
     HP[0] = vec3(camX + 0.6, 0.0, 4.2); HP[1] = vec3(camX - 3.0, 0.0, 7.0);
     HSC[0] = 1.6; HSC[1] = 1.6; HPH[0] = fract(T * rate); HPH[1] = fract(T * rate + 0.45); HHD[0] = 0.0; HHD[1] = 0.0;
-    for (int i = 0; i < 2; i++) HP[i].y = 0.03 + 0.72 * HSC[i];
+    RKD = 1.0;
+    for (int i = 0; i < 2; i++) HP[i].y = sandH(HP[i].xz) + 0.72 * HSC[i] - 0.02;
     setNight(); MOONR = 0.03;
     SUNL = normalize(vec3(0.42, 0.12, 1.0)); SKYS = 3.0; DT0 = 0.5; DT1 = 12.0;
     SUNC = vec3(0.6, 0.72, 1.0) * 0.9; SKYC = vec3(0.1, 0.14, 0.28) * 0.45;
@@ -764,28 +792,30 @@ vec3 shade(vec2 p) {
     float d0; vec2 fs = projP(fp, ro, fw, fov, d0);
     col += vec3(1.0, 0.55, 0.2) * fi * 0.9 * exp(-length(p - fs) / 90.0);
   } else {
+    // slow motion, low and close: a horse gallops across dark jagged flint, every shod hoof striking it,
+    // the sparks jumping from the point of impact and lighting the stone round it
     float lt = L - tc;
-    float rate = 0.55;
-    ROCKX = -1e5;
+    float rate = 0.42;
+    ROCKX = -1e5; RKD = 1.0;
     NH = 1;
-    HHD[0] = headTo(vec2(-0.25, -1.0)); HSC[0] = 1.6;
-    HPH[0] = fract(0.92 + lt * rate);
-    HP[0] = vec3(0.55 + 0.4 * lt, 0.03 + 0.72 * 1.6, 2.15 - 1.2 * lt);
-    setNight(); MOONR = 0.06;
-    SUNL = normalize(vec3(-0.3, 0.2, 1.0)); SKYS = 3.0; DT0 = 0.3; DT1 = 10.0;
-    SUNC = vec3(0.6, 0.72, 1.0) * 0.8; SKYC = vec3(0.1, 0.14, 0.28) * 0.4;
-    DUSTK = 0.5; DUSTH = 0.4; HAZE = 0.01; SHR = 6.0;
-    vec3 ro = vec3(0.0, 0.12, -0.6);
-    vec3 fw = normalize(vec3(0.15, 0.22, 1.0));
-    float fov = 0.95;
-    if (SETUP) { CRO = ro; CFW = fw; CFOV = 2.0 * atan((1.0) * tan(0.5 * (fov))); return vec3(0.0); }
+    HHD[0] = 0.0; HSC[0] = 1.6;
+    HPH[0] = fract(0.15 + lt * rate);
+    HP[0] = vec3(-0.9 + 1.5 * lt, 0.0, 3.4); HP[0].y = sandH(HP[0].xz) + 0.72 * 1.6 - 0.02;
+    setNight(); MOONR = 0.025;
+    SUNL = normalize(vec3(-0.6, 0.16, 1.0)); SKYS = 3.0; DT0 = 0.3; DT1 = 10.0;
+    SUNC = vec3(0.6, 0.72, 1.0) * 1.0; SKYC = vec3(0.1, 0.14, 0.28) * 0.4;
+    DUSTK = 0.4; DUSTH = 0.3; HAZE = 0.01; SHR = 0.0;
+    vec3 ro = vec3(0.1 + 0.25 * lt, 0.45, -1.9);
+    vec3 fw = normalize(vec3(0.0, -0.06, 1.0));
+    float fov = 1.0;
+    if (SETUP) { CRO = ro; CFW = fw; CFOV = fov; return vec3(0.0); }
     vec3 fp; float fi;
-    vec3 sp = strikes(p, 0, rate, ro, fw, fov, vec3(-0.15, -0.1, -1.1), 3.4, fp, fi);
-    FLASHP = fp; FLASHI = fi * 2.2;
+    vec3 sp = strikes(p, 0, rate, ro, fw, fov, vec3(-0.5, 0.1, -0.4), 2.8, fp, fi);
+    FLASHP = fp; FLASHI = fi * 2.4;
     vec3 rd = camRay(p, fw, 0.0, fov);
-    col = world(ro, rd, p) * 0.8 + sp * 1.2;
+    col = world(ro, rd, p) * 0.8 + sp * 1.3;
     float d0; vec2 fs = projP(fp, ro, fw, fov, d0);
-    col += vec3(1.0, 0.55, 0.2) * fi * 1.2 * exp(-length(p - fs) / 140.0);
+    col += vec3(1.0, 0.55, 0.2) * fi * 1.2 * exp(-length(p - fs) / 110.0);
   }
   col += cutPop(L, tc);
   return band(adGrade(col), p);
@@ -794,22 +824,22 @@ vec3 shade(vec2 p) {
 // 3 — فالمغيرات صبحا (يعني الإغارة وقت الصباح). Shot A, «فالمغيرات»: high over the dune sea at first light, the
 // camera drifts forward; a line of riders' horses races along a dune crest, every one trailing a shadow forty
 // metres long. Cut on «صبحا»: low and long-lens, the sun's disc breaks the horizon behind the charge coming on.
-P.s3 = { note: 'ad 3D: aerial over the dunes at first light, a line of horses racing a crest with very long shadows; cut to the sun breaking behind the oncoming charge', glsl: AD_HEAD + /* glsl */ `
+P.s3 = { note: 'ad 3D: aerial over the dunes at first light, a line of horses racing a crest with very long shadows; cut to the sun breaking behind the oncoming charge', cut: [[1, -0.06]], glsl: AD_HEAD + /* glsl */ `
 vec3 shade(vec2 p) {
   float tc = WS[1] - 0.06;
   vec3 col;
   if (L < tc) {
-    DUNEK = 3.0;
+    DUNEK = 2.0;
     NH = 5;
-    float x0 = T * 12.0;
+    float x0 = T * 12.0 + 260.0;
     for (int i = 0; i < 5; i++) { float fi = float(i);
       HP[i] = vec3(x0 - 4.2 * fi + 1.2 * hash11(fi), 0.0, 40.0 + 1.6 * sin(fi * 2.3));
       HSC[i] = 1.6; HPH[i] = fract(T * 2.1 + fi * 0.31); HHD[i] = 0.0; HP[i].y = sandH(HP[i].xz) + 0.72 * HSC[i]; }
-    SUNL = normalize(vec3(0.85, 0.07, 0.25)); SKYS = 1.0; DT0 = 10.0; DT1 = 80.0;
+    SUNL = normalize(vec3(0.85, 0.17, 0.35)); SKYS = 1.0; DT0 = 10.0; DT1 = 80.0;
     SUNC = vec3(1.0, 0.64, 0.36) * 2.2; SKYC = vec3(0.38, 0.45, 0.65) * 0.5;
     DUSTK = 1.6; DUSTH = 0.9; HAZE = 0.004; SHR = 90.0;
-    vec3 ro = vec3(x0 - 14.0 + L * 3.0, 0.0, 14.0); ro.y = 24.0;
-    vec3 tgt = vec3(x0 - 6.0, HP[2].y - 1.0, 40.0);
+    vec3 ro = vec3(x0 - 12.0 + L * 3.0, 0.0, 18.0); ro.y = 22.0;
+    vec3 tgt = vec3(x0 - 6.0, HP[2].y + 2.5, 40.0);
     vec3 fw = normalize(tgt - ro);
     if (SETUP) { CRO = ro; CFW = fw; CFOV = 2.0 * atan((1.0) * tan(0.5 * (0.62))); return vec3(0.0); }
     vec3 rd = camRay(p, fw, 0.0, 0.62);
@@ -830,7 +860,7 @@ vec3 shade(vec2 p) {
     vec3 rd = camRay(p, fw, 0.0, 0.15);
     col = world(ro, rd, p) * 0.7;
     float dS; vec2 sp = projP(ro + SUNL * 100.0, ro, fw, 0.15, dS);
-    col += flareA(p, sp, 0.25 + 0.35 * rise, vec3(1.0, 0.68, 0.38));
+    col += flareA(p, sp, 0.12 + 0.18 * rise, vec3(1.0, 0.68, 0.38));
   }
   col += cutPop(L, tc);
   return band(adGrade(col), p);
@@ -839,7 +869,7 @@ vec3 shade(vec2 p) {
 // 4 — فأثرن به نقعا (يعني غبارا في مكان معترك الخيول). Shot A, «فأثرن به»: the lens lies in the sand, wide; horses
 // thunder across right over it, hooves throwing sand at the glass. Cut on «نقعا»: the long lens finds the dust they
 // raised, a wall of it climbing into the low sun, the horses dark shapes at its foot.
-P.s4 = { note: 'ad 3D: lens in the sand, horses thunder over it throwing sand; cut to a towering backlit dust wall, the horses dark at its foot', glsl: AD_HEAD + /* glsl */ `
+P.s4 = { note: 'ad 3D: lens in the sand, horses thunder over it throwing sand; cut to a towering backlit dust wall, the horses dark at its foot', cut: [[2, -0.05]], glsl: AD_HEAD + /* glsl */ `
 vec3 shade(vec2 p) {
   float tc = WS[2] - 0.05;
   vec3 col;
@@ -847,13 +877,13 @@ vec3 shade(vec2 p) {
     float rate = 2.1;
     NH = 3;
     for (int i = 0; i < 3; i++) { float fi = float(i);
-      HP[i] = vec3(-7.0 + 12.0 * L - 2.8 * fi, 0.0, 4.5 + 3.0 * fi + 0.4 * hash11(fi));
+      HP[i] = vec3(-7.5 + 12.0 * L - 4.0 * fi, 0.0, 7.0 + 3.4 * fi + 0.4 * hash11(fi));
       HSC[i] = 1.6; HPH[i] = fract(T * rate + fi * 0.35); HHD[i] = 0.0; HP[i].y = sandH(HP[i].xz) + 0.72 * HSC[i]; }
     setNoon(); HORC = vec3(0.85, 0.62, 0.4); MIDC = vec3(0.7, 0.55, 0.4); ZENC = vec3(0.45, 0.42, 0.42);
     FOGC = vec3(0.62, 0.46, 0.32); FOGS = vec3(0.9, 0.7, 0.5);
     SUNL = normalize(vec3(0.3, 0.5, 1.0)); SKYS = 1.5; DT0 = 0.2; DT1 = 18.0;
     SUNC = vec3(1.0, 0.85, 0.65) * 1.6; SKYC = vec3(0.6, 0.5, 0.42) * 0.5;
-    DUSTK = 3.4; DUSTH = 1.2; HAZE = 0.09; SHR = 12.0;
+    DUSTK = 2.2; DUSTH = 1.0; HAZE = 0.025; SHR = 12.0;
     vec3 ro = vec3(0.0, 0.0, 0.0); ro.y = sandH(ro.xz) + 0.07;
     vec3 fw = normalize(vec3(0.05, 0.22, 1.0));
     float fov = 1.0;
@@ -870,16 +900,16 @@ vec3 shade(vec2 p) {
     float lt = L - tc;
     NH = 5;
     for (int i = 0; i < 5; i++) { float fi = float(i);
-      HP[i] = vec3(-9.0 + 12.0 * lt + 4.5 * fi - 2.0 * hash11(fi), 0.0, 70.0 + 3.0 * hash11(fi + 5.0));
+      HP[i] = vec3(-7.0 + 10.0 * lt + 3.8 * fi - 1.0 * hash11(fi), 0.0, 26.0 + 2.5 * hash11(fi + 5.0) + 1.5 * fi);
       HSC[i] = 1.6; HPH[i] = fract(T * 2.1 + fi * 0.33); HHD[i] = 0.0; HP[i].y = sandH(HP[i].xz) + 0.72 * HSC[i]; }
     setNoon(); HORC = vec3(0.85, 0.62, 0.4); MIDC = vec3(0.7, 0.55, 0.4); ZENC = vec3(0.45, 0.42, 0.42);
-    SUNL = normalize(vec3(0.5, 0.55, -0.65)); SKYS = 2.0; DT0 = 45.0; DT1 = 110.0;
-    SUNC = vec3(1.0, 0.85, 0.65) * 1.8; SKYC = vec3(0.6, 0.5, 0.42) * 0.6;
-    DUSTK = 3.6; DUSTH = 6.0; HAZE = 0.005; SHR = 0.0;
-    vec3 ro = vec3(0.0, 1.2, 0.0);
-    vec3 fw = normalize(vec3(0.0, 0.05, 1.0));
-    if (SETUP) { CRO = ro; CFW = fw; CFOV = 2.0 * atan((1.0 - 0.05 * lt) * tan(0.5 * (0.22))); return vec3(0.0); }
-    vec3 rd = camRay(p * (1.0 - 0.05 * lt), fw, 0.0, 0.22);
+    SUNL = normalize(vec3(-0.55, 0.3, 0.75)); SKYS = 2.0; DT0 = 8.0; DT1 = 60.0;
+    SUNC = vec3(1.0, 0.8, 0.58) * 2.2; SKYC = vec3(0.55, 0.47, 0.42) * 0.45;
+    DUSTK = 3.0; DUSTH = 3.2; HAZE = 0.006; SHR = 0.0;
+    vec3 ro = vec3(-1.0 + 0.6 * lt, 1.0, 0.0);
+    vec3 fw = normalize(vec3(0.05, 0.1, 1.0));
+    if (SETUP) { CRO = ro; CFW = fw; CFOV = 2.0 * atan((1.0 - 0.05 * lt) * tan(0.5 * (0.6))); return vec3(0.0); }
+    vec3 rd = camRay(p * (1.0 - 0.05 * lt), fw, 0.0, 0.6);
     col = world(ro, rd, p) * 0.6;
   }
   col += cutPop(L, tc);
@@ -889,13 +919,13 @@ vec3 shade(vec2 p) {
 // 5 — فوسطن به جمعا (أي توسطن ذلك المكان كلهن جمع). Shot A, «فوسطن به»: straight down from high above, horses
 // close in on one spot from every side, their dust trails drawing a star that tightens to its centre. Cut on
 // «جمعا»: down among them, the camera circles the horses all together in the midst, the dust turning round them.
-P.s5 = { note: 'ad 3D: top-down, horses converge from every side to the centre, dust trails drawing a closing star; cut to an orbit round them all together in the midst', glsl: AD_HEAD + /* glsl */ `
+P.s5 = { note: 'ad 3D: top-down, horses converge from every side to the centre, dust trails drawing a closing star; cut to an orbit round them all together in the midst', cut: [[2, -0.05]], glsl: AD_HEAD + /* glsl */ `
 vec3 shade(vec2 p) {
   float tc = WS[2] - 0.05;
   vec3 col;
   if (L < tc) {
     NH = 5;
-    float R = mix(6.5, 1.9, ease_(ss(0.0, tc + 0.4, L)));
+    float R = mix(4.0, 1.8, ease_(ss(0.0, tc + 0.4, L)));
     for (int i = 0; i < 5; i++) { float fi = float(i);
       float a = fi * 1.2566 + 0.3;
       vec2 dir = vec2(cos(a), sin(a));
@@ -906,8 +936,8 @@ vec3 shade(vec2 p) {
     SUNL = normalize(vec3(0.35, 0.9, 0.25)); SKYS = 1.0; DT0 = 25.0; DT1 = 60.0;
     SUNC = vec3(1.0, 0.94, 0.84) * 1.9; SKYC = vec3(0.5, 0.62, 0.85) * 0.6;
     DUSTK = 1.8; DUSTH = 0.9; HAZE = 0.0005; SHR = 80.0;
-    vec3 ro = vec3(0.0, 12.5 - 1.2 * L, -8.5 + 1.0 * L);
-    vec3 fw = normalize(vec3(0.0, 1.0, 0.0) - ro);
+    vec3 ro = vec3(0.0, 19.0 - 1.5 * L, -3.0 + 0.6 * L);
+    vec3 fw = normalize(vec3(0.0, 1.0, 0.6) - ro);
     if (SETUP) { CRO = ro; CFW = fw; CFOV = 2.0 * atan((1.0) * tan(0.5 * (0.85))); return vec3(0.0); }
     vec3 rd = camRay(p, fw, 0.0, 0.85);
     col = world(ro, rd, p) * 0.5;
@@ -941,7 +971,7 @@ vec3 shade(vec2 p) {
 // hour, a long oasis lagoon mirrors the sky, date palms black against the sun, the horses galloping along the far
 // shore, a slow telephoto track. Cut on «لكنود»: macro on a flat stone in the sand, its face scratched with a tally of
 // strokes added one by one, the counted misfortunes, while the oasis behind it falls out of focus.
-P.s6 = { note: 'ad 3D: golden-hour oasis, palms mirrored in a still lagoon; cut on لكنود to a macro of a stone scratched with a growing tally', glsl: AD_HEAD + /* glsl */ `
+P.s6 = { note: 'ad 3D: golden-hour oasis, palms mirrored in a still lagoon; cut on لكنود to a macro of dark rough stone, a tally carved into it stroke by stroke under raking light', cut: [[3, -0.05]], glsl: AD_HEAD + /* glsl */ `
 // a date palm as a screen-space silhouette: trunk + drooping fronds, sized by perspective
 float palm(vec2 p, vec3 base, float hgt, float lean, float seed, vec3 ro, vec3 fw, float fov) {
   float m = 0.0, d0; vec2 sb = projP(base, ro, fw, fov, d0);
@@ -972,10 +1002,27 @@ float palm(vec2 p, vec3 base, float hgt, float lean, float seed, vec3 ro, vec3 f
   }
   return m;
 }
+float TALLY = 0.0;
+float tallyG(vec2 q) {
+  float g = 1e3;
+  for (int k = 0; k < 5; k++) {
+    float fs = float(k); if (fs >= TALLY) break;
+    float grow = clamp(TALLY - fs, 0.0, 1.0);
+    vec2 a = k < 4 ? vec2(-0.1 + 0.055 * fs, -0.09) : vec2(-0.14, -0.06), b = k < 4 ? vec2(-0.1 + 0.055 * fs + 0.012, 0.09) : vec2(0.11, 0.06);
+    g = min(g, segDist(q, a, mix(a, b, grow)));
+  }
+  return g;
+}
 float stoneD(vec3 x, vec3 sc) {
   vec3 q = x - sc; q.xz = rot2(0.25) * q.xz;
-  vec3 bq = abs(q) - vec3(0.24, 0.03, 0.17);
-  return length(max(bq, 0.0)) + min(max(bq.x, max(bq.y, bq.z)), 0.0) - 0.012 + 0.004 * vfbm(x.xz * 14.0 + x.y * 8.0, 3);
+  vec3 bq = abs(q) - vec3(0.26, 0.035, 0.19);
+  float d = length(max(bq, 0.0)) + min(max(bq.x, max(bq.y, bq.z)), 0.0) - 0.02;
+  d += 0.012 * vfbm(x.xz * 9.0 + x.y * 6.0, 4) + 0.0025 * vfbm(x.xz * 70.0 + x.y * 40.0, 3);
+  // the carved strokes: V-section grooves in the top face
+  float g = tallyG(q.xz);
+  float dep = 0.055 - q.y;
+  d = max(d, -0.7 * (0.007 * (1.0 - dep / 0.006) - g));
+  return d;
 }
 vec3 shade(vec2 p) {
   float tc = WS[3] - 0.05;
@@ -983,7 +1030,7 @@ vec3 shade(vec2 p) {
   LAG = 1.0; DUNEK = 0.5;
   setNoon(); HORC = vec3(1.0, 0.6, 0.3) * 1.2; MIDC = vec3(0.75, 0.55, 0.45); ZENC = vec3(0.3, 0.32, 0.5);
   FOGC = vec3(0.7, 0.5, 0.36); FOGS = vec3(1.0, 0.7, 0.4);
-  SUNL = normalize(vec3(-0.3, 0.07, 1.0)); SUNC = vec3(1.0, 0.66, 0.36) * 2.1; SKYC = vec3(0.45, 0.42, 0.5) * 0.55; SKYS = 3.0;
+  SUNL = normalize(vec3(0.42, 0.16, 1.0)); SUNC = vec3(1.0, 0.66, 0.36) * 2.1; SKYC = vec3(0.45, 0.42, 0.5) * 0.55; SKYS = 3.0;
   if (L < tc) {
     // tracking along the lagoon at water level, the horses splashing through the shallows, mirrored in the water
     float camX = T * 7.0;
@@ -1024,6 +1071,7 @@ vec3 shade(vec2 p) {
         float foam = 0.0;
         for (int i = 0; i < 3; i++) { vec2 dq = (xw.xz - HP[i].xz) * vec2(0.55, 1.4); foam = max(foam, exp(-dot(dq, dq) * 1.5) * ss(0.45, 0.8, vn(xw.xz * 9.0 - vec2(T * 6.0, 0.0)))); }
         wc += vec3(1.0, 0.8, 0.6) * foam * 0.35;
+        wc = min(wc, vec3(1.1));
         float fog = 1.0 - exp(-tW * HAZE);
         col = mix(wc, mix(FOGC, FOGS, pow(max(dot(rd, SUNL), 0.0), 6.0)), fog) * 0.7;
       }
@@ -1045,413 +1093,424 @@ vec3 shade(vec2 p) {
     NH = 0;
     DUSTK = 0.0; HAZE = 0.02; SHR = 0.0;
     vec3 SC = vec3(0.0, sandH(vec2(0.0)) + 0.02, 0.0);
-    vec3 ro = SC + vec3(-0.42 + 0.04 * lt, 0.42, -0.62);
-    vec3 fw = normalize(SC + vec3(0.0, -0.17, 0.12) - ro);
+    TALLY = clamp((lt - 0.05) / 0.22, 0.0, 5.0);
+    SUNL = normalize(vec3(-1.0, 0.16, 0.25)); SUNC = vec3(1.0, 0.68, 0.4) * 2.6; SKYC = vec3(0.3, 0.3, 0.4) * 0.25;
+    vec3 ro = SC + vec3(-0.45 + 0.06 * lt, 0.62 - 0.05 * lt, -0.75 + 0.06 * lt);
+    vec3 fw = normalize(SC + vec3(0.0, -0.2, -0.1) - ro);
     if (SETUP) { CRO = ro; CFW = fw; CFOV = 0.55; return vec3(0.0); }
     vec3 rd = camRay(p, fw, 0.0, 0.55);
-    // background: the oasis far behind, out of focus (a few jittered taps averaged)
+    // background: the sand behind, out of focus and falling into shadow
     vec3 bg = vec3(0.0);
     for (int k = 0; k < 4; k++) { vec2 o = (hash22(vec2(float(k), 3.0)) - 0.5) * 30.0; bg += world(ro, camRay(p + o, fw, 0.0, 0.55), p); }
-    col = bg * 0.25 * 0.7;
-    // the stone: a flat slab, its face scratched with a tally growing stroke by stroke
+    col = bg * 0.25 * 0.35;
     float t = 0.0, hit = -1.0;
-    for (int i = 0; i < 90; i++) {
+    for (int i = 0; i < 110; i++) {
       float d = stoneD(ro + rd * t, SC);
-      if (d < 0.0005) { hit = t; break; }
-      t += d * 0.8; if (t > 4.0) break;
+      if (d < 0.0003) { hit = t; break; }
+      t += d * 0.7; if (t > 4.0) break;
     }
     if (hit > 0.0) {
       vec3 x = ro + rd * hit;
-      vec2 e = vec2(0.0015, 0.0);
+      vec2 e = vec2(0.0008, 0.0);
       vec3 n = normalize(vec3(stoneD(x + e.xyy, SC) - stoneD(x - e.xyy, SC), stoneD(x + e.yxy, SC) - stoneD(x - e.yxy, SC), stoneD(x + e.yyx, SC) - stoneD(x - e.yyx, SC)));
       vec3 q = x - SC; q.xz = rot2(0.25) * q.xz;
-      // the tally: four strokes and a slash across, each cut as the slot runs
-      float n5 = clamp((lt - 0.05) / 0.22, 0.0, 5.0), g = 1e3;
-      for (int s = 0; s < 5; s++) {
-        float fs = float(s); if (fs >= n5) break;
-        float grow = clamp(n5 - fs, 0.0, 1.0);
-        vec2 a = s < 4 ? vec2(-0.1 + 0.055 * fs, -0.09) : vec2(-0.14, -0.06), b = s < 4 ? vec2(-0.1 + 0.055 * fs + 0.012, 0.09) : vec2(0.11, 0.06);
-        g = min(g, segDist(q.xz, a, mix(a, b, grow)));
-      }
-      float top = ss(0.02, 0.04, q.y);
-      float groove = ss(0.008, 0.003, g) * top;
-      vec3 alb = mix(vec3(0.5, 0.42, 0.34), vec3(0.72, 0.62, 0.5), vn(x.xz * 25.0)) * (0.85 + 0.3 * vfbm(x.xz * 60.0, 3)) * (1.0 - 0.55 * groove);
+      float g = tallyG(q.xz), groove = ss(0.009, 0.002, g) * ss(0.0, 0.03, q.y);
+      // basalt-dark, flecked, the fresh cuts pale powder
+      vec3 alb = mix(vec3(0.09, 0.08, 0.075), vec3(0.2, 0.17, 0.15), vfbm(x.xz * 40.0, 4)) * (0.8 + 0.4 * h21(floor(x.xz * 900.0)));
+      alb = mix(alb, vec3(0.55, 0.5, 0.44), groove * 0.7);
+      // soft shadow toward the raking light (the grooves' far walls go black)
+      float sh = 1.0, st = 0.002;
+      for (int k = 0; k < 24; k++) { float d = stoneD(x + n * 0.0008 + SUNL * st, SC); sh = min(sh, 12.0 * d / st); st += clamp(d, 0.001, 0.02); if (sh < 0.02 || st > 0.3) break; }
+      sh = clamp(sh, 0.0, 1.0);
       float dif = max(dot(n, SUNL), 0.0);
-      col = alb * (SUNC * dif * 1.1 + SKYC * 0.6) * 0.7;
-      // fresh scratches catch the low sun
-      col += vec3(1.0, 0.82, 0.55) * ss(0.004, 0.0, g) * top * 0.5;
+      col = alb * (SUNC * dif * sh + SKYC * (0.4 + 0.4 * n.y));
+      col += SUNC * 0.25 * pow(max(dot(reflect(rd, n), SUNL), 0.0), 30.0) * sh;
     }
     float dS; vec2 sp = projP(ro + SUNL * 100.0, ro, fw, 0.55, dS);
-    col += flareA(p, sp, 0.25, vec3(1.0, 0.68, 0.38));
+    col += flareA(p, sp, 0.05, vec3(1.0, 0.68, 0.38));
   }
   col += cutPop(L, tc);
   return band(adGrade(col), p);
 }` };
 
-// 7 — وإنه على ذلك لشهيد (قال قتادة وسفيان الثوري: وإن الله على ذلك لشهيد). Night. Shot A: from high above, three
-// horses gallop over the moonlit sand and their hoofprints run on behind them, every step written into the ground,
-// nothing hidden from above; the camera rises. Cut on «لشهيد»: low on the sand, the horses cross in silhouette under
-// the Milky Way arching over the whole land.
-P.s7 = { note: 'ad 3D: night, high top shot rising over hoofprints written into the moonlit sand; cut on لشهيد to the Milky Way arching over the land', glsl: AD_HEAD + /* glsl */ `
-vec3 milky(vec3 rd) {
-  vec3 gn = normalize(cross(normalize(vec3(-0.55, 0.02, 1.0)), normalize(vec3(0.45, 1.0, 0.55))));
-  float b = dot(rd, gn);
-  vec3 ax = normalize(cross(gn, vec3(0.0, 1.0, 0.0))); float u = atan(dot(rd, ax), dot(rd, cross(gn, ax)));
-  float core = exp(-b * b / 0.02) * (0.45 + 0.55 * exp(-pow(u - 0.3, 2.0) / 0.6));
-  float dust = ss(0.42, 0.68, vfbm(vec2(u * 3.0, b * 14.0) + 2.0, 5));
-  float fine = vfbm(vec2(u * 18.0, b * 60.0), 4);
-  vec3 c = mix(vec3(0.55, 0.62, 0.9), vec3(1.0, 0.86, 0.7), exp(-b * b / 0.005)) * core * (0.4 + 0.8 * fine) * (1.0 - 0.75 * dust);
-  vec2 sv = vec2(u, b) * 700.0; vec2 cell = floor(sv); float hs = h21(cell);
-  c += vec3(0.9, 0.92, 1.0) * step(0.985 - 0.05 * core, hs) * ss(0.6, 0.0, length(fract(sv) - 0.5)) * (0.5 + 1.5 * h21(cell + 3.0)) * 0.7;
-  return c * 0.6;
-}
+// 7 — وإنه على ذلك لشهيد (قال قتادة وسفيان الثوري: وإن الله على ذلك لشهيد). Night, dark dunes. Shot A: from high
+// above, a sharp shaft of light sweeps slowly across the dark land; where it passes, the hoofprints left in the sand
+// light up and stay lit: nothing done is lost. Shot B, «على ذلك»: low over the tracks, the beam runs along them, each
+// print igniting gold as it is reached. Shot C, «لشهيد»: wide, the whole trail glowing across the dunes.
+P.s7 = { note: 'ad 3D night: a shaft of light sweeps the dark dunes and every hoofprint it touches lights up and stays lit; low along the glowing tracks; wide on the whole lit trail', cut: [[1, -0.05], [3, -0.05]], glsl: AD_HEAD + /* glsl */ `
 float trkS(float x) { return 2.5 * 0.06 * cos(x * 0.06) + 1.2 * 0.17 * cos(x * 0.17 + 1.0); }
+float printM(vec2 xz) { return ss(-0.008, -0.03, tracks(xz)); }
+// the lit trail: prints behind the sweeping front FX glow; the beam itself is a soft disc round BC
+float FX = -1e5; vec2 BC = vec2(0.0); float BR = 1.0;
+vec3 litGround(vec3 ro, vec3 rd, vec3 col) {
+  float tS = traceSand(ro, rd);
+  if (tS < 0.0) return col;
+  vec3 x = ro + rd * tS;
+  float pm = printM(x.xz);
+  float lit = ss(FX + 0.3, FX - 1.2, x.x) * pm;
+  float age = clamp((FX - x.x) / 6.0, 0.0, 1.0);
+  col += vec3(1.0, 0.74, 0.38) * lit * (1.6 - 0.8 * age);
+  float bd = length(x.xz - BC) / BR;
+  float beam = exp(-bd * bd * 2.2);
+  vec3 n = sandN(x.xz);
+  col += vec3(0.9, 0.92, 1.0) * beam * (0.25 + 0.9 * max(dot(n, normalize(vec3(0.3, 1.0, 0.2))), 0.0)) * 0.55;
+  col += vec3(1.0, 0.85, 0.55) * beam * pm * 2.0;
+  return col;
+}
 vec3 shade(vec2 p) {
-  float tc = WS[3] - 0.05;
+  float c1 = WS[1] - 0.05, c2 = WS[3] - 0.05;
   vec3 col;
-  setNight();
-  SUNC = vec3(0.6, 0.72, 1.0) * 1.0; SKYC = vec3(0.1, 0.14, 0.28) * 0.5;
-  SHR = 0.0;
-  if (L < tc) {
-    MOONR = 0.0;
-    float camX = T * 8.5;
-    TRK = 1.0; TRKX = 1e5; DUNEK = 0.6;
-    NH = 0;
-    for (int i = 0; i < 3; i++) { float fi = float(i), o = fi - 1.0;
-      float hx = camX - 2.2 * (o + 1.0);
-      HP[i] = vec3(hx + 0.35, 0.0, trackZ(hx) + o * 1.7);
-      HSC[i] = 1.6; HPH[i] = fract(T * 1.9 + fi * 0.31); HHD[i] = headTo(vec2(1.0, trkS(hx))); HP[i].y = sandH(HP[i].xz) + 0.72 * HSC[i]; }
-    SUNL = normalize(vec3(0.55, 0.32, 0.6)); SKYS = 2.0; HAZE = 0.003;
-    DUSTK = 0.0;
-    vec3 ctr = vec3(camX - 1.5, 0.0, trackZ(camX - 1.5));
-    vec3 ro = ctr + vec3(-3.0 - 0.5 * L, 11.0 + 3.5 * L, -3.0);
-    vec3 fw = normalize(ctr + vec3(0.6, 0.0, 0.0) - ro);
-    if (SETUP) { CRO = ro; CFW = fw; CFOV = 0.75; return vec3(0.0); }
-    vec3 rd = camRay(p, fw, 0.0, 0.75);
-    col = world(ro, rd, p) * 1.05;
+  setNight(); MOONR = 0.0;
+  SUNL = normalize(vec3(0.55, 0.3, 0.6)); SKYS = 2.0; HAZE = 0.004;
+  SUNC = vec3(0.35, 0.45, 0.8) * 0.35; SKYC = vec3(0.06, 0.08, 0.16) * 0.5;
+  TRK = 1.0; TRKX = 1e5; DUNEK = 0.6; NH = 0; DUSTK = 0.0; SHR = 0.0;
+  float xs = 6.0 * L;
+  FX = xs; BC = vec2(xs, trackZ(xs)); BR = 1.6;
+  vec3 ro, fw; float fov;
+  if (L < c1) {
+    vec3 ctr = vec3(xs - 1.0, 0.0, trackZ(xs - 1.0));
+    ro = ctr + vec3(-4.0, 13.0 + 1.5 * L, -5.0); fw = normalize(ctr + vec3(1.0, 0.0, 0.5) - ro); fov = 0.8;
+  } else if (L < c2) {
+    float lt = L - c1;
+    vec3 ctr = vec3(xs - 0.6, 0.0, trackZ(xs - 0.6));
+    ro = ctr + vec3(-3.2, 0.9, -1.6); ro.y = sandH(ro.xz) + 0.9; fw = normalize(ctr + vec3(0.5, 0.1, 0.2) - ro); fov = 0.75;
   } else {
-    float lt = L - tc;
-    MOONR = 0.0; DUNEK = 0.25; TRK = 0.0;
-    SUNL = normalize(vec3(0.25, 0.1, 1.0)); SKYS = 3.0; HAZE = 0.004;
-    SUNC = vec3(0.55, 0.65, 1.0) * 0.9;
-    NH = 0;
-    float camX = T * 3.0;
-    for (int i = 0; i < 3; i++) { float fi = float(i);
-      float hx = camX - 6.0 + 9.0 * lt - 3.2 * fi + 0.8 * hash11(fi + 2.0);
-      HP[i] = vec3(hx, 0.0, 15.0 + 1.6 * fi);
-      HSC[i] = 1.6; HPH[i] = fract(T * 1.9 + fi * 0.29); HHD[i] = 0.0; HP[i].y = sandH(HP[i].xz) + 0.72 * HSC[i]; }
-    DUSTK = 0.0;
-    vec3 ro = vec3(camX, 0.0, 0.0); ro.y = sandH(ro.xz) + 0.3;
-    vec3 fw = normalize(vec3(0.05, 0.34, 1.0));
-    if (SETUP) { CRO = ro; CFW = fw; CFOV = 1.15; return vec3(0.0); }
-    vec3 rd = camRay(p, fw, 0.0, 1.15);
-    col = world(ro, rd, p) * 0.9;
-    vec3 gA, gN; float gT, gC; bool gb = gbRead(p, gA, gN, gT, gC);
-    if (traceSand(ro, rd) < 0.0) col += milky(rd) * ss(0.0, 0.1, rd.y) * (gb ? 1.0 - gC : 1.0);
+    float lt = L - c2;
+    vec3 ctr = vec3(xs - 8.0, 0.0, trackZ(xs - 8.0));
+    ro = ctr + vec3(-14.0 - 3.0 * lt, 22.0 + 4.0 * lt, -16.0); fw = normalize(ctr + vec3(4.0, 0.0, 2.0) - ro); fov = 0.85;
   }
-  col += cutPop(L, tc);
+  if (SETUP) { CRO = ro; CFW = fw; CFOV = fov; return vec3(0.0); }
+  vec3 rd = camRay(p, fw, 0.0, fov);
+  col = world(ro, rd, p) * 0.9;
+  col = litGround(ro, rd, col);
+  // the shaft in the air: a cone of faint light from high above down to the beam on the ground
+  vec3 top = vec3(BC.x - 6.0, 40.0, BC.y - 4.0), bot = vec3(BC.x, sandH(BC), BC.y);
+  vec3 ax = normalize(bot - top);
+  float acc = 0.0;
+  for (int k = 0; k < 16; k++) {
+    float t = (float(k) + 0.5) / 16.0 * 60.0;
+    vec3 x = ro + rd * t; if (x.y < sandH(x.xz)) break;
+    float s = clamp(dot(x - top, ax), 0.0, length(bot - top));
+    float r = length(x - top - ax * s), R = mix(0.15, BR * 0.8, s / length(bot - top));
+    acc += exp(-r * r / (R * R)) * (60.0 / 16.0);
+  }
+  col += vec3(0.75, 0.82, 1.0) * acc * 0.012;
+  col += cutPop(L, c1) + cutPop(L, c2);
   return band(adGrade(col), p);
 }` };
 
-// 8 — وإنه لحب الخير لشديد (أي وإنه لحب الخير وهو المال لشديد). Day, hard sun. Shot A: product-shot macro, gold coins
-// fall in slow motion onto a pile in the sand, glinting. Cut on «الخير»: from the ground, towers of coins rising into
-// the sun, growing taller and faster on «لشديد».
-P.s8 = { note: 'ad 3D: product-style macro, gold coins falling in slow motion onto a pile in sand; cut on الخير to a low shot over the gold, stacks rising against the sun', glsl: AD_HEAD + /* glsl */ `
+// 8 — وإنه لحب الخير لشديد (أي وإنه لحب الخير وهو المال لشديد). A dark studio, one hard low key light. Shot A,
+// «وإنه لحب»: macro, the lens glides along stacks of gold coins, rims flashing, everything beyond the focus falling into
+// black. Shot B, «الخير»: low and wide, a city of gold stacks, each throwing a long dark shadow. Shot C, «لشديد»: the
+// stacks climb, taller and taller, the camera tilting up with them.
+P.s8 = { note: 'ad 3D dark studio: macro glide along gold coin stacks under one hard key light; low wide on towering stacks with long shadows; the stacks climb at لشديد', cut: [[2, -0.05], [3, -0.05]], glsl: AD_HEAD + /* glsl */ `
 const float CR = 0.012, CT = 0.0022;
 float GROW = 0.0; float STR = 1e3;
-float coin(vec3 q) { vec2 d = vec2(length(q.xz) - CR, abs(q.y) - CT * 0.5); return min(max(d.x, d.y), 0.0) + length(max(d, 0.0)) - 0.0004; }
-float stackH(vec2 c) { float h = hash12(c * 1.37 + 4.0); return h < 0.3 || length((c + 0.5) * 0.033) > STR ? 0.0 : (0.004 + 0.17 * pow(h, 3.0)) * GROW; }
+float stackH(vec2 c) { float h = hash12(c * 1.37 + 4.0); return h < 0.28 || length((c + 0.5) * 0.033) > STR ? 0.0 : (0.006 + 0.17 * pow(h, 2.2)) * GROW * (0.6 + 0.4 * hash12(c + 9.0)); }
 float stacks(vec3 x) {
   float sp = 0.033, d = 1e3;
   vec2 g = floor(x.xz / sp);
   for (int i = 0; i <= 1; i++) for (int j = 0; j <= 1; j++) {
-    vec2 c = g + vec2(float(i), float(j)) - 0.5 + step(0.5, fract(x.xz / sp)) ;
+    vec2 c = g + vec2(float(i), float(j)) - 0.5 + step(0.5, fract(x.xz / sp));
     float h = stackH(c); if (h <= 0.0) continue;
-    vec2 o = (hash22(c) - 0.5) * 0.008;
+    vec2 o = (hash22(c) - 0.5) * 0.006;
     vec3 q = x - vec3((c.x + 0.5) * sp + o.x, 0.0, (c.y + 0.5) * sp + o.y);
-    float wob = 0.0008 * sin(q.y * 800.0 + c.x);
-    vec2 dd = vec2(length(q.xz + wob) - CR, abs(q.y - h * 0.5) - h * 0.5);
-    float s = min(max(dd.x, dd.y), 0.0) + length(max(dd, 0.0)) - 0.0004;
-    s += 0.00025 * ss(0.3, 0.0, abs(fract(q.y / CT) - 0.5)) * ss(-0.001, 0.0, dd.x);
+    // each coin a hair off-centre: a stack that was counted by hand
+    float k = floor(q.y / CT);
+    vec2 jit = (hash22(vec2(k, c.x * 7.0 + c.y)) - 0.5) * 0.0007;
+    vec2 dd = vec2(length(q.xz + jit) - CR, abs(q.y - h * 0.5) - h * 0.5);
+    float s = min(max(dd.x, dd.y), 0.0) + length(max(dd, 0.0)) - 0.0003;
+    s += 0.00018 * ss(0.32, 0.0, abs(fract(q.y / CT) - 0.5)) * ss(-0.0008, 0.0, dd.x);
     d = min(d, s);
   }
   return d;
 }
-float pile(vec3 x) { float r = length(x.xz); return x.y - 0.03 * exp(-r * r / 0.004) - 0.0015 * vn(x.xz * 300.0); }
-float FALLT = 0.0;
-float fallers(vec3 x, out int id) {
-  float d = 1e3; id = -1;
-  for (int i = 0; i < 7; i++) {
-    float fi = float(i), t0 = fi * 0.28 - 0.2, t = FALLT - t0;
-    if (t < 0.0) continue;
-    vec3 h = hash33(vec3(fi, 2.0, 5.0));
-    float y = 0.24 - 0.5 * 9.8 * 0.18 * t * t; // slow motion
-    if (y < 0.02 + 0.01 * h.x) y = 0.02 + 0.01 * h.x;
-    vec3 c = vec3((h.x - 0.5) * 0.08, y, (h.y - 0.5) * 0.06);
-    vec3 q = x - c;
-    float a = t * (3.0 + 4.0 * h.z) * step(0.03 + 0.01 * h.x, y), b = h.z * 6.0;
-    q.yz = rot2(a) * q.yz; q.xy = rot2(b) * q.xy;
-    float s = coin(q); if (s < d) { d = s; id = i; }
-  }
-  return d;
+float map8(vec3 x, out int m) { float a = x.y, b = stacks(x); m = b < a ? 1 : 0; return min(a, b); }
+vec3 n8(vec3 x) { int m; vec2 e = vec2(0.00015, 0.0); return normalize(vec3(map8(x + e.xyy, m) - map8(x - e.xyy, m), map8(x + e.yxy, m) - map8(x - e.yxy, m), map8(x + e.yyx, m) - map8(x - e.yyx, m))); }
+// the studio: black, a warm softbox low on the key side, a cool strip high behind
+vec3 env8(vec3 r) {
+  vec3 c = vec3(0.004, 0.0035, 0.003);
+  c += vec3(1.0, 0.75, 0.45) * 2.2 * ss(0.75, 0.95, dot(r, normalize(SUNL + vec3(0.0, 0.15, 0.0))));
+  c += vec3(0.6, 0.7, 1.0) * 0.6 * ss(0.85, 0.97, dot(r, normalize(vec3(-SUNL.x, 0.6, -SUNL.z))));
+  return c;
 }
-float map8(vec3 x, out int m) {
-  int id; float a = pile(x), b = stacks(x), c = fallers(x, id);
-  float d = a; m = 0;
-  if (b < d) { d = b; m = 1; }
-  if (c < d) { d = c; m = 1; }
-  return d;
-}
-vec3 n8(vec3 x) { int m; vec2 e = vec2(0.0002, 0.0); return normalize(vec3(map8(x + e.xyy, m) - map8(x - e.xyy, m), map8(x + e.yxy, m) - map8(x - e.yxy, m), map8(x + e.yyx, m) - map8(x - e.yyx, m))); }
-vec3 env8(vec3 r) { return mix(vec3(0.9, 0.75, 0.55), vec3(0.35, 0.5, 0.8), ss(-0.1, 0.6, r.y)) * 0.8 + SUNC * 3.0 * pow(max(dot(r, SUNL), 0.0), 300.0) + SUNC * 0.3 * pow(max(dot(r, SUNL), 0.0), 12.0); }
 vec3 shade(vec2 p) {
-  float tc = WS[2] - 0.05;
-  vec3 col; bool B8 = false;
-  SUNC = vec3(1.0, 0.9, 0.75) * 2.4; SKYC = vec3(0.5, 0.58, 0.78) * 0.5;
-  vec3 ro, fw; float fov;
-  if (L < tc) {
-    SUNL = normalize(vec3(-0.5, 0.5, 0.7));
-    GROW = 0.25; FALLT = L;
-    ro = vec3(0.0, 0.055, -0.22 + 0.01 * L); fw = normalize(vec3(0.0, 0.05, 0.0) - ro); fov = 0.62;
+  float c1 = WS[2] - 0.05, c2 = WS[3] - 0.05;
+  vec3 col;
+  SUNC = vec3(1.0, 0.82, 0.6) * 3.0; SKYC = vec3(0.4, 0.45, 0.6) * 0.05;
+  vec3 ro, fw; float fov, foc;
+  if (L < c1) {
+    SUNL = normalize(vec3(-0.85, 0.22, 0.45));
+    GROW = 0.55; STR = 0.4;
+    ro = vec3(-0.12 + 0.025 * L, 0.035, -0.36); fw = normalize(vec3(0.3, -0.1, 1.0)); fov = 0.55; foc = 0.24;
+  } else if (L < c2) {
+    float lt = L - c1;
+    SUNL = normalize(vec3(-0.9, 0.12, 0.3));
+    GROW = 0.8; STR = 0.28;
+    ro = vec3(0.02 * lt - 0.05, 0.022, -0.52); fw = normalize(vec3(0.05, 0.08, 1.0)); fov = 0.85; foc = 0.5;
   } else {
-    float lt = L - tc;
-    SUNL = normalize(vec3(0.12, 0.09, 1.0)); SUNC = vec3(1.0, 0.8, 0.55) * 2.4;
-    STR = 0.2;
-    GROW = 0.3 + 0.35 * ss(0.0, 1.0, lt) + 0.55 * ss(WS[3] - tc - 0.1, WS[3] - tc + 1.0, lt);
-    FALLT = -10.0;
-    ro = vec3(-0.02 + 0.01 * lt, 0.05, -0.3); fw = normalize(vec3(0.0, 0.0, 1.0)); fov = 0.9;
-    B8 = true;
-  }
-  // the world behind the pile (v8 B): horses racing past against the sun
-  vec3 roW = vec3(T * 4.0, 0.0, -2.0); roW.y = sandH(roW.xz) + 0.35;
-  if (B8) {
-    setNoon(); HORC = vec3(1.0, 0.72, 0.45) * 1.2; FOGC = vec3(0.85, 0.65, 0.45); FOGS = vec3(1.0, 0.78, 0.5);
-    SKYC = vec3(0.5, 0.55, 0.75) * 0.5; SKYS = 2.5; HAZE = 0.006; DUNEK = 0.0; SHR = 0.0;
-    NH = 0;
-    for (int i = 0; i < 4; i++) { float fi = float(i);
-      float hx = roW.x - 7.0 + 10.0 * (L - tc) - 3.4 * fi + 1.2 * hash11(fi + 7.0);
-      HP[i] = vec3(hx, 0.0, 11.0 + 1.8 * fi); HSC[i] = 1.6; HPH[i] = fract(T * 1.9 + fi * 0.33); HHD[i] = 0.0; HP[i].y = sandH(HP[i].xz) + 0.72 * HSC[i]; }
-    DUSTK = 0.0;
-    if (SETUP) { CRO = roW; CFW = fw; CFOV = fov; return vec3(0.0); }
+    float lt = L - c2;
+    SUNL = normalize(vec3(-0.9, 0.12, 0.3));
+    GROW = 0.8 + 1.1 * ease_(ss(0.0, 1.4, lt)); STR = 0.28;
+    ro = vec3(0.03, 0.02, -0.5 + 0.03 * lt); fw = normalize(vec3(0.0, 0.16 + 0.14 * ss(0.0, 1.6, lt), 1.0)); fov = 0.85; foc = 0.42;
   }
   if (SETUP) { CRO = ro; CFW = fw; CFOV = fov; NH = 0; return vec3(0.0); }
   vec3 rd = camRay(p, fw, 0.0, fov);
   float t = 0.0, hit = -1.0; int m = 0;
-  for (int i = 0; i < 140; i++) {
+  for (int i = 0; i < 150; i++) {
     float d = map8(ro + rd * t, m);
-    if (d < 0.00015 * (1.0 + t * 4.0)) { hit = t; break; }
-    t += d * 0.85; if (t > 2.5) break;
+    if (d < 0.0001 * (1.0 + t * 4.0)) { hit = t; break; }
+    t += d * 0.85; if (t > 2.0) break;
   }
-  vec3 sky = mix(vec3(1.0, 0.82, 0.6), vec3(0.4, 0.55, 0.85), ss(-0.05, 0.5, rd.y)) * 0.9 + SUNC * (0.4 * pow(max(dot(rd, SUNL), 0.0), 40.0) + 4.0 * ss(0.9996, 0.9999, dot(rd, SUNL)));
+  col = vec3(0.004, 0.0035, 0.003);
   if (hit > 0.0) {
     vec3 x = ro + rd * hit; map8(x, m); vec3 n = n8(x);
-    // soft shadow toward the sun
-    float sh = 1.0, st = 0.002; int mm;
-    for (int k = 0; k < 28; k++) { float d = map8(x + n * 0.0006 + SUNL * st, mm); sh = min(sh, 10.0 * d / st); st += clamp(d, 0.0008, 0.02); if (sh < 0.02 || st > 0.4) break; }
+    // hard shadow from the low key: long dark shadows across the floor
+    float sh = 1.0, st = 0.0015; int mm;
+    for (int k = 0; k < 40; k++) { float d = map8(x + n * 0.0004 + SUNL * st, mm); sh = min(sh, 24.0 * d / st); st += clamp(d, 0.0006, 0.02); if (sh < 0.01 || st > 0.6) break; }
     sh = clamp(sh, 0.0, 1.0);
-    if (m == 1) { // gold
-      vec3 F0 = vec3(1.0, 0.76, 0.33);
-      vec3 r = reflect(rd, n); float fr = pow(1.0 - max(dot(n, -rd), 0.0), 5.0);
+    vec3 r = reflect(rd, n);
+    if (m == 1) { // polished gold
+      vec3 F0 = vec3(1.0, 0.74, 0.32);
+      float fr = pow(1.0 - max(dot(n, -rd), 0.0), 5.0);
       vec3 F = F0 + (1.0 - F0) * fr;
-      vec3 hv = normalize(SUNL - rd); float sp = pow(max(dot(n, hv), 0.0), 220.0) * 18.0 + pow(max(dot(n, hv), 0.0), 30.0) * 1.2;
-      col = F * (env8(r) * mix(0.35, 1.0, sh) + SUNC * sp * sh) + F0 * 0.04 * SKYC;
-    } else { // sand
-      vec3 alb = vec3(0.7, 0.52, 0.34) * (0.75 + 0.5 * h21(floor(x.xz * 3000.0)));
-      col = alb * (SUNC * max(dot(n, SUNL), 0.0) * sh + SKYC * 0.6);
-      col += SUNC * step(0.997, h21(floor(x.xz * 3000.0))) * pow(max(dot(reflect(rd, n), SUNL), 0.0), 6.0) * sh * 2.0;
+      vec3 hv = normalize(SUNL - rd); float ndh = max(dot(n, hv), 0.0);
+      float sp = pow(ndh, 400.0) * 30.0 + pow(ndh, 40.0) * 1.0;
+      col = F * (env8(r) + SUNC * sp * sh) + F0 * SUNC * 0.12 * max(dot(n, SUNL), 0.0) * sh;
+    } else { // black lacquer floor: dim, with a soft reflection of the light
+      float fr = 0.04 + 0.96 * pow(1.0 - max(dot(n, -rd), 0.0), 5.0);
+      col = vec3(0.012, 0.01, 0.009) * (SUNC * max(dot(n, SUNL), 0.0) * sh * 0.6 + 0.02) + env8(r) * fr * 0.5;
+      // the gold's warm bounce onto the floor near the stacks
+      float dS = stacks(x + vec3(0.0, 0.004, 0.0));
+      col += vec3(1.0, 0.7, 0.3) * 0.03 * exp(-dS / 0.01) * sh;
     }
-    col = mix(col, sky * 0.9, 1.0 - exp(-hit * 0.6));
-    if (B8 && m == 0) col = mix(col, world(roW, rd, p), ss(0.25, 0.6, hit));
-  } else col = B8 ? world(roW, rd, p) : sky;
-  col *= 0.55;
-  float dS; vec2 sp = projP(ro + SUNL * 100.0, ro, fw, fov, dS);
-  col += flareA(p, sp, L < tc ? 0.0 : 0.4, vec3(1.0, 0.75, 0.45));
-  col += cutPop(L, tc);
+    // depth of field: out-of-focus depths fall away into the dark
+    float blur = abs(hit - foc) / foc;
+    col *= exp(-blur * blur * 0.6);
+  }
+  col *= 0.6;
+  col += cutPop(L, c1) + cutPop(L, c2);
   return band(adGrade(col), p);
 }` };
 
-// 9 — أفلا يعلم إذا بعثر ما في القبور (أي أخرج ما فيها من الأموات). Overcast, the light of a storm. Shot A: a vast flat
-// plain of cracked clay, utterly still, a slow push in. Cut on «بعثر»: the ground breaks open, the cracks tear wide,
-// slabs heave up, sand and dust burst out of every crack into the sky. No figures: only the earth giving up what it held.
-P.s9 = { note: 'ad 3D: overcast, a still plain of cracked clay; cut on بعثر: the cracks tear open, slabs heave, dust and sand burst from every crack', glsl: AD_HEAD + /* glsl */ `
+// 9 — أفلا يعلم إذا بعثر ما في القبور (أي أخرج ما فيها من الأموات). Dusk, nearly dark. Shot A, «أفلا يعلم إذا»: a slow
+// push low over a vast plain of dry cracked earth; deep in the cracks a faint light begins. Shot B, «بعثر»: close, the
+// earth tears open, slabs heave, and a hard golden-white light floods up from below through the dust. Shot C, «ما في
+// القبور»: high and wide, the whole plain broken open, every crack burning with the light rising out of it.
+P.s9 = { note: 'ad 3D dusk: low push over cracked dry earth, faint light deep in the cracks; at بعثر the earth tears open, slabs heave, golden light floods up through the dust; wide on the whole plain burning from below', cut: [[3, -0.05], [6, -0.05]], glsl: AD_HEAD + /* glsl */ `
 vec3 shade(vec2 p) {
-  float tc = WS[3] - 0.05;
+  float c1 = WS[3] - 0.05, c2 = WS[6] - 0.05;
   vec3 col;
   GROUNDM = 2;
-  setNoon(); HORC = vec3(0.58, 0.55, 0.52); MIDC = vec3(0.4, 0.42, 0.46); ZENC = vec3(0.16, 0.18, 0.22);
-  FOGC = vec3(0.45, 0.43, 0.42); FOGS = vec3(0.6, 0.56, 0.5);
-  SUNL = normalize(vec3(0.3, 0.35, 1.0)); SUNC = vec3(1.0, 0.92, 0.8) * 0.9; SKYC = vec3(0.55, 0.57, 0.62) * 0.9; SKYS = 2.0;
+  setNoon(); HORC = vec3(0.42, 0.26, 0.2); MIDC = vec3(0.12, 0.1, 0.14); ZENC = vec3(0.03, 0.03, 0.06);
+  FOGC = vec3(0.12, 0.08, 0.07); FOGS = vec3(0.4, 0.22, 0.14);
+  SUNL = normalize(vec3(0.2, 0.06, 1.0)); SUNC = vec3(1.0, 0.55, 0.3) * 0.7; SKYC = vec3(0.2, 0.18, 0.25) * 0.35; SKYS = 3.0;
   NH = 0; SHR = 0.0;
-  // a low ceiling of storm cloud
-  if (L < tc) {
-    ERUPT = 0.0; HAZE = 0.012;
-    NH = 0;
-    for (int i = 0; i < 3; i++) { float fi = float(i);
-      float hx = -9.0 + 9.5 * L - 3.6 * fi + hash11(fi + 3.0);
-      HP[i] = vec3(hx, 0.0, 16.0 + 2.2 * fi); HSC[i] = 1.6; HPH[i] = fract(T * 1.9 + fi * 0.35); HHD[i] = 0.0; HP[i].y = sandH(HP[i].xz) + 0.72 * HSC[i]; }
-    DUSTK = 0.0;
-    vec3 ro = vec3(0.0, 1.6 - 0.1 * L, 0.6 * L);
-    vec3 fw = normalize(vec3(0.0, -0.06, 1.0));
-    if (SETUP) { CRO = ro; CFW = fw; CFOV = 2.0 * atan((1.0) * tan(0.5 * (0.8))); return vec3(0.0); }
-    vec3 rd = camRay(p, fw, 0.0, 0.8);
-    col = world(ro, rd, p) * 0.75;
-  } else {
-    float lt = L - tc;
-    ERUPT = ss(0.0, 1.6, lt) * 0.7 + 0.3 * ss(0.0, 0.25, lt);
-    SUNL = normalize(vec3(0.9, 0.45, 0.25)); SUNC = vec3(1.0, 0.9, 0.78) * 0.8;
-    DUSTK = 1.3; DUSTH = 1.0; HAZE = 0.012; DT0 = 2.0; DT1 = 40.0;
-    float shake = 0.006 * exp(-lt * 1.5) * ss(0.0, 0.05, lt);
-    vec3 ro = vec3(0.0, 0.9, -6.0 + 0.5 * lt);
-    vec3 fw = normalize(vec3(sin(T * 61.0) * shake, 0.02 + cos(T * 53.0) * shake, 1.0));
-    if (SETUP) { CRO = ro; CFW = fw; CFOV = 2.0 * atan((1.0) * tan(0.5 * (1.0))); return vec3(0.0); }
-    vec3 rd = camRay(p, fw, 0.0, 1.0);
-    col = world(ro, rd, p) * 0.75;
-    // clods and grit thrown up from the nearest cracks
-    for (int i = 0; i < 6; i++) {
-      float fi = float(i);
-      vec3 c = vec3((hash11(fi) - 0.5) * 6.0, 0.0, 2.0 + 5.0 * hash11(fi + 3.0)); c.y = sandH(c.xz);
-      float a = lt - 0.08 * fi;
-      col += burst(p, c, mod(a, 0.9), floor(a / 0.9) * 3.0 + fi, ro, fw, 1.0, vec3(0.0, 0.8, 0.0), 5.0, 0.0) * 0.8;
-    }
-  }
-  col += cutPop(L, tc);
-  return band(adGrade(col), p);
-}` };
-
-// 10 — وحصل ما في الصدور (يعني أبرز وأظهر ما كانوا يسرون في نفوسهم). Blue hour. Shot A: low over smooth sand, the wind
-// rising, a skin of sand starting to stream. Cut on «الصدور»: the wind sweeps the sand away and what lay hidden
-// under it is laid bare: a stone floor carved with a star lattice, glowing from within as it comes into the air.
-P.s10 = { note: 'ad 3D: blue hour, the wind streams the sand; cut on الصدور: the sand is swept away revealing a buried stone floor carved with a glowing star lattice', glsl: AD_HEAD + /* glsl */ `
-vec3 shade(vec2 p) {
-  float tc = WS[3] - 0.05;
-  vec3 col;
-  GROUNDM = 3;
-  setNight(); MOONR = 0.0; HORC = vec3(0.3, 0.3, 0.45); MIDC = vec3(0.1, 0.13, 0.25); ZENC = vec3(0.02, 0.03, 0.07);
-  FOGC = vec3(0.1, 0.12, 0.2); FOGS = vec3(0.35, 0.33, 0.45);
-  SUNL = normalize(vec3(-0.6, 0.06, 1.0)); SUNC = vec3(0.7, 0.62, 0.8) * 0.8; SKYC = vec3(0.25, 0.3, 0.5) * 0.6; SKYS = 3.0;
-  NH = 0; SHR = 0.0; DUSTK = 0.0; HAZE = 0.02;
   vec3 ro, fw; float fov;
-  if (L < tc) {
-    REVEAL = -1e5;
-    NH = 0;
-    for (int i = 0; i < 3; i++) { float fi = float(i);
-      float hx = -6.5 + 8.5 * L - 3.0 * fi + 0.8 * hash11(fi + 5.0);
-      HP[i] = vec3(hx, 0.0, 6.5 + 1.7 * fi); HSC[i] = 1.6; HPH[i] = fract(T * 1.9 + fi * 0.27); HHD[i] = 0.0; HP[i].y = sandH(HP[i].xz) + 0.72 * HSC[i]; }
-    DUSTK = 0.0;
-    ro = vec3(-1.0 + 0.4 * L, 0.3, -1.5); fw = normalize(vec3(0.25, 0.02, 1.0)); fov = 0.95;
+  if (L < c1) {
+    ERUPT = 0.0; CRK = 0.06 + 0.25 * ss(0.0, c1, L); DUSTK = 0.0; HAZE = 0.02;
+    ro = vec3(0.0, 1.1 - 0.1 * L, 0.7 * L); fw = normalize(vec3(0.0, -0.16, 1.0)); fov = 0.85;
+  } else if (L < c2) {
+    float lt = L - c1;
+    ERUPT = ss(0.0, 1.0, lt) * 0.7 + 0.3 * ss(0.0, 0.2, lt); CRK = 0.6 + 1.6 * ss(0.0, 0.8, lt);
+    DUSTK = 1.4; DUSTH = 1.2; HAZE = 0.02; DT0 = 1.0; DT1 = 25.0;
+    float shake = 0.008 * exp(-lt * 2.0) * ss(0.0, 0.05, lt);
+    ro = vec3(0.3, 0.75, -4.0 + 0.3 * lt); fw = normalize(vec3(sin(T * 61.0) * shake, -0.2 + cos(T * 53.0) * shake, 1.0)); fov = 0.95;
   } else {
-    float lt = L - tc;
-    REVEAL = -3.0 + 7.0 * ss(0.0, 1.6, lt);
-    ro = vec3(-0.6 + 0.3 * lt, 1.3 + 0.5 * lt, -2.2); fw = normalize(vec3(0.15, -0.55, 1.0)); fov = 0.9;
+    float lt = L - c2;
+    ERUPT = 1.0; CRK = 2.2; DUSTK = 1.0; DUSTH = 2.0; HAZE = 0.012; DT0 = 4.0; DT1 = 80.0;
+    ro = vec3(-6.0 + 1.5 * lt, 26.0 + 3.0 * lt, -14.0); fw = normalize(vec3(0.15, -0.75, 1.0)); fov = 0.9;
   }
   if (SETUP) { CRO = ro; CFW = fw; CFOV = fov; return vec3(0.0); }
   vec3 rd = camRay(p, fw, 0.0, fov);
-  col = world(ro, rd, p) * 0.8;
-  // streaming sand: fine bright streaks blown along +x near the ground
-  float tS = traceSand(ro, rd);
-  if (tS > 0.0) {
-    vec3 x = ro + rd * tS;
-    vec2 q = vec2(x.x * 3.0 - T * 6.0, x.z * 40.0);
-    float s = ss(0.62, 0.9, vn(q) * vn(q * vec2(0.3, 1.7) + 4.0) * 2.0) * (L < tc ? ss(0.0, tc, L) : 1.0) * (1.0 - revealK(x.xz));
-    col += vec3(0.6, 0.6, 0.75) * s * 0.12;
+  col = world(ro, rd, p) * 0.75;
+  if (L >= c1 && L < c2) {
+    float lt = L - c1;
+    for (int i = 0; i < 6; i++) {
+      float fi = float(i);
+      vec3 c = vec3((hash11(fi) - 0.5) * 5.0, 0.0, 1.0 + 4.0 * hash11(fi + 3.0)); c.y = sandH(c.xz);
+      float a = lt - 0.08 * fi;
+      col += burst(p, c, mod(a, 0.9), floor(a / 0.9) * 3.0 + fi, ro, fw, fov, vec3(0.0, 0.8, 0.0), 5.0, 0.0) * vec3(2.0, 1.4, 0.8);
+    }
   }
-  // light rising off the uncovered lines
-  if (L >= tc) col += vec3(1.0, 0.75, 0.45) * 0.08 * ss(-200.0, 600.0, p.y) * ss(0.0, 1.5, L - tc) * (0.5 + 0.5 * vn(p * 0.004 + T * 0.2));
+  col += cutPop(L, c1) + cutPop(L, c2);
+  return band(adGrade(col), p);
+}` };
+
+// 10 — وحصل ما في الصدور (يعني أبرز وأظهر ما كانوا يسرون في نفوسهم). Shot A, «وحصل ما في»: the lens drifts through
+// heavy dark smoke, a faint warm light buried somewhere deep inside it. Shot B, «الصدور»: the smoke parts from the
+// centre outward and what was hidden stands bared: a pure core of light, its rays cutting through the last veils.
+P.s10 = { note: 'ad 3D: drifting through heavy dark smoke with a faint light buried in it; at الصدور the smoke parts and a pure core of light is laid bare, rays through the veils', cut: [[3, -0.05]], glsl: AD_HEAD + /* glsl */ `
+float OPEN = 0.0;
+float smokeD(vec3 x) {
+  vec3 q = x * 0.55 + vec3(0.0, -T * 0.12, T * 0.05);
+  float d = 0.5 + 0.5 * fbm(q, 5);
+  d = ss(0.42, 0.72, d + 0.06 * fbm(q * 3.1 + 7.0, 3));
+  float r = length(x.xy);
+  d *= ss(OPEN, OPEN + 1.4 + 0.6 * (0.5 + 0.5 * fbm(vec3(normalize(x.xy + 1e-4) * 1.2, x.z * 0.3 + T * 0.3), 3)), r);
+  return d;
+}
+vec3 shade(vec2 p) {
+  float tc = WS[3] - 0.05;
+  vec3 col = vec3(0.0);
+  vec3 LP = vec3(0.0, 0.25, 7.0);
+  vec3 ro, fw; float fov, core;
+  if (L < tc) {
+    OPEN = -2.0; core = 0.12 + 0.12 * ss(0.0, tc, L);
+    ro = vec3(0.4 - 0.15 * L, 0.1, -0.3 + 0.5 * L); fw = normalize(vec3(-0.05, 0.02, 1.0)); fov = 0.9;
+  } else {
+    float lt = L - tc;
+    OPEN = -0.6 + 4.5 * ease_(ss(0.0, 1.2, lt)); core = 1.0 + 1.5 * ss(0.0, 0.8, lt);
+    ro = vec3(0.0, 0.0, 0.8 + 0.6 * lt); fw = vec3(0.0, 0.03, 1.0); fov = 0.85;
+  }
+  if (SETUP) { CRO = ro; CFW = fw; CFOV = fov; NH = 0; return vec3(0.0); }
+  vec3 rd = camRay(p, fw, 0.0, fov);
+  // march the smoke toward the core, lit from it
+  float tr = 1.0, t = 0.2 + 0.15 * h21(p + fract(T) * 17.0);
+  vec3 acc = vec3(0.0);
+  float tEnd = dot(LP - ro, rd);
+  for (int i = 0; i < 44; i++) {
+    vec3 x = ro + rd * t;
+    float d = smokeD(x);
+    if (d > 0.01) {
+      float dl = length(LP - x);
+      vec3 li = vec3(1.0, 0.82, 0.55) * core * 6.0 / (1.0 + dl * dl * 0.35) + vec3(0.05, 0.06, 0.09);
+      acc += tr * d * li * 0.22;
+      tr *= exp(-d * 0.22 * 1.6);
+      if (tr < 0.02) break;
+    }
+    t += 0.22;
+    if (t > tEnd + 2.0) break;
+  }
+  // the core itself: a white-hot point in a soft golden bloom, with rays
+  float dc; vec2 sc = projP(LP, ro, fw, fov, dc);
+  vec2 v = p - sc; float r = length(v);
+  vec3 lc = vec3(1.0, 0.95, 0.85) * core * (2.5 * exp(-r / 22.0) + 0.8 * exp(-r / 120.0)) + vec3(1.0, 0.7, 0.38) * core * 0.35 * exp(-r / 420.0);
+  float ray = pow(clamp(0.5 + 0.6 * fbm(vec3(normalize(v + 1e-4) * 3.5, T * 0.4), 3), 0.0, 1.0), 3.0) * exp(-r / 700.0);
+  lc += vec3(1.0, 0.8, 0.5) * ray * core * 0.5;
+  col = acc + lc * tr + vec3(0.006, 0.006, 0.01) * tr;
+  col *= 0.7;
   col += cutPop(L, tc);
   return band(adGrade(col), p);
 }` };
 
-// 11 — إن ربهم بهم يومئذ لخبير (أي لعالم بجميع ما كانوا يصنعون … ولا يظلم مثقال ذرة). Golden light. Shot A: extreme
-// macro over sand grains, a razor-thin plane of focus drifting across them in a shaft of sun, until a single grain
-// lights up: the weight of an atom. Cut on «لخبير»: pulled far up, the whole desert at once under the same sun.
-P.s11 = { note: 'ad 3D: extreme macro of sand grains with shallow focus in a shaft of sun, one grain lighting up (the weight of an atom); cut on لخبير to a vast aerial of the whole desert', glsl: AD_HEAD + /* glsl */ `
-const float GS = 520.0;
-float grains(vec2 xz, out float id) {
-  vec3 v = vorI(xz * GS); id = v.z;
-  float r = 0.42 + 0.1 * fract(v.z * 7.0), q = clamp(v.x / r, 0.0, 1.0);
-  return (0.55 / GS) * sqrt(max(0.0, 1.0 - q * q)) * (0.8 + 0.4 * fract(v.z * 3.1)) + (0.06 / GS) * vn(xz * GS * 0.3);
-}
-float marchG(vec3 ro, vec3 rd) {
-  float t = 0.0, id;
-  for (int i = 0; i < 110; i++) { vec3 x = ro + rd * t; float d = x.y - grains(x.xz, id); if (d < 2e-6) return t; t += max(d * 0.6, 4e-6); if (t > 0.25) break; }
-  return -1.0;
-}
-vec3 shadeG(vec3 ro, vec3 rd, float hit, vec2 G, float on) {
-  vec3 bg = mix(vec3(1.0, 0.72, 0.42), vec3(0.5, 0.42, 0.4), ss(-0.3, 0.2, rd.y)) * 0.45;
-  if (hit < 0.0) return bg;
-  vec3 x = ro + rd * hit; float id, i2;
-  vec2 e = vec2(0.02 / GS, 0.0);
-  vec3 n = normalize(vec3(grains(x.xz - e.xy, i2) - grains(x.xz + e.xy, i2), 2.0 * e.x, grains(x.xz - e.yx, i2) - grains(x.xz + e.yx, i2)));
-  grains(x.xz, id);
-  vec3 alb = mix(vec3(0.85, 0.58, 0.32), vec3(0.97, 0.87, 0.72), fract(id * 11.0)) * mix(0.55, 1.0, fract(id * 5.3));
-  if (fract(id * 17.0) > 0.88) alb = vec3(0.3, 0.24, 0.22);
-  float beam = 0.35 + 0.65 * ss(0.018, 0.0, abs(dot(x.xz - G, vec2(0.8, -0.6))));
-  float dif = max(dot(n, SUNL), 0.0);
-  vec3 c = alb * (SUNC * dif * beam + SKYC * 0.35 * (0.5 + 0.5 * n.y));
-  c += SUNC * pow(max(dot(reflect(rd, n), SUNL), 0.0), 60.0) * 1.5 * beam * step(0.55, fract(id * 23.0));
-  // the one grain
-  float gid; grains(G, gid);
-  if (abs(id - gid) < 1e-5) c = mix(c, vec3(1.0, 0.92, 0.75) * (1.5 + 5.0 * pow(max(n.y, 0.0), 2.0)), on);
-  return mix(c, bg, 1.0 - exp(-hit * 6.0));
-}
-vec3 shade(vec2 p) {
-  float tc = WS[4] - 0.05;
-  vec3 col;
-  setNoon(); HORC = vec3(1.0, 0.7, 0.4) * 1.1; MIDC = vec3(0.7, 0.62, 0.6); ZENC = vec3(0.32, 0.4, 0.62);
-  FOGC = vec3(0.85, 0.65, 0.45); FOGS = vec3(1.0, 0.75, 0.45);
-  SUNL = normalize(vec3(0.55, 0.3, 1.0)); SUNC = vec3(1.0, 0.75, 0.45) * 2.2; SKYC = vec3(0.5, 0.52, 0.62) * 0.5; SKYS = 1.0;
-  NH = 0; SHR = 0.0; DUSTK = 0.0;
-  if (L < tc) {
-    vec3 ro = vec3(0.0025 * L, 0.022, -0.03);
-    vec3 fw = normalize(vec3(0.0, -0.62, 1.0));
-    if (SETUP) { CRO = ro; CFW = fw; CFOV = 0.6; return vec3(0.0); }
-    // focus on the grain under the centre of the frame
-    float fd = -ro.y / fw.y; vec2 G = (ro + fw * fd).xz;
-    float on = ss(WS[1] - 0.1, WS[3], L);
-    vec3 rt = normalize(cross(fw, vec3(0.0, 1.0, 0.0))), up = cross(rt, fw);
-    vec3 rd0 = camRay(p, fw, 0.0, 0.6);
-    vec3 fp = ro + rd0 * (fd / dot(rd0, fw));
-    col = vec3(0.0);
-    for (int k = 0; k < 4; k++) {
-      float a = (float(k) + 0.5) * 1.5708 + 0.4 * h21(p * 0.37), r = 0.0011 * sqrt((float(k) + 0.5) / 4.0);
-      vec3 o = ro + (rt * cos(a) + up * sin(a)) * r;
-      vec3 rd = normalize(fp - o);
-      col += shadeG(o, rd, marchG(o, rd), G, on);
+// 11 — إن ربهم بهم يومئذ لخبير (أي لعالم بجميع ما كانوا يصنعون … ولا يظلم مثقال ذرة). A dark studio and one shaft
+// of warm light. Shot A, «إن ربهم بهم»: extreme macro, motes drifting out of focus in the beam, and one single speck
+// held sharp, glowing: the weight of an atom. Shot B, «يومئذ»: close on a golden pan as the speck settles into it. Shot
+// C, «لخبير»: the whole golden balance, perfectly level, in the shaft of light.
+P.s11 = { note: 'ad 3D dark studio: macro of a single glowing speck held sharp among drifting motes in a light beam; the speck settles into a golden pan; the whole golden balance, perfectly level', cut: [[2, -0.05], [4, -0.05]], glsl: AD_HEAD + /* glsl */ `
+float TILT = 0.0;
+// the balance: base, column, beam, two pans on three chains each
+float scaleD(vec3 x, out int m) {
+  m = 1;
+  float d = sdCap(x, vec3(0.0, 0.0, 0.0), vec3(0.0, 0.025, 0.0), 0.16, 0.13);
+  d = min(d, sdCap(x, vec3(0.0, 0.02, 0.0), vec3(0.0, 0.62, 0.0), 0.022, 0.012));
+  d = min(d, sdSphere(x - vec3(0.0, 0.66, 0.0), 0.028));
+  vec2 bd = rot2(TILT) * vec2(1.0, 0.0);
+  vec3 b0 = vec3(0.0, 0.63, 0.0), bl = b0 + vec3(-bd.x, bd.y, 0.0) * 0.42, br = b0 + vec3(bd.x, -bd.y, 0.0) * 0.42;
+  d = min(d, sdCap(x, bl, br, 0.008, 0.008));
+  d = min(d, min(sdSphere(x - bl, 0.016), sdSphere(x - br, 0.016)));
+  for (int s = 0; s < 2; s++) {
+    vec3 e = s == 0 ? bl : br;
+    vec3 pc = vec3(e.x, 0.24, 0.0);
+    for (int k = 0; k < 3; k++) {
+      float a = float(k) * 2.0944 + 0.5;
+      d = min(d, sdCapsule(x, e, pc + vec3(cos(a) * 0.12, 0.012, sin(a) * 0.12), 0.0022));
     }
-    col *= 0.25 * 0.75;
-    // the shaft of sun in the air, motes drifting in it
-    float sh = ss(260.0, 0.0, abs(dot(p, vec2(0.6, 0.8)) - 120.0));
-    col += vec3(1.0, 0.8, 0.55) * 0.035 * sh;
-    vec2 mv = (p + vec2(T * 25.0, -T * 12.0)) / 38.0; vec2 mc = floor(mv);
-    col += vec3(1.0, 0.85, 0.6) * sh * step(0.93, h21(mc)) * ss(0.35, 0.0, length(fract(mv) - 0.5 - (hash22(mc) - 0.5) * 0.3)) * 0.6;
-    // the grain glows outward once it is lit
-    float dG; vec2 sG = projP(vec3(G.x, 0.0006, G.y), ro, fw, 0.6, dG);
-    col += vec3(1.0, 0.85, 0.6) * on * (exp(-length(p - sG) / 40.0) * 0.5 + exp(-length(p - sG) / 200.0) * 0.12);
-  } else {
-    float lt = L - tc;
-    DUNEK = 2.2; HAZE = 0.003;
-    SUNL = normalize(vec3(-0.7, 0.2, 0.45)); SUNC = vec3(1.0, 0.72, 0.45) * 2.0;
-    vec3 ro = vec3(lt * 5.0, 45.0 + 15.0 * lt, -25.0);
-    vec3 fw = normalize(vec3(0.1, -0.72, 1.0));
-    if (SETUP) { CRO = ro; CFW = fw; CFOV = 0.95; return vec3(0.0); }
-    vec3 rd = camRay(p, fw, 0.0, 0.95);
-    col = world(ro, rd, p) * 0.8;
+    vec3 q = x - pc;
+    float pan = max(sdEll(q - vec3(0.0, 0.07, 0.0), vec3(0.135, 0.085, 0.135)), q.y - 0.016);
+    pan = max(pan, -sdEll(q - vec3(0.0, 0.075, 0.0), vec3(0.128, 0.079, 0.128)));
+    d = min(d, pan);
   }
-  col += cutPop(L, tc);
+  float fl = x.y + 0.0005; if (fl < d) { m = 0; d = fl; }
+  return d;
+}
+vec3 envS(vec3 r) {
+  vec3 c = vec3(0.004, 0.0035, 0.003);
+  c += vec3(1.0, 0.78, 0.5) * 2.0 * ss(0.8, 0.96, dot(r, normalize(SUNL)));
+  c += vec3(0.6, 0.65, 0.8) * 0.35 * ss(0.85, 0.98, dot(r, normalize(vec3(-0.7, 0.3, 0.6))));
+  return c;
+}
+// a soft volumetric shaft from upper right down through the scene, in screen space
+float shaft(vec2 p) { vec2 dir = normalize(vec2(-0.45, -1.0)); float d = abs(dot(p - vec2(160.0, 300.0), vec2(-dir.y, dir.x))); return exp(-d * d / (2.0 * 230.0 * 230.0)); }
+vec3 shade(vec2 p) {
+  float c1 = WS[2] - 0.05, c2 = WS[4] - 0.05;
+  vec3 col = vec3(0.0);
+  SUNL = normalize(vec3(0.35, 1.0, -0.45)); SUNC = vec3(1.0, 0.8, 0.55) * 3.0; SKYC = vec3(0.4, 0.45, 0.6) * 0.04;
+  if (L < c1) {
+    if (SETUP) { CRO = vec3(0.0); CFW = vec3(0.0, 0.0, 1.0); CFOV = 1.0; NH = 0; return vec3(0.0); }
+    float sh = shaft(p);
+    col = vec3(0.006, 0.005, 0.004) + vec3(1.0, 0.75, 0.45) * 0.07 * sh;
+    // out-of-focus motes: soft discs drifting in the beam
+    for (int k = 0; k < 26; k++) {
+      vec3 h = hash33(vec3(float(k), 3.0, 1.0));
+      vec2 c = (h.xy - 0.5) * vec2(1300.0, 2100.0) + vec2(T * (10.0 + 20.0 * h.z), -T * (14.0 + 10.0 * h.x));
+      c = mod(c + vec2(650.0, 1050.0), vec2(1300.0, 2100.0)) - vec2(650.0, 1050.0);
+      float R = 18.0 + 70.0 * h.z, r = length(p - c);
+      col += vec3(1.0, 0.8, 0.5) * (0.05 + 0.25 * shaft(c)) * ss(R, R - 3.0, r) * (0.7 + 0.3 * ss(R * 0.6, R, r));
+    }
+    // the one speck held in focus: crisp, glowing, slowly turning in the light
+    vec2 sc = vec2(30.0 * sin(T * 0.7), 330.0 + 18.0 * sin(T * 0.9)) * (1.0 + 0.05 * L);
+    float r = length(p - sc), on = ss(0.1, WS[1], L);
+    col += vec3(1.0, 0.93, 0.8) * (ss(5.0, 3.0, r) * 3.0 + 1.4 * exp(-r / 9.0) + 0.35 * exp(-r / 60.0) * on);
+    col *= 1.0 + 0.0 * L;
+  } else {
+    vec3 ro, fw; float fov; vec3 spk = vec3(0.42, 0.247, 0.0);
+    if (L < c2) {
+      float lt = L - c1;
+      TILT = 0.0; spk.y += 0.16 * (1.0 - ease_(ss(0.0, 0.7, lt)));
+      ro = vec3(0.42 + 0.03 * lt, 0.46 - 0.02 * lt, -0.34); fw = normalize(vec3(0.42, 0.27, 0.0) - ro); fov = 0.7;
+    } else {
+      float lt = L - c2;
+      TILT = 0.012 * exp(-lt * 2.5) * sin(lt * 9.0);
+      ro = vec3(-0.25 + 0.05 * lt, 0.62, -1.75 + 0.08 * lt); fw = normalize(vec3(0.0, 0.34, 0.0) - ro); fov = 0.75;
+    }
+    if (SETUP) { CRO = ro; CFW = fw; CFOV = fov; NH = 0; return vec3(0.0); }
+    vec3 rd = camRay(p, fw, 0.0, fov);
+    float t = 0.0, hit = -1.0; int m = 1;
+    for (int i = 0; i < 130; i++) { float d = scaleD(ro + rd * t, m); if (d < 0.0002 * (1.0 + t)) { hit = t; break; } t += d * 0.9; if (t > 6.0) break; }
+    col = vec3(0.006, 0.005, 0.004) + vec3(1.0, 0.75, 0.45) * 0.05 * shaft(p);
+    if (hit > 0.0) {
+      vec3 x = ro + rd * hit; int mm; scaleD(x, m);
+      vec2 e = vec2(0.0004, 0.0);
+      vec3 n = normalize(vec3(scaleD(x + e.xyy, mm) - scaleD(x - e.xyy, mm), scaleD(x + e.yxy, mm) - scaleD(x - e.yxy, mm), scaleD(x + e.yyx, mm) - scaleD(x - e.yyx, mm)));
+      float sh = 1.0, st = 0.003;
+      for (int k = 0; k < 32; k++) { float d = scaleD(x + n * 0.001 + SUNL * st, mm); sh = min(sh, 16.0 * d / st); st += clamp(d, 0.002, 0.05); if (sh < 0.01 || st > 1.5) break; }
+      sh = clamp(sh, 0.0, 1.0);
+      vec3 r = reflect(rd, n);
+      // the pool of the shaft on the floor
+      float pool = exp(-dot(x.xz - vec2(0.05, 0.05), x.xz - vec2(0.05, 0.05)) / 0.35);
+      if (m == 1) {
+        vec3 F0 = vec3(1.0, 0.74, 0.32);
+        vec3 F = F0 + (1.0 - F0) * pow(1.0 - max(dot(n, -rd), 0.0), 5.0);
+        vec3 hv = normalize(SUNL - rd); float ndh = max(dot(n, hv), 0.0);
+        col = F * (envS(r) + SUNC * (pow(ndh, 300.0) * 25.0 + pow(ndh, 30.0) * 0.8) * sh) + F0 * SUNC * 0.1 * max(dot(n, SUNL), 0.0) * sh;
+      } else {
+        float fr = 0.04 + 0.96 * pow(1.0 - max(dot(n, -rd), 0.0), 5.0);
+        col = vec3(0.02, 0.017, 0.014) * SUNC * max(dot(n, SUNL), 0.0) * sh * pool + envS(r) * fr * 0.4;
+      }
+    }
+    // the speck, now resting in the right pan, still glowing
+    float ds; vec2 sp = projP(spk, ro, fw, fov, ds);
+    float rr = length(p - sp);
+    col += vec3(1.0, 0.93, 0.8) * (ss(4.0, 2.0, rr) * 2.5 + 1.0 * exp(-rr / 8.0) + 0.25 * exp(-rr / 50.0));
+  }
+  col *= 0.75;
+  col += cutPop(L, c1) + cutPop(L, c2);
   return band(adGrade(col), p);
 }` };
 
 // OUTRO — sunset: telephoto, the horses run in silhouette across a huge low sun, the camera tracking with them; the
 // brand and the handle sit over it, then everything fades.
-P.outro = { note: 'ad 3D: sunset telephoto, horses running in silhouette across a huge low sun, then fade', glsl: AD_HEAD + /* glsl */ `
+P.outro = { note: 'ad 3D: sunset telephoto, horses running in silhouette across a huge low sun, then fade (about 3.7 s)', glsl: AD_HEAD + /* glsl */ `
 vec3 shade(vec2 p) {
   setNoon(); HORC = vec3(1.0, 0.45, 0.22) * 1.1; MIDC = vec3(0.55, 0.3, 0.32); ZENC = vec3(0.12, 0.1, 0.22);
   FOGC = vec3(0.6, 0.32, 0.22); FOGS = vec3(1.0, 0.55, 0.28);
-  SUNL = normalize(vec3(0.0, 0.03, 1.0)); SUNC = vec3(1.0, 0.5, 0.25) * 1.6; SKYC = vec3(0.4, 0.3, 0.45) * 0.4; SKYS = 4.0;
+  SUNL = normalize(vec3(0.0, 0.021, 1.0)); SUNC = vec3(1.0, 0.5, 0.25) * 1.6; SKYC = vec3(0.4, 0.3, 0.45) * 0.4; SKYS = 4.0;
   float camX = T * 8.0;
   NH = 3;
   for (int i = 0; i < 3; i++) { float fi = float(i);
-    HP[i] = vec3(camX - 0.6 + 2.4 * (fi - 1.0) + 0.5 * sin(T * 0.7 + fi * 2.0), 0.0, 34.0 + 2.5 * fi);
+    HP[i] = vec3(camX - 0.4 + 3.7 * (fi - 1.0), 0.0, 34.0 + 3.0 * fi);
     HSC[i] = 1.6; HPH[i] = fract(T * 1.9 + fi * 0.31); HHD[i] = 0.0; HP[i].y = sandH(HP[i].xz) + 0.72 * HSC[i]; }
   DUSTK = 1.2; DUSTH = 0.7; HAZE = 0.006; SHR = 0.0; DT0 = 20.0; DT1 = 60.0; DUNEK = 0.0;
   vec3 ro = vec3(camX, 0.0, 0.0); ro.y = sandH(ro.xz) + 1.0;
@@ -1464,7 +1523,7 @@ vec3 shade(vec2 p) {
   float r = length(p - sp);
   vec3 gA, gN; float gT, gC; bool gb = gbRead(p, gA, gN, gT, gC);
   float vis = (traceSand(ro, rd) < 0.0 ? 1.0 : 0.0) * (gb ? 1.0 - gC : 1.0);
-  col += (vec3(1.0, 0.6, 0.3) * 2.2 * ss(330.0, 322.0, r) + vec3(1.0, 0.45, 0.2) * 0.25 * exp(-max(r - 330.0, 0.0) / 260.0)) * vis;
-  col *= 1.0 - ss(D - 1.4, D, L);
+  col += (vec3(1.0, 0.6, 0.3) * 2.2 * ss(265.0, 257.0, r) + vec3(1.0, 0.45, 0.2) * 0.22 * exp(-max(r - 265.0, 0.0) / 220.0)) * vis;
+  col *= 1.0 - ss(D - 0.9, D, L);
   return band(adGrade(col), p);
 }` };

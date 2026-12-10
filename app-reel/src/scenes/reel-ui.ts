@@ -54,7 +54,8 @@ export async function segs(ly: Lyrics): Promise<Seg[]> {
   return out;
 }
 export const outroStart = () => OUT;
-export function segAt(S: Seg[], t: number) { let k = -1; for (const s of S) if (t >= s.T - 0.0001) k = s.n; return k; }
+export const LEAD = 0.22; // the plate (and its text) cut this long before the first word
+export function segAt(S: Seg[], t: number) { let k = -1; for (const s of S) if (t >= (s.n ? s.T - LEAD : s.T - 0.45) - 0.0001) k = s.n; return k; }
 
 const GOLD = [243, 198, 107], BONE = [246, 240, 228], DIM = [246, 240, 228];
 const c = (rgb: number[], a: number) => `rgba(${rgb[0]},${rgb[1]},${rgb[2]},${Math.max(0, Math.min(1, a))})`;
@@ -69,15 +70,23 @@ export function wrap(x: { measureText(s: string): TextMetrics }, s: string, maxW
 
 function scrim(x: CanvasRenderingContext2D, a: number) {
   if (a <= 0) return;
-  const g = x.createLinearGradient(0, 860, 0, H);
+  const g = x.createLinearGradient(0, 820, 0, H);
   g.addColorStop(0, 'rgba(3,5,10,0)');
-  g.addColorStop(0.16, `rgba(3,5,10,${0.42 * a})`);
-  g.addColorStop(0.45, `rgba(3,5,10,${0.62 * a})`);
-  g.addColorStop(1, `rgba(3,5,10,${0.78 * a})`);
-  x.fillStyle = g; x.fillRect(0, 860, W, H - 860);
-  const t = x.createLinearGradient(0, 0, 0, 330);
-  t.addColorStop(0, `rgba(3,5,10,${0.55 * a})`); t.addColorStop(1, 'rgba(3,5,10,0)');
-  x.fillStyle = t; x.fillRect(0, 0, W, 330);
+  g.addColorStop(0.14, `rgba(3,5,10,${0.5 * a})`);
+  g.addColorStop(0.4, `rgba(3,5,10,${0.66 * a})`);
+  g.addColorStop(1, `rgba(3,5,10,${0.8 * a})`);
+  x.fillStyle = g; x.fillRect(0, 820, W, H - 820);
+  const t = x.createLinearGradient(0, 0, 0, 340);
+  t.addColorStop(0, `rgba(3,5,10,${0.7 * a})`); t.addColorStop(0.6, `rgba(3,5,10,${0.42 * a})`); t.addColorStop(1, 'rgba(3,5,10,0)');
+  x.fillStyle = t; x.fillRect(0, 0, W, 340);
+}
+/** A soft dark ellipse behind a block of text (legibility over suns, water, gold). */
+function glow(x: CanvasRenderingContext2D, cx: number, cy: number, rx: number, ry: number, a: number) {
+  if (a <= 0) return;
+  x.save(); x.translate(cx, cy); x.scale(1, ry / rx);
+  const g = x.createRadialGradient(0, 0, 0, 0, 0, rx);
+  g.addColorStop(0, `rgba(2,3,7,${0.55 * a})`); g.addColorStop(0.55, `rgba(2,3,7,${0.38 * a})`); g.addColorStop(1, 'rgba(2,3,7,0)');
+  x.fillStyle = g; x.fillRect(-rx, -rx, 2 * rx, 2 * rx); x.restore();
 }
 
 /** Verse block: each word fills with gold right-to-left as it is recited, then settles to bone. */
@@ -123,7 +132,7 @@ function verse(x: CanvasRenderingContext2D, s: Seg, t: number, vy: number, vis: 
 }
 
 function tafsirAr(x: CanvasRenderingContext2D, s: Seg, t: number, end: number, y0: number) {
-  const a = st(s.T + 0.25, s.T + 0.7, t) * (1 - st(end - 0.25, end, t));
+  const a = st(s.T - 0.1, s.T + 0.25, t) * (t < end ? 1 : 0);
   if (a <= 0 || !s.tf.length) return;
   x.direction = 'rtl'; x.textAlign = 'center'; x.textBaseline = 'alphabetic';
   let fs = 38, lines: string[] = [];
@@ -135,8 +144,8 @@ function tafsirAr(x: CanvasRenderingContext2D, s: Seg, t: number, end: number, y
   const lw = x.measureText('تفسير ابن كثير').width / 2 + 24, g = ease.outCubic(st(s.T + 0.25, s.T + 0.9, t)) * 150;
   x.fillStyle = c(GOLD, 0.55 * a); x.fillRect(W / 2 + lw, y0 - 9, g, 1.5); x.fillRect(W / 2 - lw - g, y0 - 9, g, 1.5);
   x.font = `${fs}px "Amiri"`;
-  lines.forEach((l, i) => { const la = a * st(s.T + 0.35 + i * 0.08, s.T + 0.75 + i * 0.08, t); x.fillStyle = c(BONE, 0.9 * la); x.fillText(l, W / 2, y0 + 30 + (i + 0.75) * lh); });
-  x.font = '22px "Amiri"'; x.fillStyle = c(DIM, 0.45 * a);
+  lines.forEach((l, i) => { const la = a * st(s.T - 0.05 + i * 0.05, s.T + 0.3 + i * 0.05, t); x.fillStyle = c(BONE, 0.9 * la); x.fillText(l, W / 2, y0 + 30 + (i + 0.75) * lh); });
+  x.font = '22px "Amiri"'; x.fillStyle = c(DIM, 0.6 * a);
   x.fillText('اليسير في اختصار تفسير ابن كثير', W / 2, y0 + 30 + (lines.length + 0.55) * lh);
 }
 
@@ -206,25 +215,26 @@ export function drawUI(x: CanvasRenderingContext2D, S: Seg[], t: number, endT: n
   x.save(); x.setTransform(1, 0, 0, 1, 0, 0);
   const k = segAt(S, t);
   // intro brand: 0 .. 3.5
-  const ia = 1 - st(3.0, 3.55, t);
-  const oa = st(OUT + 0.1, OUT + 0.8, t);
-  scrim(x, Math.min(1, st(3.2, 3.8, t)) * (1 - oa));
-  if (ia > 0) brand(x, t, ia, false, t);
+  const ia = t < S[0]!.T - 0.45 ? 1 : 0;
+  const oa = st(OUT, OUT + 0.45, t);
+  scrim(x, (t >= S[0]!.T - 0.45 ? 1 : 0.6) * (1 - oa));
+  if (ia > 0) { glow(x, W / 2, 1000, 560, 330, 1); brand(x, t, ia, false, t); }
   if (k >= 0 && t < OUT + 0.6) {
-    const s = S[k]!; const end = k + 1 < S.length ? s.E : OUT;
-    header(x, s, t, st(3.4, 4.0, t) * (1 - st(OUT, OUT + 0.5, t)));
-    const vis = st(s.T - 0.4, s.T + 0.1, t) * (1 - st(end - 0.15, end + 0.08, t) * (k + 1 < S.length ? 1 : 0)) * (1 - st(OUT - 0.1, OUT + 0.4, t));
+    const s = S[k]!; const end = k + 1 < S.length ? S[k + 1]!.T - LEAD : OUT;
+    header(x, s, t, (t < OUT ? 1 : 0));
+    const vis = st(s.T - 0.3, s.T - 0.1, t) * (t < OUT ? 1 : 0);
     const vy = LANG === 'da' ? (s.nRows > 1 ? 1000 : 1060) : (s.nRows > 1 ? 1070 : 1130);
     if (vis > 0.003) verse(x, s, t, vy, vis);
     const below = vy + (s.nRows - 1) * VLH + 100;
+    if (vis > 0.003) glow(x, W / 2, (vy - 60 + below + (k > 0 ? 230 : 0)) / 2, 640, (below + (k > 0 ? 230 : 0) - vy + 260) / 2, vis);
     if (k > 0) {
-      const fo = 1 - st(OUT - 0.1, OUT + 0.4, t);
+      const fo = t < OUT ? 1 : 0;
       x.globalAlpha = fo;
       if (LANG === 'ar') tafsirAr(x, s, t, end, below + 20);
       else daBlock(x, s, t, end, below);
       x.globalAlpha = 1;
     }
   }
-  if (oa > 0) brand(x, t, oa * (1 - st(endT - 0.6, endT - 0.05, t)), true, t - OUT - 0.1);
+  if (oa > 0) { const ob = oa * (1 - st(endT - 0.6, endT - 0.05, t)); glow(x, W / 2, 980, 600, 300, ob * 1.25); brand(x, t, ob, true, t - OUT - 0.1); }
   x.restore();
 }

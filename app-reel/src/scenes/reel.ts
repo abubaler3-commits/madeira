@@ -14,7 +14,7 @@ import { AD } from './plates-adiyat';
 import { loadHorse, horseVS, HORSE_FS, shadowVS, SHADOW_FS, type HorseData } from './horse-mesh';
 
 const Q = +(new URLSearchParams(location.search).get('q') ?? '0.6');
-const XF = 0.55; // crossfade length (s), centred on the boundary
+const DIP = 0.07; // plates change on a hard cut through a short dip to black (s, each side of the boundary)
 const LEAD = 0.22; // a plate starts this long before its words
 
 interface Slot { id: string; t0: number; t1: number }
@@ -41,6 +41,15 @@ export default class Reel extends Scene {
     b.push({ id: 'outro', t: out + 0.05 });
     this.slots = b.map((x, i) => ({ id: x.id, t0: x.t, t1: i + 1 < b.length ? b[i + 1]!.t : end }));
     if (META.id === 'adiyat') this.horse = await loadHorse();
+    // every cut, for the QA frame dump (scripts/render.ts qa): plate boundaries and in-plate shot cuts
+    const set = this.plates();
+    const cuts: { t: number; id: string }[] = [];
+    this.slots.forEach((sl, i) => {
+      if (i > 0) cuts.push({ t: sl.t0, id: sl.id });
+      const pl = set[sl.id], seg = sl.id === 'basmala' ? S[0] : sl.id.startsWith('s') ? S[+sl.id.slice(1)] : undefined;
+      for (const [k, o] of pl?.cut ?? []) { const w = seg?.words[k]; if (w) cuts.push({ t: w.start + o, id: `${sl.id}.${k}${o >= 0 ? '+' : ''}${o}` }); }
+    });
+    (window as any).__reelCuts = cuts.sort((a, b) => a.t - b.t);
   }
 
   meshPass(id: string, p: FSPass, glsl: string) {
@@ -59,10 +68,12 @@ export default class Reel extends Scene {
     return m;
   }
 
+  plates(): Record<string, Plate> { return META.id === 'adiyat' ? AD : META.id === 'infitar' ? { ...PI, ...CINE } : PLATES; }
+
   pass(id: string): FSPass {
     let p = this.passes.get(id);
     if (p) return p;
-    const set: Record<string, Plate> = META.id === 'adiyat' ? AD : META.id === 'infitar' ? { ...PI, ...CINE } : PLATES;
+    const set = this.plates();
     const pl: Plate = set[id] ?? PLATES.todo!;
     const frag = `${PLATE_HEAD}\n${pl.glsl}\nvoid main(){ vec2 p = vUv * vec2(${W}.0, ${H}.0) - vec2(${W / 2}.0, ${H / 2}.0); vec3 c = shade(p); fragColor = vec4(max(c, 0.0), 1.0); }`;
     // word timings of this slot, relative to its start, so a plate can act on a given word
@@ -94,17 +105,19 @@ export default class Reel extends Scene {
     p.render(this.ctx.renderer, rt);
   }
 
+  blackT: THREE.Texture | null = null;
+  black() { if (!this.blackT) { this.blackT = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); this.blackT.needsUpdate = true; } return this.blackT; }
+
   render(f: Frame, out: THREE.WebGLRenderTarget) {
     const { renderer, comp } = this.ctx, t = f.t;
     let i = 0; for (let k = 0; k < this.slots.length; k++) if (t >= this.slots[k]!.t0) i = k;
     this.draw(i, t, this.rtA);
     comp.draw(renderer, this.rtA.texture, out, { mode: 'replace' });
-    // crossfade from the previous plate during the first XF seconds (previous plate keeps moving)
-    const s = this.slots[i]!;
-    if (i > 0 && t < s.t0 + XF) {
-      this.draw(i - 1, t, this.rtB);
-      comp.draw(renderer, this.rtB.texture, out, { opacity: 1 - ease.inOutCubic(clamp((t - s.t0) / XF)) });
-    }
+    // hard cut: a quick dip to black either side of the boundary, never two plates on screen at once
+    let dip = 0;
+    if (i > 0) dip = Math.max(dip, 1 - clamp((t - this.slots[i]!.t0) / DIP));
+    if (i + 1 < this.slots.length) dip = Math.max(dip, 1 - clamp((this.slots[i + 1]!.t0 - t) / DIP));
+    if (dip > 0) comp.draw(renderer, this.black(), out, { opacity: ease.inOutCubic(dip) * 0.92 });
     this.text.clear();
     drawUI(this.text.ctx as unknown as CanvasRenderingContext2D, this.S, t, this.ctx.end);
     comp.draw(renderer, this.text.upload(), out);
