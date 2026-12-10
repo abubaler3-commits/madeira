@@ -1004,16 +1004,17 @@ vec3 shade(vec2 p) {
     SUNC = vec3(1.0, 0.94, 0.84) * 1.9; SKYC = vec3(0.5, 0.62, 0.85) * 0.6;
     DUSTK = 1.8; DUSTH = 0.9; HAZE = 0.0005; SHR = 80.0;
     vec3 ro = vec3(0.0, 19.0 - 1.5 * L, -3.0 + 0.6 * L);
-    vec3 fw = normalize(vec3(0.0, 1.0, 0.6) - ro);
+    vec3 fw = normalize(vec3(0.0, 1.0, -0.4) - ro);
     if (SETUP) { CRO = ro; CFW = fw; CFOV = 2.0 * atan((1.0) * tan(0.5 * (0.85))); return vec3(0.0); }
     vec3 rd = camRay(p, fw, 0.0, 0.85);
-    col = world(ro, rd, p) * 0.5;
+    col = world(ro, rd, p) * 0.34;
+    col *= 1.0 - 0.55 * ss(-620.0, -380.0, p.y) * ss(220.0, -60.0, p.y);
   } else {
     float lt = L - tc;
     NH = 5;
     float camX = T * 2.1 * HSPD;
     for (int i = 0; i < 5; i++) { float fi = float(i);
-      vec2 o = vec2(cos(fi * 2.4) * 2.6, sin(fi * 2.4) * 1.8) * (0.4 + 0.6 * hash11(fi + 2.0));
+      vec2 o = i == 0 ? vec2(-3.0, -1.4) : i == 1 ? vec2(0.2, -0.2) : i == 2 ? vec2(-1.4, 1.2) : i == 3 ? vec2(2.6, 1.3) : vec2(1.6, -1.8);
       HP[i] = vec3(camX + o.x, 0.0, o.y); HHD[i] = 0.0;
       HSC[i] = 1.6; HPH[i] = fract(T * 2.1 + fi * 0.23); HP[i].y = sandH(HP[i].xz) + 0.72 * HSC[i]; }
     float an = -0.9 + 0.35 * lt;
@@ -1021,12 +1022,13 @@ vec3 shade(vec2 p) {
     SUNL = normalize(vec3(-0.4, 0.8, 0.45)); SKYS = 2.0; DT0 = 2.0; DT1 = 22.0;
     SUNC = vec3(1.0, 0.94, 0.84) * 1.9; SKYC = vec3(0.5, 0.62, 0.85) * 0.6;
     DUSTK = 2.0; DUSTH = 1.2; HAZE = 0.012; SHR = 20.0;
-    vec3 ctr = vec3(camX + 0.5, 1.1, 0.0);
-    vec3 ro = ctr + vec3(sin(an) * 10.0, 0.6, -cos(an) * 10.0);
-    vec3 fw = normalize(ctr - ro);
-    if (SETUP) { CRO = ro; CFW = fw; CFOV = 2.0 * atan((1.0) * tan(0.5 * (0.62))); return vec3(0.0); }
-    vec3 rd = camRay(p, fw, 0.0, 0.62);
+    vec3 ctr = vec3(camX + 0.3, 1.1, 0.0);
+    vec3 ro = ctr + vec3(sin(an) * 14.0, 1.2, -cos(an) * 14.0);
+    vec3 fw = normalize(ctr + vec3(0.0, -1.0, 0.0) - ro);
+    if (SETUP) { CRO = ro; CFW = fw; CFOV = 2.0 * atan((1.0) * tan(0.5 * (0.6))); return vec3(0.0); }
+    vec3 rd = camRay(p, fw, 0.0, 0.6);
     col = world(ro, rd, p) * 0.72;
+    col *= 1.0 - 0.5 * ss(-620.0, -380.0, p.y) * ss(220.0, -60.0, p.y);
   }
   col += cutPop(L, tc);
   return band(adGrade(col), p);
@@ -1506,6 +1508,7 @@ vec3 shade(vec2 p) {
     // keep the verse and tafsir readable over the glowing field: a soft dark band behind the text
     col *= 1.0 - 0.5 * ss(-620.0, -380.0, p.y) * ss(160.0, -60.0, p.y);
   }
+  if (dbr >= 0.0) col *= 0.8 * (1.0 - 0.6 * ss(-620.0, -380.0, p.y) * ss(220.0, -60.0, p.y));
   col += cutPop(L, c1) + cutPop(L, c2) + cutPop(L, WS[1] - 0.05);
   return band(adGrade(col), p);
 }` };
@@ -1885,7 +1888,7 @@ vec3 shade(vec2 p) {
       vec2 c = (h.xy - 0.5) * vec2(1300.0, 2100.0) + vec2(T * (10.0 + 20.0 * h.z), -T * (14.0 + 10.0 * h.x));
       c = mod(c + vec2(650.0, 1050.0), vec2(1300.0, 2100.0)) - vec2(650.0, 1050.0);
       float R = 18.0 + 70.0 * h.z, r = length(p - c);
-      col += vec3(1.0, 0.8, 0.5) * (0.05 + 0.25 * shaft(c)) * ss(R, R - 3.0, r) * (0.7 + 0.3 * ss(R * 0.6, R, r));
+      col += vec3(1.0, 0.8, 0.5) * (0.05 + 0.25 * shaft(c)) * ss(R, R - 3.0, r) * (0.7 + 0.3 * ss(R * 0.6, R, r)) * (1.0 - 0.85 * ss(-680.0, -420.0, p.y) * ss(220.0, -20.0, p.y));
     }
     // the one speck held in focus: crisp, glowing, slowly turning in the light
     vec2 sc = vec2(30.0 * sin(T * 0.7), 330.0 + 18.0 * sin(T * 0.9)) * (1.0 + 0.05 * L);
