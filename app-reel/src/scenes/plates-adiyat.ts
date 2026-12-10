@@ -981,13 +981,15 @@ vec3 shade(vec2 p) {
   vec3 col;
   if (L < tc) {
     NH = 5;
-    float R = 2.5 + 2.1 * HSPD * max(tc + 0.4 - L, 0.0);   // they gallop in at their true speed
+    // slow motion: they gallop in from the edges of the frame; the ground they cover matches their stride exactly
+    float R0 = 5.4, slo = (R0 - 2.5) / ((tc + 0.4) * HSPD);
+    float R = 2.5 + (R0 - 2.5) * max(1.0 - L / (tc + 0.4), 0.0);
     for (int i = 0; i < 5; i++) { float fi = float(i);
       float a = fi * 1.2566 + 0.3;
       vec2 dir = vec2(cos(a), sin(a));
       vec2 xz = dir * (R + 0.5 * hash11(fi)) + vec2(0.0, 3.2);
       HP[i] = vec3(xz.x, 0.0, xz.y); HHD[i] = headTo(-dir);
-      HSC[i] = 1.6; HPH[i] = fract(T * 2.1 + fi * 0.29); HP[i].y = sandH(HP[i].xz) + 0.72 * HSC[i]; }
+      HSC[i] = 1.6; HPH[i] = fract(L * slo + fi * 0.29); HP[i].y = sandH(HP[i].xz) + 0.72 * HSC[i]; }
     setNoon();
     SUNL = normalize(vec3(0.35, 0.9, 0.25)); SKYS = 1.0; DT0 = 25.0; DT1 = 60.0;
     SUNC = vec3(1.0, 0.94, 0.84) * 1.9; SKYC = vec3(0.5, 0.62, 0.85) * 0.6;
