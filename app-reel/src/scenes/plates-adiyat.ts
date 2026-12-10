@@ -1104,21 +1104,21 @@ vec3 shade(vec2 p) {
     // tracking along the lagoon at water level, the horses splashing through the shallows, mirrored in the water
     float camX = T * 7.0;
     float zc = 19.0 + 2.5 * sin(camX * 0.07);
-    NH = 0;
+    NH = 3; MOONR = 0.0;
     for (int i = 0; i < 3; i++) { float fi = float(i);
-      float hx = camX + 1.2 - 3.1 * fi + 0.6 * hash11(fi + 4.0);
-      HP[i] = vec3(hx, 0.0, 19.0 + 2.5 * sin(hx * 0.07) + 3.3 + 0.9 * fi);
-      HSC[i] = 1.6; HPH[i] = fract(T * 1.7 + fi * 0.37); HHD[i] = headTo(vec2(1.0, 0.175 * cos(hx * 0.07))); HP[i].y = sandH(HP[i].xz) + 0.72 * HSC[i]; }
+      float hx = camX + 1.9 - 1.45 * fi + 0.3 * hash11(fi + 4.0);
+      HP[i] = vec3(hx, 0.0, 19.0 + 2.5 * sin(hx * 0.07) + 7.0 + 1.2 * fi);
+      HSC[i] = 1.6; HPH[i] = fract(T * 7.0 / HSPD + fi * 0.37); HHD[i] = headTo(vec2(1.0, 0.175 * cos(hx * 0.07))); HP[i].y = sandH(HP[i].xz) + 0.72 * HSC[i]; }
     DUSTK = 0.0; HAZE = 0.006; SHR = 0.0;
     float ca = WS[2] - 0.05, pit = -0.1, camH = 0.42;   // (pit, camH: the mirrored-horse lookup, unused with NH = 0)
     vec3 ro, fw; float fv;
     if (L < ca) {
       // speed-track: skimming the still water, fast and low, the palms racing past against the low sun
-      ro = vec3(camX - 1.2 + 6.0 * L, 0.12, zc - 3.6 + 1.8 * L); fw = normalize(vec3(0.22, -0.06, 1.0)); fv = 0.95;
+      ro = vec3(camX - 1.2 + 0.6 * L, 0.12, zc - 3.6 + 0.8 * L); fw = normalize(vec3(0.22, -0.02, 1.0)); fv = 0.95;
     } else {
       // a fast rising lateral sweep along the shore, the trunks slicing across the frame
       float lt = L - ca;
-      ro = vec3(camX + 4.0 + 9.0 * lt, 0.5 + 1.4 * ease_(ss(0.0, 1.5, lt)), zc - 6.5); fw = normalize(vec3(-0.35, -0.02, 1.0)); fv = 0.8;
+      ro = vec3(camX + 3.0 + 1.5 * lt, 0.5 + 1.4 * ease_(ss(0.0, 1.5, lt)), zc - 6.5); fw = normalize(vec3(-0.15, -0.04, 1.0)); fv = 0.8;
     }
     if (SETUP) { CRO = ro; CFW = fw; CFOV = fv; return vec3(0.0); }
     vec3 rd = camRay(p, fw, 0.0, fv);
@@ -1127,17 +1127,20 @@ vec3 shade(vec2 p) {
       float tW = (-0.12 - ro.y) / rd.y; vec3 xw = ro + rd * tW;
       float tS = traceSand(ro, rd);
       vec3 gA, gN; float gT, gC; bool gb = gbRead(p, gA, gN, gT, gC);
-      if (lagoonIn(xw.xz) > 0.0 && (tS < 0.0 || tW < tS + 0.3) && (!gb || gT > tW)) {
+      if ((lagoonIn(xw.xz) > 0.0 || tS < 0.0) && (tS < 0.0 || tW < tS + 0.3) && (!gb || gT > tW)) {
         vec2 w = xw.xz * vec2(0.6, 2.4) + vec2(T * 0.3, T * 0.5);
         vec3 n = normalize(vec3((vn(w) - 0.5) * 0.06 + (vn(w * 3.1) - 0.5) * 0.03, 1.0, (vn(w + 7.0) - 0.5) * 0.1));
         vec3 rr = reflect(rd, n);
         float fr = 0.03 + 0.97 * pow(1.0 - max(-rd.y, 0.0), 5.0);
-        vec3 wc = skyCol(rr) * fr + vec3(0.03, 0.035, 0.03) * (1.0 - fr);
+        float sdr = max(dot(rr, SUNL), 0.0);
+        vec3 wc = (skyCol(rr) - SUNC * 6.0 * ss(0.99985, 0.99995, sdr)) * fr + vec3(0.03, 0.035, 0.03) * (1.0 - fr);
+        // a soft glitter path under the sun instead of a distorted disc
+        wc += SUNC * 0.25 * pow(sdr, 400.0) * ss(0.35, 0.75, vn(xw.xz * vec2(2.0, 9.0) + vec2(T * 0.8, T * 1.6)));
         // the horses mirrored: the screen point of the real image (flat mirror, horses at a known depth)
         float f = 960.0 / tan(0.5), zH = HP[0].z - ro.z, S = f * tan(-pit);
         vec2 pm = vec2(p.x + (n.x) * 300.0, -p.y + 2.0 * S - 2.0 * f * camH / zH);
         vec3 mA, mN; float mT, mC;
-        if (gbRead(pm, mA, mN, mT, mC)) {
+        if (false && gbRead(pm, mA, mN, mT, mC)) {
           vec3 mrd = camRay(pm, fw, 0.0, 1.0);
           vec3 mc = shadeMesh(ro + mrd * mT, mN, mA, mrd);
           wc = mix(wc, mc * 0.75, clamp(mC, 0.0, 1.0) * 0.9);
@@ -1145,7 +1148,7 @@ vec3 shade(vec2 p) {
         // white water round the legs
         float foam = 0.0;
         for (int i = 0; i < 3; i++) { vec2 dq = (xw.xz - HP[i].xz) * vec2(0.55, 1.4); foam = max(foam, exp(-dot(dq, dq) * 1.5) * ss(0.45, 0.8, vn(xw.xz * 9.0 - vec2(T * 6.0, 0.0)))); }
-        wc += vec3(1.0, 0.8, 0.6) * foam * 0.35;
+        // (the horses run on the far bank now, no white water)
         wc = min(wc, vec3(1.1));
         float fog = 1.0 - exp(-tW * HAZE);
         col = mix(wc, mix(FOGC, FOGS, pow(max(dot(rd, SUNL), 0.0), 6.0)), fog) * 0.7;
@@ -1241,12 +1244,15 @@ vec3 shade(vec2 p) {
   TRK = 1.0; TRKX = 1e5; DUNEK = 0.6; NH = 0; DUSTK = 0.0; SHR = 0.0;
   float xs = 6.0 * L;
   FX = xs; BC = vec2(xs, trackZ(xs)); BR = 1.6;
+  // the horse that leaves the prints, galloping just ahead of the light
+  NH = 1; { float hx = xs + 1.6; HP[0] = vec3(hx, 0.0, trackZ(hx)); HSC[0] = 1.6; HPH[0] = fract(L * 6.0 / HSPD);
+    HHD[0] = headTo(normalize(vec2(1.0, trkS(hx)))); HP[0].y = sandH(HP[0].xz) + 0.72 * HSC[0]; }
   vec3 ro, fw; float fov;
   if (L < c1) {
     vec3 ctr = vec3(xs - 1.0, 0.0, trackZ(xs - 1.0));
-    ro = ctr + vec3(-4.0, 13.0 + 1.5 * L, -5.0); fw = normalize(ctr + vec3(1.0, 0.0, 0.5) - ro); fov = 0.8;
+    ro = ctr + vec3(-4.0, 13.0 + 1.5 * L, -5.0); fw = normalize(ctr + vec3(1.0, 0.0, 0.5) - ro); fov = 0.8; NH = 0;
   } else if (L < c2) {
-    float lt = L - c1;
+    float lt = L - c1; NH = 0;   // low along the prints: the horse has gone on ahead, out of frame
     vec3 ctr = vec3(xs - 0.6, 0.0, trackZ(xs - 0.6));
     if (L < cb) { ro = ctr + vec3(-3.2 - 2.5 * lt, 0.9, -1.6); ro.y = sandH(ro.xz) + 0.9; fw = normalize(ctr + vec3(0.5, 0.1, 0.2) - ro); fov = 0.75; }
     else {
@@ -1757,7 +1763,7 @@ vec3 shade(vec2 p) {
   vec3 ro, fw, tg; float fov, lt;
   if (L < c1) {
     lt = L; MND = 0.2 - 0.09 * ss(0.0, 1.9, L);
-    ro = vec3(0.3 - 0.06 * L, 1.35, -4.3 + 0.18 * L); tg = vec3(0.0, -0.45, 0.0); fov = 0.95;
+    ro = vec3(0.35 - 0.08 * L, -1.25, -3.1 + 0.14 * L); tg = vec3(0.0, -0.75, 0.0); fov = 0.95;
   } else {
     lt = L - c1; MND = 0.11 * (1.0 - ease_(ss(0.0, 1.0, lt))) + 0.003;
     ro = vec3(0.02, 3.7 - 0.25 * lt, -0.4); tg = vec3(0.0, 0.0, 0.1); fov = 0.62;
@@ -1781,6 +1787,15 @@ vec3 shade(vec2 p) {
       col = F * (vec3(1.0, 0.75, 0.45) * (0.5 * dif + 6.0 * spc) + 0.05);
     } else {
       float th = hS(x.xz);
+      if (n.y < -0.5) {
+        vec2 gu = x.xz * 70.0, gq = abs(fract(gu) - 0.5), fwu = fwidth(gu);
+        vec2 wu = 1.0 - smoothstep(vec2(0.1), vec2(0.1) + fwu * 1.5, gq);
+        float wr = mix(max(wu.x, wu.y), 0.4, ss(0.3, 0.8, max(fwu.x, fwu.y)));
+        float lit = 0.25 + 0.75 * exp(-dot(x.xz - vec2(0.3, -0.2), x.xz - vec2(0.3, -0.2)) / 0.5);
+        vec3 holes = vec3(0.05, 0.035, 0.022) * (0.6 + 0.8 * vn(x.xz * 90.0 + vec2(0.0, T * 3.0))) * ss(0.0, 0.05, th);
+        col = mix(holes, F0 * vec3(1.0, 0.75, 0.45) * 0.09 * lit + F0 * 0.6 * pow(max(dot(reflect(rd, n), SUNL), 0.0), 30.0) * 0.0, wr);
+        col += vec3(1.0, 0.75, 0.45) * 0.05 * lit * wr;
+      } else {
       // the mesh: fine brass wires where the sand has run out, dark holes between them
       vec2 gg = x.xz * 70.0, g = abs(fract(gg) - 0.5), fwv = fwidth(gg);
       vec2 w2 = 1.0 - smoothstep(vec2(0.1), vec2(0.1) + fwv * 1.5, g);
@@ -1789,24 +1804,25 @@ vec3 shade(vec2 p) {
       vec3 sand = vec3(0.12, 0.09, 0.062) * (0.9 + 0.2 * vn(x.xz * 160.0)) * (0.3 + 1.3 * dif);
       vec3 mesh = mix(vec3(0.003), F0 * (vec3(1.0, 0.75, 0.45) * (0.6 * dif + 4.0 * spc) + 0.04), wire);
       col = mix(sand, mesh, bare);
+      }
     }
   }
   // the sand running out through the mesh in thin streams, backlit (shot A: seen below the front rim)
   if (L < c1) {
     float flow = 0.4 + 0.6 * ss(0.0, 0.5, L);
-    for (int j = 0; j < 46; j++) {
+    for (int j = 0; j < 70; j++) {
       vec3 h = hash33(vec3(float(j), 5.0, 3.0));
-      float rr = 0.92 * sqrt(h.x), a = 6.2832 * h.y;
-      vec3 top = vec3(rr * cos(a), -0.02, rr * sin(a)), bot = top - vec3(0.0, 2.6, 0.0);
+      float rr = 0.8 * sqrt(h.x), a = 6.2832 * h.y;
+      vec3 top = vec3(rr * cos(a), -0.014, rr * sin(a)), bot = top - vec3(0.0, 2.6, 0.0);
       float d0, d1; vec2 s0 = projP(top, ro, fw, fov, d0), s1 = projP(bot, ro, fw, fov, d1);
       if (d0 < 0.1 || d1 < 0.1) continue;
       vec2 ab = s1 - s0; float hh = clamp(dot(p - s0, ab) / max(dot(ab, ab), 1e-3), 0.0, 1.0);
       float r = length(p - s0 - ab * hh);
       vec3 P = mix(top, bot, hh);
       float s = ro.y / max(ro.y - P.y, 1e-3); vec2 xh = ro.xz + s * (P.xz - ro.xz);
-      if (length(xh) < 1.02) continue;           // hidden behind the sieve
+      if (ro.y > 0.0 && length(xh) < 1.02) continue;           // hidden behind the sieve
       float grain = ss(0.35, 0.8, vn(vec2(float(j) * 7.0, hh * 60.0 - T * 30.0)));
-      col += vec3(0.95, 0.7, 0.42) * 0.55 * exp(-r * r / 2.2) * (1.0 - hh) * grain * flow * (0.5 + 0.5 * h.z);
+      col += vec3(0.95, 0.7, 0.42) * 0.45 * exp(-r * r / 1.6) * (1.0 - hh) * grain * flow * (0.5 + 0.5 * h.z) * ss(0.0, 0.02, hh) * (1.0 - 0.6 * ss(-620.0, -380.0, p.y) * ss(220.0, -60.0, p.y));
     }
   }
   // gold flecks left on the wires; in shot B they slide together into one heap at the centre
