@@ -830,16 +830,16 @@ vec3 shade(vec2 p) {
   vec3 col;
   if (L < tc) {
     DUNEK = 2.0;
-    NH = 5;
+    NH = 4;
     float x0 = T * 12.0 + 260.0;
-    for (int i = 0; i < 5; i++) { float fi = float(i);
-      HP[i] = vec3(x0 - 4.2 * fi + 1.2 * hash11(fi), 0.0, 40.0 + 1.6 * sin(fi * 2.3));
+    for (int i = 0; i < 4; i++) { float fi = float(i);
+      HP[i] = vec3(x0 - 2.7 * fi + 0.6 * hash11(fi), 0.0, 40.0 + 1.6 * sin(fi * 2.3));
       HSC[i] = 1.6; HPH[i] = fract(T * 2.1 + fi * 0.31); HHD[i] = 0.0; HP[i].y = sandH(HP[i].xz) + 0.72 * HSC[i]; }
     SUNL = normalize(vec3(0.85, 0.17, 0.35)); SKYS = 1.0; DT0 = 10.0; DT1 = 80.0;
     SUNC = vec3(1.0, 0.64, 0.36) * 2.2; SKYC = vec3(0.38, 0.45, 0.65) * 0.5;
     DUSTK = 1.6; DUSTH = 0.9; HAZE = 0.004; SHR = 90.0;
     vec3 ro = vec3(x0 - 12.0 + L * 3.0, 0.0, 18.0); ro.y = 22.0;
-    vec3 tgt = vec3(x0 - 6.0, HP[2].y + 2.5, 40.0);
+    vec3 tgt = vec3(x0 - 3.6, HP[2].y - 3.0, 40.0);
     vec3 fw = normalize(tgt - ro);
     if (SETUP) { CRO = ro; CFW = fw; CFOV = 2.0 * atan((1.0) * tan(0.5 * (0.62))); return vec3(0.0); }
     vec3 rd = camRay(p, fw, 0.0, 0.62);
@@ -877,15 +877,15 @@ vec3 shade(vec2 p) {
     float rate = 2.1;
     NH = 3;
     for (int i = 0; i < 3; i++) { float fi = float(i);
-      HP[i] = vec3(-7.5 + 12.0 * L - 4.0 * fi, 0.0, 7.0 + 3.4 * fi + 0.4 * hash11(fi));
+      HP[i] = vec3(-2.4 + 6.5 * L - 2.2 * fi, 0.0, 12.0 + 3.4 * fi + 0.4 * hash11(fi));
       HSC[i] = 1.6; HPH[i] = fract(T * rate + fi * 0.35); HHD[i] = 0.0; HP[i].y = sandH(HP[i].xz) + 0.72 * HSC[i]; }
-    setNoon(); HORC = vec3(0.85, 0.62, 0.4); MIDC = vec3(0.7, 0.55, 0.4); ZENC = vec3(0.45, 0.42, 0.42);
+    setNoon(); HORC = vec3(0.85, 0.62, 0.4); MIDC = vec3(0.6, 0.52, 0.45); ZENC = vec3(0.3, 0.36, 0.52);
     FOGC = vec3(0.62, 0.46, 0.32); FOGS = vec3(0.9, 0.7, 0.5);
-    SUNL = normalize(vec3(0.3, 0.5, 1.0)); SKYS = 1.5; DT0 = 0.2; DT1 = 18.0;
+    SUNL = normalize(vec3(-0.5, 0.5, 1.0)); SKYS = 1.5; DT0 = 0.2; DT1 = 18.0;
     SUNC = vec3(1.0, 0.85, 0.65) * 1.6; SKYC = vec3(0.6, 0.5, 0.42) * 0.5;
-    DUSTK = 2.2; DUSTH = 1.0; HAZE = 0.025; SHR = 12.0;
+    DUSTK = 1.5; DUSTH = 1.0; HAZE = 0.007; SHR = 12.0;
     vec3 ro = vec3(0.0, 0.0, 0.0); ro.y = sandH(ro.xz) + 0.07;
-    vec3 fw = normalize(vec3(0.05, 0.22, 1.0));
+    vec3 fw = normalize(vec3(0.05, -0.02, 1.0));
     float fov = 1.0;
     if (SETUP) { CRO = ro; CFW = fw; CFOV = 2.0 * atan((1.0) * tan(0.5 * (fov))); return vec3(0.0); }
     vec3 rd = camRay(p, fw, 0.0, fov);
@@ -925,7 +925,7 @@ vec3 shade(vec2 p) {
   vec3 col;
   if (L < tc) {
     NH = 5;
-    float R = mix(4.0, 1.8, ease_(ss(0.0, tc + 0.4, L)));
+    float R = mix(3.0, 1.4, ease_(ss(0.0, tc + 0.4, L)));
     for (int i = 0; i < 5; i++) { float fi = float(i);
       float a = fi * 1.2566 + 0.3;
       vec2 dir = vec2(cos(a), sin(a));
@@ -1021,7 +1021,7 @@ float stoneD(vec3 x, vec3 sc) {
   // the carved strokes: V-section grooves in the top face
   float g = tallyG(q.xz);
   float dep = 0.055 - q.y;
-  d = max(d, -0.7 * (0.007 * (1.0 - dep / 0.006) - g));
+  d = max(d, 0.7 * (0.007 * (1.0 - dep / 0.006) - g));
   return d;
 }
 vec3 shade(vec2 p) {
@@ -1096,7 +1096,7 @@ vec3 shade(vec2 p) {
     TALLY = clamp((lt - 0.05) / 0.22, 0.0, 5.0);
     SUNL = normalize(vec3(-1.0, 0.16, 0.25)); SUNC = vec3(1.0, 0.68, 0.4) * 2.6; SKYC = vec3(0.3, 0.3, 0.4) * 0.25;
     vec3 ro = SC + vec3(-0.45 + 0.06 * lt, 0.62 - 0.05 * lt, -0.75 + 0.06 * lt);
-    vec3 fw = normalize(SC + vec3(0.0, -0.2, -0.1) - ro);
+    vec3 fw = normalize(SC + vec3(0.0, 0.03, 0.02) - ro);
     if (SETUP) { CRO = ro; CFW = fw; CFOV = 0.55; return vec3(0.0); }
     vec3 rd = camRay(p, fw, 0.0, 0.55);
     // background: the sand behind, out of focus and falling into shadow
@@ -1216,14 +1216,12 @@ float stacks(vec3 x) {
     vec2 o = (hash22(c) - 0.5) * 0.006;
     vec3 q = x - vec3((c.x + 0.5) * sp + o.x, 0.0, (c.y + 0.5) * sp + o.y);
     // each coin a hair off-centre: a stack that was counted by hand
-    float k = floor(q.y / CT);
-    vec2 jit = (hash22(vec2(k, c.x * 7.0 + c.y)) - 0.5) * 0.0007;
-    vec2 dd = vec2(length(q.xz + jit) - CR, abs(q.y - h * 0.5) - h * 0.5);
+    vec2 dd = vec2(length(q.xz) - CR, abs(q.y - h * 0.5) - h * 0.5);
     float s = min(max(dd.x, dd.y), 0.0) + length(max(dd, 0.0)) - 0.0003;
-    s += 0.00018 * ss(0.32, 0.0, abs(fract(q.y / CT) - 0.5)) * ss(-0.0008, 0.0, dd.x);
     d = min(d, s);
   }
-  return d;
+  // a stack outside the 2x2 neighbourhood is at least ~0.02 away: never step farther than that
+  return min(d, 0.018);
 }
 float map8(vec3 x, out int m) { float a = x.y, b = stacks(x); m = b < a ? 1 : 0; return min(a, b); }
 vec3 n8(vec3 x) { int m; vec2 e = vec2(0.00015, 0.0); return normalize(vec3(map8(x + e.xyy, m) - map8(x - e.xyy, m), map8(x + e.yxy, m) - map8(x - e.yxy, m), map8(x + e.yyx, m) - map8(x - e.yyx, m))); }
@@ -1231,7 +1229,7 @@ vec3 n8(vec3 x) { int m; vec2 e = vec2(0.00015, 0.0); return normalize(vec3(map8
 vec3 env8(vec3 r) {
   vec3 c = vec3(0.004, 0.0035, 0.003);
   c += vec3(1.0, 0.75, 0.45) * 2.2 * ss(0.75, 0.95, dot(r, normalize(SUNL + vec3(0.0, 0.15, 0.0))));
-  c += vec3(0.6, 0.7, 1.0) * 0.6 * ss(0.85, 0.97, dot(r, normalize(vec3(-SUNL.x, 0.6, -SUNL.z))));
+  c += vec3(0.6, 0.7, 1.0) * 0.22 * ss(0.85, 0.97, dot(r, normalize(vec3(-SUNL.x, 0.6, -SUNL.z))));
   return c;
 }
 vec3 shade(vec2 p) {
@@ -1257,10 +1255,10 @@ vec3 shade(vec2 p) {
   if (SETUP) { CRO = ro; CFW = fw; CFOV = fov; NH = 0; return vec3(0.0); }
   vec3 rd = camRay(p, fw, 0.0, fov);
   float t = 0.0, hit = -1.0; int m = 0;
-  for (int i = 0; i < 150; i++) {
+  for (int i = 0; i < 240; i++) {
     float d = map8(ro + rd * t, m);
     if (d < 0.0001 * (1.0 + t * 4.0)) { hit = t; break; }
-    t += d * 0.85; if (t > 2.0) break;
+    t += d * 0.7; if (t > 2.0) break;
   }
   col = vec3(0.004, 0.0035, 0.003);
   if (hit > 0.0) {
@@ -1277,6 +1275,9 @@ vec3 shade(vec2 p) {
       vec3 hv = normalize(SUNL - rd); float ndh = max(dot(n, hv), 0.0);
       float sp = pow(ndh, 400.0) * 30.0 + pow(ndh, 40.0) * 1.0;
       col = F * (env8(r) + SUNC * sp * sh) + F0 * SUNC * 0.12 * max(dot(n, SUNL), 0.0) * sh;
+      // coin seams on the sides: a thin dark line between coins, each coin a touch brighter or duller
+      float cy = x.y / CT, fs = fract(cy), side = 1.0 - abs(n.y);
+      col *= mix(1.0, mix(0.3, 1.0, ss(0.0, 0.14, min(fs, 1.0 - fs))) * (0.85 + 0.3 * h21(vec2(floor(cy), floor(x.x * 30.3) + floor(x.z * 30.3) * 7.0))), side);
     } else { // black lacquer floor: dim, with a soft reflection of the light
       float fr = 0.04 + 0.96 * pow(1.0 - max(dot(n, -rd), 0.0), 5.0);
       col = vec3(0.012, 0.01, 0.009) * (SUNC * max(dot(n, SUNL), 0.0) * sh * 0.6 + 0.02) + env8(r) * fr * 0.5;
@@ -1315,11 +1316,12 @@ vec3 shade(vec2 p) {
     ERUPT = ss(0.0, 1.0, lt) * 0.7 + 0.3 * ss(0.0, 0.2, lt); CRK = 0.6 + 1.6 * ss(0.0, 0.8, lt);
     DUSTK = 1.4; DUSTH = 1.2; HAZE = 0.02; DT0 = 1.0; DT1 = 25.0;
     float shake = 0.008 * exp(-lt * 2.0) * ss(0.0, 0.05, lt);
-    ro = vec3(0.3, 0.75, -4.0 + 0.3 * lt); fw = normalize(vec3(sin(T * 61.0) * shake, -0.2 + cos(T * 53.0) * shake, 1.0)); fov = 0.95;
+    SUNL = normalize(vec3(-1.0, 0.05, 0.25)); SUNC = vec3(1.0, 0.55, 0.3) * 0.45;
+    ro = vec3(0.3, 2.2, -4.0 + 0.3 * lt); fw = normalize(vec3(sin(T * 61.0) * shake, -0.62 + cos(T * 53.0) * shake, 1.0)); fov = 0.95;
   } else {
     float lt = L - c2;
-    ERUPT = 1.0; CRK = 2.2; DUSTK = 1.0; DUSTH = 2.0; HAZE = 0.012; DT0 = 4.0; DT1 = 80.0;
-    ro = vec3(-6.0 + 1.5 * lt, 26.0 + 3.0 * lt, -14.0); fw = normalize(vec3(0.15, -0.75, 1.0)); fov = 0.9;
+    ERUPT = 0.4; CRK = 2.2; DUSTK = 0.3; DUSTH = 1.5; HAZE = 0.012; DT0 = 4.0; DT1 = 80.0;
+    ro = vec3(-6.0 + 1.5 * lt, 12.0 + 2.0 * lt, -14.0); fw = normalize(vec3(0.15, -0.95, 1.0)); fov = 0.9;
   }
   if (SETUP) { CRO = ro; CFW = fw; CFOV = fov; return vec3(0.0); }
   vec3 rd = camRay(p, fw, 0.0, fov);
@@ -1389,7 +1391,7 @@ vec3 shade(vec2 p) {
   float ray = pow(clamp(0.5 + 0.6 * fbm(vec3(normalize(v + 1e-4) * 3.5, T * 0.4), 3), 0.0, 1.0), 3.0) * exp(-r / 700.0);
   lc += vec3(1.0, 0.8, 0.5) * ray * core * 0.5;
   col = acc + lc * tr + vec3(0.006, 0.006, 0.01) * tr;
-  col *= 0.7;
+  col *= 0.5;
   col += cutPop(L, tc);
   return band(adGrade(col), p);
 }` };
@@ -1508,9 +1510,9 @@ vec3 shade(vec2 p) {
   FOGC = vec3(0.6, 0.32, 0.22); FOGS = vec3(1.0, 0.55, 0.28);
   SUNL = normalize(vec3(0.0, 0.021, 1.0)); SUNC = vec3(1.0, 0.5, 0.25) * 1.6; SKYC = vec3(0.4, 0.3, 0.45) * 0.4; SKYS = 4.0;
   float camX = T * 8.0;
-  NH = 3;
-  for (int i = 0; i < 3; i++) { float fi = float(i);
-    HP[i] = vec3(camX - 0.4 + 3.7 * (fi - 1.0), 0.0, 34.0 + 3.0 * fi);
+  NH = 2;
+  for (int i = 0; i < 2; i++) { float fi = float(i);
+    HP[i] = vec3(camX + 1.2 - 2.7 * fi, 0.0, 34.0 + 3.0 * fi);
     HSC[i] = 1.6; HPH[i] = fract(T * 1.9 + fi * 0.31); HHD[i] = 0.0; HP[i].y = sandH(HP[i].xz) + 0.72 * HSC[i]; }
   DUSTK = 1.2; DUSTH = 0.7; HAZE = 0.006; SHR = 0.0; DT0 = 20.0; DT1 = 60.0; DUNEK = 0.0;
   vec3 ro = vec3(camX, 0.0, 0.0); ro.y = sandH(ro.xz) + 1.0;

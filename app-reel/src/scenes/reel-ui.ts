@@ -85,7 +85,7 @@ function glow(x: CanvasRenderingContext2D, cx: number, cy: number, rx: number, r
   if (a <= 0) return;
   x.save(); x.translate(cx, cy); x.scale(1, ry / rx);
   const g = x.createRadialGradient(0, 0, 0, 0, 0, rx);
-  g.addColorStop(0, `rgba(2,3,7,${0.55 * a})`); g.addColorStop(0.55, `rgba(2,3,7,${0.38 * a})`); g.addColorStop(1, 'rgba(2,3,7,0)');
+  g.addColorStop(0, `rgba(2,3,7,${0.7 * a})`); g.addColorStop(0.55, `rgba(2,3,7,${0.5 * a})`); g.addColorStop(1, 'rgba(2,3,7,0)');
   x.fillStyle = g; x.fillRect(-rx, -rx, 2 * rx, 2 * rx); x.restore();
 }
 
