@@ -407,7 +407,7 @@ vec3 shade(vec2 p) {
     for (int k = 0; k < 40; k++) { vec3 x = ro + rd * t; float d = devil(x) * 1.1;
       if (d > 0.003) { vec3 li = SUNC * (0.35 + 0.65 * ss(0.0, 8.0, x.y)) + SKYC * 0.6; acc += tr * d * dt * li * vec3(0.8, 0.6, 0.42) * 0.7; tr *= exp(-d * dt * 0.9); }
       t += dt; }
-    col = col * tr + acc; }
+    col = col * tr + acc * (LOOK > 0.5 ? 0.45 : 1.0); }
   col += cutPop(L, tc) * 0.5;
   return docGrade(p, col);
 }` };
