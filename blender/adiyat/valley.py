@@ -91,7 +91,7 @@ def sand_material():
     # colour: warm sand with long soft variation; flint band greyer and darker
     n1 = N.new('ShaderNodeTexNoise'); n1.inputs['Scale'].default_value = 0.03; n1.inputs['Detail'].default_value = 4
     Lk.new(tc.outputs['Object'], n1.inputs['Vector'])
-    ramp = N.new('ShaderNodeValToRGB'); ramp.color_ramp.elements[0].color = (0.62, 0.42, 0.25, 1); ramp.color_ramp.elements[1].color = (0.82, 0.6, 0.38, 1)
+    ramp = N.new('ShaderNodeValToRGB'); ramp.color_ramp.elements[0].color = (0.5, 0.32, 0.18, 1); ramp.color_ramp.elements[1].color = (0.68, 0.46, 0.28, 1)
     Lk.new(n1.outputs['Fac'], ramp.inputs['Fac'])
     att = N.new('ShaderNodeAttribute'); att.attribute_name = 'flint'
     stone = N.new('ShaderNodeTexVoronoi'); stone.inputs['Scale'].default_value = 3.0
@@ -168,6 +168,8 @@ def rocks(sc):
 
 # ---------------------------------------------------------------- the camp: low tents of dark woven hair, sagging between poles
 TENTS = [((-9.0, 150.0), 0.2, (9.0, 5.0)), ((6.0, 146.0), -0.15, (8.0, 4.5)), ((14.0, 158.0), 0.5, (7.0, 4.0)), ((-3.0, 163.0), -0.4, (9.5, 5.0)), ((-18.0, 160.0), 0.1, (6.5, 4.0))]
+GIFTS = (TENTS[0][0][0] + 0.3, TENTS[0][0][1] - 3.6)   # laid out on a mat at the open front of the first tent, in the light
+HOARD = (TENTS[1][0][0] - 0.4, TENTS[1][0][1] - 3.8)   # the jar on its rug in front of the second tent
 def tent_mesh(name, L, W, seed):
     nx, ny = 44, 26; verts = []; faces = []
     poles = [(-L * 0.33, 0.0, 2.0), (0.0, 0.0, 2.15), (L * 0.33, 0.0, 2.0)]
@@ -179,7 +181,8 @@ def tent_mesh(name, L, W, seed):
             edge = max(abs(u) * 2, abs(v) * 2)
             z = max(top, 0.0) * (1.0 - edge ** 6) + 0.05 * math.sin(x * 2.3 + seed) * math.sin(y * 3.1)
             # the side walls hang to the ground
-            if abs(v) > 0.42: z = min(z, (0.5 - abs(v)) / 0.08 * 1.3)
+            if v > 0.42: z = min(z, (0.5 - v) / 0.08 * 1.3)          # only the back wall hangs down; the front stands open
+            if v < -0.4: z = max(z, 1.25 - 0.4 * abs(u))
             verts.append((x, y, max(z, 0.02)))
     for j in range(ny - 1):
         for i in range(nx - 1):
@@ -187,7 +190,7 @@ def tent_mesh(name, L, W, seed):
     return verts, faces
 def camp():
     cloth = bpy.data.materials.new('goathair'); cloth.use_nodes = True; nt = cloth.node_tree; b = nt.nodes['Principled BSDF']
-    b.inputs['Base Color'].default_value = (0.05, 0.04, 0.035, 1); b.inputs['Roughness'].default_value = 0.95
+    b.inputs['Base Color'].default_value = (0.045, 0.03, 0.022, 1); b.inputs['Roughness'].default_value = 1.0
     b.inputs['Sheen Weight'].default_value = 0.6
     tc = nt.nodes.new('ShaderNodeTexCoord'); wv = nt.nodes.new('ShaderNodeTexWave'); wv.inputs['Scale'].default_value = 40; wv.bands_direction = 'X'
     nt.links.new(tc.outputs['UV'] if False else tc.outputs['Object'], wv.inputs['Vector'])
@@ -199,7 +202,7 @@ def camp():
         # a stripe of woven red and white along the front, as on real tents
         o.modifiers.new('sub', 'SUBSURF').levels = 1
     # the things inside the first tent: a water skin, a bowl of dates, flat bread, an oil lamp (verse 6)
-    tx, ty = TENTS[0][0]; gz = float(H(tx, ty))
+    tx, ty = GIFTS; gz = float(H(tx, ty))
     leather = mat_principled('leather', (0.28, 0.16, 0.08), 0.6); clay = mat_principled('clay', (0.55, 0.32, 0.18), 0.8)
     date = mat_principled('dates', (0.18, 0.06, 0.02), 0.35); bread = mat_principled('bread', (0.72, 0.52, 0.3), 0.85)
     def ell(name, loc, r, mat, seg=32):
@@ -215,7 +218,7 @@ def camp():
         ell('bread', (tx + 0.6 + i * 0.05, ty + 1.0 - i * 0.04, gz + 0.03 + i * 0.012), (0.22, 0.22, 0.012), bread, 24)
     lamp = ell('lamp', (tx + 1.3, ty + 0.5, gz + 0.06), (0.13, 0.08, 0.05), clay, 24)
     # the hoard (verse 8): a clay jar of gold coins in the second tent, coins spilling on a rug
-    jx, jy = TENTS[1][0]; jz = float(H(jx, jy))
+    jx, jy = HOARD; jz = float(H(jx, jy))
     bpy.ops.mesh.primitive_uv_sphere_add(segments=48, ring_count=24, radius=0.32, location=(jx + 0.4, jy + 0.3, jz + 0.3)); jar = bpy.context.object; jar.name = 'jar'
     jar.scale = (1, 1, 1.15); jar.data.materials.append(clay); bpy.ops.object.shade_smooth()
     jar.modifiers.new('solid', 'SOLIDIFY').thickness = 0.03
@@ -320,6 +323,6 @@ def render_settings(sc):
     e = sc.eevee; e.taa_render_samples = 24; e.use_soft_shadows = True; e.use_bloom = True; e.bloom_intensity = 0.04; e.bloom_threshold = 1.2
     e.use_gtao = True; e.gtao_distance = 1.5; e.use_ssr = True; e.volumetric_tile_size = '4'; e.volumetric_samples = 48; e.volumetric_end = 250
     e.shadow_cascade_size = '4096'; e.use_shadow_high_bitdepth = True
-    sc.view_settings.view_transform = 'Filmic'; sc.view_settings.look = 'Medium High Contrast'
+    sc.view_settings.view_transform = 'Filmic'; sc.view_settings.look = 'High Contrast'
     sc.render.resolution_x = 540; sc.render.resolution_y = 960; sc.render.film_transparent = False
     sc.render.image_settings.file_format = 'PNG'

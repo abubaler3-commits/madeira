@@ -86,7 +86,8 @@ def light(t):
     s = bpy.data.objects['sun']; s.rotation_euler = (math.pi / 2 - el, 0, az + math.pi / 2)
     s.data.energy = 4.5 * min(max((math.degrees(el) + 1.0) / 6.0, 0.0), 1.0) ** 1.5
     s.data.color = (1.0, 0.72 + 0.2 * min(math.degrees(el) / 30.0, 1.0), 0.5 + 0.38 * min(math.degrees(el) / 30.0, 1.0))
-    sc.world.node_tree.nodes['Background'].inputs['Strength'].default_value = 0.25 + 0.1 * min(max(math.degrees(el), 0) / 20.0, 1.0)
+    sc.world.node_tree.nodes['Background'].inputs['Strength'].default_value = 0.22
+    sc.view_settings.exposure = -0.2 - 1.1 * min(max((math.degrees(el) - 2.0) / 18.0, 0.0), 1.0)
 
 # ---- the graves rise and break (verse 9 and its repeat), the wind opens the tents (verse 10)
 def graves(t):
@@ -142,7 +143,7 @@ def shot(t):
         u = t / 6.9; look(o, G(-14 + 4 * u, 40 + 22 * u, 9 - 2 * u), G(0, 150, 2), 30 + 10 * u, 120); return
     if k == 1:   # the herd comes on down the valley; cut on ضبحا to beside the lead horse, its breath and labour
         if t < W[1][1] - 0.05: look(o, G(-2, hy + 26, 1.4), (0.0, hy - 2, float(V.H(0, hy)) + 1.3), 85, 180)
-        else: look(o, G(-4.2, hy + 1.2, 1.7), (-1.6, hy + 0.9, float(V.H(-1.6, hy)) + 1.5), 60, 120)
+        else: look(o, G(-8.5, hy + 3.0, 1.6), (-1.6, hy + 0.6, float(V.H(-1.6, hy)) + 1.5), 45, 150)
         return
     if k == 2:   # over the flint: low on the stones as they pass; cut on قدحا to the hooves striking fire
         if t < W[2][1] - 0.05: look(o, G(4.5, 104.5, 0.35), (0, hy - 1, float(V.H(0, hy)) + 0.9), 24, 260)
@@ -161,7 +162,7 @@ def shot(t):
         else: look(o, G(2.5, 154, 1.2), (-2, hy + 2, float(V.H(0, hy)) + 1.3), 24, 250)
         return
     if k == 6:   # the dust settles on the empty camp; a slow move into the first tent where the gifts lie untouched
-        tx, ty = V.TENTS[0][0]; u = (t - (W[6][0] - LEAD)) / 4.3
+        tx, ty = V.GIFTS; u = (t - (W[6][0] - LEAD)) / 4.3
         if t < W[6][3] - 0.05: look(o, G(tx + 3 - 1.5 * u, ty - 6 + 2.5 * u, 1.5 - 0.4 * u), G(tx - 0.2, ty + 0.8, 0.3), 32, 240)
         else: look(o, G(tx - 0.2 + 0.6 * u, ty - 1.4, 0.7), G(tx - 0.3, ty + 0.9, 0.12), 45, 200)
         return
@@ -171,9 +172,9 @@ def shot(t):
         else: look(o, G(-1.6, 131 + 1.5 * u, 0.3), G(-1.6, 146, 0.0), 40, 120)
         return
     if k == 8:   # into the second tent: the jar of gold, coins spilled on the rug; at لشديد the lens pushes in close
-        jx, jy = V.TENTS[1][0]; u = ease((t - (W[8][3] - 0.1)) / 1.0)
+        jx, jy = V.HOARD; u = ease((t - (W[8][3] - 0.1)) / 1.0)
         if t < W[8][2] - 0.05: look(o, G(jx - 2.5, jy - 4.0, 1.2), G(jx + 0.4, jy + 0.3, 0.4), 35, 260)
-        else: look(o, G(jx + 0.2 - 0.1 * u, jy - 1.9 + 0.9 * u, 0.6 - 0.15 * u), G(jx + 0.4, jy + 0.3, 0.35), 40 + 20 * u, 220)
+        else: look(o, G(jx + 0.1, jy - 2.4 + 0.7 * u, 0.75 - 0.15 * u), G(jx + 0.4, jy + 0.3, 0.35), 32 + 10 * u, 200)
         return
     if k == 9:   # the graveyard at the valley's edge, quiet; at بعثر the earth heaves
         gx, gy = V.GRAVES; u = (t - (W[9][0] - LEAD)) / 6.9
@@ -186,12 +187,12 @@ def shot(t):
     if k == 11:  # the wind in the camp; at الصدور the tents tear away and all that was covered lies open
         look(o, G(-24, 136, 4.5), G(0, 154, 0.8), 26, 240); return
     if k == 12:  # the repeat: down in the open camp, the gold and the gifts lying bare in the sun
-        jx, jy = V.TENTS[1][0]; u = (t - (W[12][0] - LEAD)) / 3.9
+        jx, jy = V.HOARD; u = (t - (W[12][0] - LEAD)) / 3.9
         look(o, G(jx - 3.0 + 1.0 * u, jy - 3.6 + 0.8 * u, 1.6), G(jx + 0.2, jy + 0.2, 0.2), 30, 260); return
     if k == 13:  # one rise over the whole valley: the camp, the trail, the graves, all of it seen
-        u = ease((t - (W[13][0] - LEAD)) / 7.6); look(o, G(-6 - 30 * u, 120 - 40 * u, 3 + 90 * u), G(15, 165, 0), 28 - 6 * u, 200); return
+        u = ease((t - (W[13][0] - LEAD)) / 7.6); look(o, G(-6 - 22 * u, 128 - 22 * u, 3 + 45 * u), G(20, 168, 0), 28 - 4 * u, 250); return
     # outro: high over the valley in the morning
-    u = (t - OUT) / 5.0; look(o, (-40 - 6 * u, 70 - 8 * u, 100 + 10 * u), G(15, 165, 0), 22, 120)
+    u = (t - OUT) / 5.0; look(o, G(-30 - 4 * u, 104 - 6 * u, 50 + 6 * u), G(20, 168, 0), 24, 200)
 
 def update(t):
     k = seg_at(t)
