@@ -192,10 +192,10 @@ def shot(t):
     if k == 13:  # one rise over the whole valley: the camp, the trail, the graves, all of it seen
         u = ease((t - (W[13][0] - LEAD)) / 7.6); gx, gy = V.GIFTS
         # from the gifts lying open in the sun, rise and turn to the opened graves on the rise beyond
-        tx_ = gx - 0.2 + (34 - gx) * u; ty_ = gy + 0.9 + (178 - gy) * u
-        look(o, G(gx - 2.5 - 6 * u, gy - 3.5 - 9 * u, 1.0 + 11 * u), (tx_, ty_, float(V.H(tx_, ty_)) + 0.1), 30 - 4 * u, 120 + 100 * u); return
+        tx_ = gx - 0.2 + (60 - gx) * u; ty_ = gy + 0.9 + (184 - gy) * u
+        look(o, G(gx - 0.2 - 2.6 - 2.7 * u, gy + 0.9 - 1.4 - 1.5 * u, 1.0 + 3.5 * u), (tx_, ty_, float(V.H(tx_, ty_)) + 0.1), 30 - 8 * u, 120 + 580 * u); return
     # outro: high over the valley in the morning
-    u = (t - OUT) / 5.0; gx, gy = V.GIFTS; look(o, G(gx - 8.5 - 1.5 * u, gy - 12.5 - 1.5 * u, 12 + 1.5 * u), (34, 178, float(V.H(34, 178)) + 0.1), 26, 220)
+    u = (t - OUT) / 5.0; gx, gy = V.GIFTS; look(o, G(gx - 0.2 - 5.3 - 0.9 * u, gy + 0.9 - 2.9 - 0.5 * u, 4.5 + 0.4 * u), (60, 184, float(V.H(60, 184)) + 0.1), 22, 700)
 
 def update(t):
     k = seg_at(t)
