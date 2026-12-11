@@ -11,13 +11,19 @@ export const AD3: Record<string, Plate> = { ...AD };
 const P = AD3;
 
 const D3 = AD_HEAD + /* glsl */ `
-float EXPO = 0.42;
+float EXPO = 0.42; float LOOK = 0.0; float SLOMO = 1.0; vec3 KRO = vec3(0.0); vec3 KFW = vec3(0.0, 0.0, 1.0); float KFOV = 1.0;
 void doc(vec3 sun, float k) {
   setNoon(); CLD = 0.85; SKYS = 1.0; NIGHT = 0.0; MOONR = 0.0; STUDIO = 0.0;
   HORC = vec3(0.84, 0.87, 0.9) * 1.1; MIDC = vec3(0.48, 0.64, 0.9); ZENC = vec3(0.12, 0.28, 0.64);
   FOGC = vec3(0.7, 0.78, 0.9); FOGS = vec3(1.0, 0.94, 0.84);
   SUNL = normalize(sun); SUNC = vec3(1.0, 0.95, 0.86) * 2.0 * k; SKYC = vec3(0.42, 0.56, 0.82) * 0.55;
   SANDA = vec3(0.8, 0.56, 0.34); HAZE = 0.0008; DUSTAMB = 0.45; SHR = 0.0; DUSTK = 0.0; DT0 = 0.5; DT1 = 60.0;
+  if (LOOK > 0.5) { // golden hour: a low warm sun, a deeper sky, long shadows
+    SUNL = normalize(vec3(SUNL.x, min(SUNL.y, 0.3), SUNL.z)); SUNC = vec3(1.0, 0.74, 0.46) * 2.4 * k;
+    HORC = vec3(1.0, 0.8, 0.58) * 1.1; MIDC = vec3(0.42, 0.52, 0.66); ZENC = vec3(0.07, 0.17, 0.38);
+    SKYC = vec3(0.38, 0.46, 0.66) * 0.5; FOGC = vec3(0.75, 0.68, 0.6); FOGS = vec3(1.0, 0.8, 0.56);
+    SANDA = vec3(0.86, 0.54, 0.3); CLD = 0.55; DUSTAMB = 0.6;
+  }
 }
 vec3 aimAt(vec3 ro, vec3 tg, float fov, float py) {
   vec3 d = normalize(tg - ro), r = normalize(cross(vec3(0.0, 1.0, 0.0), d)), u = cross(d, r);
@@ -37,14 +43,23 @@ vec3 hoofKick(vec2 p, int n, float rate, vec3 ro, vec3 fw, float fov, vec3 bias,
   return acc;
 }
 // documentary grade: natural colour, gentle exposure, a soft roll-off in the highlights
-vec3 docGrade(vec3 c) {
+vec3 docGrade(vec2 p, vec3 c) {
+  if (LOOK > 0.5) { // concept 4, the high-end commercial: anamorphic sun flare, rich contrast, vignette, grain
+    float dsn; vec2 sn = projP(KRO + SUNL * 1e4, KRO, KFW, KFOV, dsn);
+    if (dsn > 0.0) c += flareA(p, sn, 0.5, vec3(1.0, 0.72, 0.42));
+    c = adGrade(c * EXPO * 1.08);
+    float l = dot(c, vec3(0.3, 0.59, 0.11));
+    c = mix(vec3(l), c, 1.12) * mix(0.82, 1.06, ss(0.02, 0.5, l));
+    c *= 1.0 - 0.38 * ss(0.55, 1.25, length(p / vec2(540.0, 960.0)));
+    return c + (h21(p + fract(T * 7.3) * 97.0) - 0.5) * 0.012;
+  }
   c *= EXPO;
   float l = dot(c, vec3(0.3, 0.59, 0.11));
   c = mix(vec3(l), c, 1.08);
   return c;
 }
 `;
-const CAM = /* glsl */ `if (SETUP) { CRO = ro; CFW = fw; CFOV = fov; return vec3(0.0); }`;
+const CAM = /* glsl */ `KRO = ro; KFW = fw; KFOV = fov; if (SETUP) { CRO = ro; CFW = fw; CFOV = fov; return vec3(0.0); }`;
 
 // intro — a high drone in morning light over an endless sea of dunes, cloud shadows drifting across them
 P.intro = { note: 'doc: high drone over a sea of dunes in the morning, cloud shadows drifting', glsl: D3 + /* glsl */ `
@@ -53,7 +68,7 @@ vec3 shade(vec2 p) {
   float fov = 0.85; vec3 ro = vec3(9.0 * L, 70.0 - 2.5 * L, 6.0 * L);
   vec3 fw = normalize(vec3(0.15, -0.5, 1.0));
   ${CAM}
-  return docGrade(world(ro, camRay(p, fw, 0.0, fov), p));
+  return docGrade(p, world(ro, camRay(p, fw, 0.0, fov), p));
 }` };
 
 // basmala — a slow glide low along a dune crest, its knife edge catching the sun, the sky open above
@@ -63,7 +78,7 @@ vec3 shade(vec2 p) {
   float fov = 0.7; vec3 ro = vec3(3.0 * L, 0.0, 40.0 + 1.5 * L); ro.y = sandH(ro.xz) + 3.0;
   vec3 fw = normalize(vec3(1.0, 0.02, 0.35));
   ${CAM}
-  return docGrade(world(ro, camRay(p, fw, 0.0, fov), p));
+  return docGrade(p, world(ro, camRay(p, fw, 0.0, fov), p));
 }` };
 
 // 1 — والعاديات ضبحا: «يقسم تعالى بالخيل إذا أجريت في سبيله فمضت وضبّحت، وهو الصوت الذي يسمع من الفرس حين تعدو».
@@ -73,7 +88,7 @@ P.s1 = { note: 'doc: long-lens head-on, three horses galloping out of the heat h
 vec3 shade(vec2 p) {
   float tc = WS[1] - 0.05;
   doc(vec3(0.35, 0.8, -0.5), 1.0);
-  float rate = 1.6, v = rate * HSPD, hx = -v * T;
+  float rate = 1.6 * SLOMO, v = rate * HSPD, hx = -v * T;
   NH = 3; DUSTK = 1.0; DUSTH = 0.7;
   hAt(0, vec2(hx, 0.0), T * rate, 3.1416); hAt(1, vec2(hx + 3.5, 2.2), T * rate + 0.37, 3.1416); hAt(2, vec2(hx + 5.2, -2.3), T * rate + 0.71, 3.1416);
   vec3 ro, fw; float fov; vec3 col;
@@ -94,7 +109,7 @@ vec3 shade(vec2 p) {
     col += hoofKick(p, 3, rate, ro, fw, fov, vec3(0.9, 0.2, 0.0), 2.5, 0.0) * 0.6;
   }
   col += cutPop(L, tc) * 0.5;
-  return docGrade(col);
+  return docGrade(p, col);
 }` };
 
 // 2 — فالموريات قدحا: «يعني اصطكاك نعالها للصخر فتقدح منه النار». A plain of broken flint, no sand. Shot A: the lens on
@@ -105,7 +120,7 @@ vec3 shade(vec2 p) {
   float tc = WS[1] - 0.06;
   doc(vec3(-0.3, 0.75, 0.55), 1.0);
   GROUNDM = 1; ROCKX = -1e5; RKD = 0.15;
-  float rate = 1.5, v = rate * HSPD, hx = v * T;
+  float rate = 1.5 * SLOMO, v = rate * HSPD, hx = v * T;
   NH = 2;
   hAt(0, vec2(hx, 5.5), T * rate, 0.0); hAt(1, vec2(hx - 4.0, 8.0), T * rate + 0.41, 0.0);
   vec3 ro, fw; float fov; vec3 col;
@@ -124,7 +139,7 @@ vec3 shade(vec2 p) {
     col += hoofKick(p, 1, rate, ro, fw, fov, vec3(-0.6, 0.1, -0.5), 3.2, 1.0);
   }
   col += cutPop(L, tc) * 0.5;
-  return docGrade(col);
+  return docGrade(p, col);
 }` };
 
 // 3 — فالمغيرات صبحا: «يعني الإغارة وقت الصباح». The morning: a low sun and long shadows. Shot A: a drone sinking over the
@@ -135,7 +150,7 @@ vec3 shade(vec2 p) {
   float tc = WS[1] - 0.05;
   doc(vec3(0.85, 0.22, 0.35), 1.0); SUNC = vec3(1.0, 0.86, 0.68) * 2.2; HORC = vec3(0.95, 0.9, 0.84) * 1.1;
   DUNEK = 7.0;
-  float rate = 1.6, v = rate * HSPD, hx = v * T;
+  float rate = 1.6 * SLOMO, v = rate * HSPD, hx = v * T;
   NH = 4; DUSTK = 0.7; DUSTH = 0.6;
   for (int i = 0; i < 4; i++) { float fi = float(i); hAt(i, vec2(hx - fi * 3.4, 10.0 + 1.1 * sin(fi * 2.3)), T * rate + fi * 0.27, 0.0); }
   vec3 ro, fw; float fov; vec3 col;
@@ -153,7 +168,7 @@ vec3 shade(vec2 p) {
   col = world(ro, camRay(p, fw, 0.0, fov), p);
   col += hoofKick(p, 4, rate, ro, fw, fov, vec3(-0.9, 0.2, 0.0), 2.5, 0.0) * 0.6;
   col += cutPop(L, tc) * 0.5;
-  return docGrade(col);
+  return docGrade(p, col);
 }` };
 
 // 4 — فأثرن به نقعا: «هو الغبار، فأثرن بذلك المكان غباراً في مكان معترك الخيول». Shot A: high and wide, a herd crossing
@@ -163,7 +178,7 @@ P.s4 = { note: 'doc: high and wide, a herd crossing a pale pan trailing a long w
 vec3 shade(vec2 p) {
   float tc = WS[2] - 0.05;
   doc(vec3(0.5, 0.7, -0.45), 1.0);
-  float rate = 1.7, v = rate * HSPD, hx = v * T;
+  float rate = 1.7 * SLOMO, v = rate * HSPD, hx = v * T;
   NH = 5; DUSTK = 2.4; DUSTH = 1.4;
   for (int i = 0; i < 5; i++) { float fi = float(i);
     vec2 o = i == 0 ? vec2(0.0, 0.0) : i == 1 ? vec2(-2.8, 2.0) : i == 2 ? vec2(-3.5, -1.8) : i == 3 ? vec2(-6.2, 0.6) : vec2(-1.2, -3.6);
@@ -183,7 +198,7 @@ vec3 shade(vec2 p) {
   col = world(ro, camRay(p, fw, 0.0, fov), p);
   col += hoofKick(p, 5, rate, ro, fw, fov, vec3(-0.9, 0.2, 0.0), 2.5, 0.0) * 0.5;
   col += cutPop(L, tc) * 0.5;
-  return docGrade(col);
+  return docGrade(p, col);
 }` };
 
 // 5 — فوسطن به جمعا: «أي توسطن ذلك المكان كلهن جمع». A wide round basin among the dunes. Shot A: a drone orbiting high,
@@ -194,7 +209,7 @@ vec3 shade(vec2 p) {
   float tc = WS[2] - 0.05;
   doc(vec3(0.4, 0.8, 0.35), 1.0);
   BOWLK = 7.0; BOWLC = vec2(0.0);
-  float rate = 1.6, v = rate * HSPD;
+  float rate = 1.6 * SLOMO, v = rate * HSPD;
   NH = 5; DUSTK = 0.6; DUSTH = 0.7;
   vec3 ro, fw; float fov; vec3 col;
   if (L < tc) {
@@ -219,7 +234,7 @@ vec3 shade(vec2 p) {
   col = world(ro, camRay(p, fw, 0.0, fov), p);
   col += hoofKick(p, 5, rate, ro, fw, fov, vec3(0.0, 0.3, 0.0), 2.5, 0.0) * 0.5;
   col += cutPop(L, tc) * 0.5;
-  return docGrade(col);
+  return docGrade(p, col);
 }` };
 
 // 6 — إن الإنسان لربه لكنود: «إنه بنعم ربه لكفور جحود» — «قال الحسن: هو الذي يعد المصائب وينسى نعم ربه». Shot A, the
@@ -249,7 +264,7 @@ vec3 shade(vec2 p) {
     col = mix(col, vec3(0.85, 0.66, 0.46) * 1.6, drift * low * ss(0.45, 0.8, s) * 0.7);
   }
   col += cutPop(L, tc) * 0.5;
-  return docGrade(col);
+  return docGrade(p, col);
 }` };
 
 // 7 — وإنه على ذلك لشهيد: «وإن الله على ذلك لشهيد». Nothing passes unrecorded: Shot A, a drone looking down follows a
@@ -272,7 +287,7 @@ vec3 shade(vec2 p) {
   ${CAM}
   col = world(ro, camRay(p, fw, 0.0, fov), p);
   col += cutPop(L, tc) * 0.5;
-  return docGrade(col);
+  return docGrade(p, col);
 }` };
 
 // 8 — وإنه لحب الخير لشديد: «أي وإنه لحب الخير وهو المال لشديد». Shot A: low over the sand, the wind blows it off
@@ -324,7 +339,7 @@ vec3 shade(vec2 p) {
     }
   }
   col += cutPop(L, tc) * 0.5;
-  return docGrade(col);
+  return docGrade(p, col);
 }` };
 
 // 9 — أفلا يعلم إذا بعثر ما في القبور: «أي أُخرج ما فيها من الأموات». Shot A: a quiet field of low graves on cracked
@@ -349,7 +364,7 @@ vec3 shade(vec2 p) {
   ${CAM}
   col = world(ro, camRay(p, fw, 0.0, fov), p);
   col += cutPop(L, tc) * 0.5;
-  return docGrade(col);
+  return docGrade(p, col);
 }` };
 
 // 10 — the repeat of verse 9, «بعثر ما في القبور»: Shot A: a long lens across a wide grave field, a whirlwind of dust
@@ -394,7 +409,7 @@ vec3 shade(vec2 p) {
       t += dt; }
     col = col * tr + acc; }
   col += cutPop(L, tc) * 0.5;
-  return docGrade(col);
+  return docGrade(p, col);
 }` };
 
 // 11 — وحصل ما في الصدور: «يعني أبرز وأظهر ما كانوا يسرون في نفوسهم». Shot A: high above, the wind peels the sand back
@@ -420,7 +435,7 @@ vec3 shade(vec2 p) {
   if (drift > 0.0) { float s = vfbm(vec2(p.x * 0.004 - T * 2.2, p.y * 0.025), 4);
     col = mix(col, vec3(0.86, 0.68, 0.48) * 1.5, ss(200.0, -200.0, p.y) * ss(0.5, 0.82, s) * 0.45); }
   col += cutPop(L, tc) * 0.5;
-  return docGrade(col);
+  return docGrade(p, col);
 }` };
 
 // 12 — the repeat of verse 10, «ما كانوا يسرون في نفوسهم»: Shot A: a plain rounded desert stone in the sand, lit by the
@@ -477,7 +492,7 @@ vec3 shade(vec2 p) {
     }
   }
   col += cutPop(L, tc) * 0.5;
-  return docGrade(col);
+  return docGrade(p, col);
 }` };
 
 // 13 — إن ربهم بهم يومئذ لخبير: «أي لعالم بجميع ما كانوا يصنعون ويعملون، ومجازيهم عليه أوفر الجزاء، ولا يظلم مثقال
@@ -505,7 +520,7 @@ vec3 shade(vec2 p) {
   if (tS > 0.0 && tS < 3.0) { vec3 x = ro + rd * tS; vec2 g = floor(x.xz * 900.0);
     col += SUNC * 1.5 * step(0.985, h21(g)) * (0.5 + 0.5 * sin(T * 3.0 + h21(g + 1.0) * 30.0)) * ss(3.0, 0.4, tS); }
   col += cutPop(L, tc) * 0.5;
-  return docGrade(col);
+  return docGrade(p, col);
 }` };
 
 // outro — the afternoon: the drone climbs and drifts away over the dunes as the brand comes up
@@ -515,5 +530,13 @@ vec3 shade(vec2 p) {
   float fov = 0.8; vec3 ro = vec3(-4.0 * L, 30.0 + 6.0 * L, -3.0 * L);
   vec3 fw = normalize(vec3(-0.6, -0.45, -0.5));
   ${CAM}
-  return docGrade(world(ro, camRay(p, fw, 0.0, fov), p)) * 0.8;
+  return docGrade(p, world(ro, camRay(p, fw, 0.0, fov), p)) * 0.8;
 }` };
+
+// concept 4 — "the high-end commercial": the same shots in the same order as concept 3, given a commercial film look:
+// golden-hour light, slow motion on the horses, an anamorphic sun flare, a rich contrast grade, vignette and grain.
+export const AD4: Record<string, Plate> = { ...AD };
+for (const k of Object.keys(AD3)) {
+  const pl = AD3[k]!;
+  if (pl.glsl.includes('float LOOK = 0.0;')) AD4[k] = { ...pl, note: 'commercial: ' + pl.note, glsl: pl.glsl.replace('float LOOK = 0.0;', 'float LOOK = 1.0;').replace('float SLOMO = 1.0;', 'float SLOMO = 0.55;') };
+}

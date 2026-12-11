@@ -12,7 +12,7 @@ import { PI } from './plates-infitar';
 import { CINE } from './plates-cine';
 import { AD } from './plates-adiyat';
 import { AD2 } from './plates-adiyat2';
-import { AD3 } from './plates-adiyat3';
+import { AD3, AD4 } from './plates-adiyat3';
 const CONCEPT = new URLSearchParams(location.search).get('concept') ?? '1';
 import { loadHorse, horseVS, HORSE_FS, shadowVS, SHADOW_FS, type HorseData } from './horse-mesh';
 
@@ -71,7 +71,7 @@ export default class Reel extends Scene {
     return m;
   }
 
-  plates(): Record<string, Plate> { return META.id === 'adiyat' ? (CONCEPT === '2' ? AD2 : CONCEPT === '3' ? AD3 : AD) : META.id === 'infitar' ? { ...PI, ...CINE } : PLATES; }
+  plates(): Record<string, Plate> { return META.id === 'adiyat' ? (CONCEPT === '2' ? AD2 : CONCEPT === '3' ? AD3 : CONCEPT === '4' ? AD4 : AD) : META.id === 'infitar' ? { ...PI, ...CINE } : PLATES; }
 
   pass(id: string): FSPass {
     let p = this.passes.get(id);
