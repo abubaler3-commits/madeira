@@ -10,7 +10,7 @@ import { LIGHT_GLSL, MESH_PLATE_GLSL } from './horse-mesh';
 export const AD: Record<string, Plate> = {};
 const P = AD;
 
-const AD_HEAD = CINE_HEAD + /* glsl */ `
+export const AD_HEAD = CINE_HEAD + /* glsl */ `
 float capR(vec2 p, vec2 a, vec2 b, float ra, float rb) { vec2 pa = p - a, ba = b - a; float h = clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0); return length(pa - ba * h) - mix(ra, rb, h); }
 float ell(vec2 p, vec2 c, vec2 r) { return (length((p - c) / r) - 1.0) * min(r.x, r.y); }
 float segDist(vec2 p, vec2 a, vec2 b) { vec2 pa = p - a, ba = b - a; float h = clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0); return length(pa - ba * h); }
@@ -297,6 +297,8 @@ float gOpen(vec2 c) { float o = GOPEN * (0.55 + 0.45 * fract(sin(dot(c, vec2(41.
 float gSlit(vec2 xz) { vec2 c = gCell(xz); vec2 q = xz - gCtr(c); float op = gOpen(c); return op <= 0.0 ? 0.0 : ss(0.06 + 0.28 * op, 0.02, abs(q.x + 0.04 * sin(q.y * 7.0 + c.x))) * ss(0.95, 0.75, abs(q.y)) * min(op * 3.0, 1.0); }
 float TRK = 0.0; float TRKX = 1e5; float RKD = 0.0; float CRK = 0.0; float ERUPT = 0.0; float REVEAL = -1e5; float LAG = 0.0;
 float NIGHT = 0.0; float MOONR = 0.03; vec3 HORC = vec3(1.0, 0.66, 0.38) * 0.9; vec3 MIDC = vec3(0.32, 0.38, 0.55); vec3 ZENC = vec3(0.1, 0.13, 0.25); vec3 FOGC = vec3(0.5, 0.42, 0.38); vec3 FOGS = vec3(1.0, 0.7, 0.42) * 0.9;
+// studio mode (concept 2): a black infinity cyclorama, a dark satin floor, one key light
+float STUDIO = 0.0; vec3 CYCD = vec3(0.0, 0.25, 1.0); vec3 CYCC = vec3(0.35, 0.25, 0.15); vec2 POOL = vec2(0.0); float POOLR = 3.0; vec3 POOLC = vec3(0.0);
 float ROCKX = -1e5; int GROUNDM = 0; float DUNEK = 0.0; float LODT = 0.0; float SHR = 40.0; vec3 FLASHP = vec3(0.0); float FLASHI = 0.0;
 ${LIGHT_GLSL}
 ${MESH_PLATE_GLSL}
@@ -365,6 +367,7 @@ float star8(vec2 q) {
 }
 float revealK(vec2 xz) { return ss(REVEAL, REVEAL - 0.9, xz.x + 0.6 * vn(xz * 1.3) + 0.25 * vn(xz * 5.0)); }
 float sandH(vec2 xz) {
+  if (GROUNDM == 5) return 0.0;
   if (GROUNDM == 2) { // a cracked clay plain; ERUPT opens the cracks and heaves the plates
     vec3 v = vorI(xz * 0.55); float edge = v.y - v.x;
     float open = ss(0.025 + 0.25 * ERUPT, 0.0, edge) * min(ERUPT * 3.0, 1.0);
@@ -495,6 +498,10 @@ vec3 shadeMesh(vec3 x, vec3 n, vec3 alb, vec3 rd) {
   if (FLASHI > 0.0) { vec3 fl = FLASHP - x; float fd = length(fl); c += (alb + 0.03) * vec3(1.0, 0.5, 0.18) * FLASHI * max(dot(n, fl / fd), 0.0) / (1.0 + fd * fd * 6.0); }
   return c;
 }
+vec3 studioBG(vec3 rd) {
+  vec3 c = vec3(0.006, 0.0065, 0.008) + vec3(0.01, 0.009, 0.008) * ss(-0.1, 0.4, rd.y);
+  return c + CYCC * pow(max(dot(rd, normalize(CYCD)), 0.0), 7.0) + CYCC * 0.07 * pow(max(dot(rd, normalize(CYCD)), 0.0), 1.5);
+}
 vec3 world(vec3 ro, vec3 rd, vec2 p) {
   float tH = 1e9; int hi = -1; vec3 lq, lrd, bq, brd;
   vec3 gA, gN; float gT = 0.0, gC = 0.0;
@@ -529,18 +536,22 @@ vec3 world(vec3 ro, vec3 rd, vec2 p) {
     if (GROUNDM == 2) { vec3 v = vorI(x.xz * 0.55); float e = v.y - v.x; alb = mix(vec3(0.42, 0.37, 0.32), vec3(0.55, 0.48, 0.4), vn(x.xz * 3.0)) * grain; alb *= mix(mix(1.0, 0.25, CRKV), 1.0, ss(0.0, 0.03 + 0.2 * ERUPT, e)); }
     float crk = 0.0; if (GROUNDM == 2 && CRK > 0.0) { vec3 v = vorI(x.xz * 0.55); float e = v.y - v.x; crk = CRK * exp(-e * e / (0.0004 + 0.02 * ERUPT)) * (0.6 + 0.4 * vn(x.xz * 2.0 + T)); }
     if (GROUNDM == 3) { float u = revealK(x.xz); alb = mix(alb, vec3(0.3, 0.27, 0.25) * grain, u); }
+    if (STUDIO > 0.5) alb = vec3(0.02, 0.019, 0.018) * (0.92 + 0.16 * vn(x.xz * 9.0));
     float dif = max(dot(n, SUNL), 0.0);
     float sh = GBON > 0.5 ? meshShadow(x + n * 0.02) : (tS < SHR ? horseShadow(x + n * 0.02) : 1.0);
     col = alb * (SUNC * dif * sh * 1.2 + SKYC * (0.35 + 0.25 * n.y));
     col += vec3(1.0, 0.78, 0.45) * crk * 4.0;
+    if (STUDIO > 0.5) { vec2 dq = x.xz - POOL; col += POOLC * exp(-dot(dq, dq) / (POOLR * POOLR)) * sh * 0.5;
+      col += SUNC * 0.35 * pow(max(dot(reflect(rd, n), SUNL), 0.0), 40.0) * sh + studioBG(reflect(rd, n)) * 0.25; }
     if (GRV > 0.0) { float sl = gSlit(x.xz); col = mix(col, vec3(1.0, 0.82, 0.55) * 3.0 * SLITK, sl * ss(0.0, -0.2, x.y)); }
     if (GROUNDM == 3) { float u = revealK(x.xz), l = star8(x.xz * 0.9); col += vec3(1.0, 0.78, 0.45) * (u * (exp(-l * l / 0.00025) * 3.0 + exp(-l / 0.05) * 0.35) + (1.0 - u) * step(-1e4, REVEAL) * ss(REVEAL - 2.0, REVEAL, x.x) * exp(-l * l / 0.0008) * 0.25); }
     if (GROUNDM == 1) col += SUNC * 0.6 * rk * pow(max(dot(reflect(rd, n), SUNL), 0.0), 24.0) * sh;
     if (FLASHI > 0.0) { vec3 fl = FLASHP - x; float fd = length(fl); col += (alb + 0.15) * vec3(1.0, 0.5, 0.18) * FLASHI * max(dot(n, fl / fd), 0.0) / (1.0 + fd * fd * 6.0); }
     float glint = step(0.9993, h21(floor(x.xz * 600.0) + floor(T * 8.0))) * pow(max(dot(reflect(rd, n), SUNL), 0.0), 8.0);
+    glint *= 1.0 - STUDIO;
     col += SUNC * glint * 1.2 * (1.0 - 0.75 * NIGHT) * sh * ss(12.0, 1.0, tS);
     tEnd = tS;
-  } else { col = skyCol(rd); tEnd = 400.0; }
+  } else { col = STUDIO > 0.5 ? studioBG(rd) : skyCol(rd); tEnd = 400.0; }
   if (gb && (tS < 0.0 || gT < tS + 0.05)) {
     vec3 hc = shadeMesh(ro + rd * gT, gN, gA, rd);
     col = mix(col, hc, clamp(gC, 0.0, 1.0)); if (gC > 0.5) tEnd = gT;

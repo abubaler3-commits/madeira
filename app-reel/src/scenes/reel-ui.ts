@@ -215,6 +215,32 @@ function brand(x: CanvasRenderingContext2D, t: number, a: number, outro: boolean
   if ('letterSpacing' in x) (x as any).letterSpacing = '0px';
 }
 
+
+// concept 2 (al-ʿĀdiyāt studio ad): a kinetic headline under the header, a verbatim phrase of the tafsir that names what
+// the picture shows; it resolves from a blur at the key word and holds (word index k of the segment)
+const CONCEPT2 = new URLSearchParams(location.search).get('concept') === '2';
+const TAGS: Record<number, [string, number]> = {
+  1: ['الصوت الذي يسمع من الفرس حين تعدو', 1], 2: ['تقدح منه النار', 1], 3: ['الإغارة وقت الصباح', 1],
+  4: ['غباراً في مكان معترك الخيول', 2], 5: ['توسطن ذلك المكان كلهن جمع', 2], 6: ['يعد المصائب وينسى نعم ربه', 3],
+  7: ['وإن الله على ذلك لشهيد', 3], 8: ['الخير وهو المال', 2], 9: ['أخرج ما فيها من الأموات', 3], 10: ['بعثر ما في القبور', 3],
+};
+function tagLine(x: CanvasRenderingContext2D, s: Seg, t: number, end: number) {
+  const tg = TAGS[s.n]; if (!CONCEPT2 || META.id !== 'adiyat' || !tg) return;
+  const t0 = (s.words[tg[1]] ?? s.words[0]!).start - 0.15;
+  const a = st(t0, t0 + 0.45, t) * (1 - st(end - 0.2, end, t)); if (a <= 0) return;
+  const e = ease.outCubic(st(t0, t0 + 0.6, t));
+  glow(x, W / 2, 345, 600, 110, a);
+  x.save(); x.direction = 'rtl'; x.textAlign = 'center'; x.textBaseline = 'alphabetic';
+  let fs = 60; x.font = `${fs}px "AmiriBold"`; while (x.measureText(tg[0]).width > 880 && fs > 40) { fs -= 2; x.font = `${fs}px "AmiriBold"`; }
+  const y = 360;
+  x.filter = `blur(${((1 - e) * 14).toFixed(2)}px)`;
+  x.shadowColor = 'rgba(0,0,0,0.85)'; x.shadowBlur = 30;
+  x.fillStyle = c(GOLD, 0.96 * a); x.fillText(tg[0], W / 2, y + (1 - e) * 18);
+  x.filter = 'none'; x.shadowBlur = 0;
+  const hw = (x.measureText(tg[0]).width / 2) * e;
+  x.fillStyle = c(GOLD, 0.6 * a); x.fillRect(W / 2 - hw, y + 26, hw * 2, 2);
+  x.restore();
+}
 export function drawUI(x: CanvasRenderingContext2D, S: Seg[], t: number, endT: number) {
   x.save(); x.setTransform(1, 0, 0, 1, 0, 0);
   const k = segAt(S, t);
@@ -226,6 +252,7 @@ export function drawUI(x: CanvasRenderingContext2D, S: Seg[], t: number, endT: n
   if (k >= 0 && t < OUT + 0.6) {
     const s = S[k]!; const end = k + 1 < S.length ? S[k + 1]!.T - LEAD : OUT;
     header(x, s, t, (t < OUT ? 1 : 0));
+    if (k > 0 && t < OUT) tagLine(x, s, t, end);
     const vis = st(s.T - 0.3, s.T - 0.1, t) * (t < OUT ? 1 : 0);
     const vy = LANG === 'da' ? (s.nRows > 1 ? 1000 : 1060) : (s.nRows > 1 ? 1070 : 1130);
     if (vis > 0.003) verse(x, s, t, vy, vis);
