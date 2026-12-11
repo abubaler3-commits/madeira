@@ -58,7 +58,7 @@ export const LEAD = 0.22; // the plate (and its text) cut this long before the f
 export function segAt(S: Seg[], t: number) { let k = -1; for (const s of S) if (t >= (s.n ? s.T - LEAD : s.T - 0.45) - 0.0001) k = s.n; return k; }
 
 // concept 3 (al-ʿĀdiyāt desert documentary, daylight): warm white and sand instead of gold, no rules or boxes
-const CONCEPT3 = ['3', '4'].includes(new URLSearchParams(location.search).get('concept') ?? '');
+const CONCEPT3 = ['3', '4', '5'].includes(new URLSearchParams(location.search).get('concept') ?? '');
 const GOLD = CONCEPT3 ? [255, 214, 158] : [243, 198, 107], BONE = [255, 252, 246], DIM = [246, 240, 228];
 const SAND = [236, 196, 146];
 const c = (rgb: number[], a: number) => `rgba(${rgb[0]},${rgb[1]},${rgb[2]},${Math.max(0, Math.min(1, a))})`;
