@@ -87,7 +87,7 @@ def light(t):
     s.data.energy = 4.5 * min(max((math.degrees(el) + 1.0) / 6.0, 0.0), 1.0) ** 1.5
     s.data.color = (1.0, 0.72 + 0.2 * min(math.degrees(el) / 30.0, 1.0), 0.5 + 0.38 * min(math.degrees(el) / 30.0, 1.0))
     sc.world.node_tree.nodes['Background'].inputs['Strength'].default_value = 0.22
-    sc.view_settings.exposure = -0.2 - 1.1 * min(max((math.degrees(el) - 2.0) / 18.0, 0.0), 1.0)
+    sc.view_settings.exposure = -0.2 - 1.1 * min(max((math.degrees(el) - 2.0) / 18.0, 0.0), 1.0) - 0.45 * min(max((t - 44.0) / 6.0, 0.0), 1.0)
 
 # ---- the graves rise and break (verse 9 and its repeat), the wind opens the tents (verse 10)
 def graves(t):
@@ -108,9 +108,9 @@ def graves(t):
                 p = Vector((x, y, z + 0.2)) + v * burst + Vector((0, 0, -4.9 * burst * burst))
                 if p.z < z - 0.1: continue
                 sz = 0.04 + 0.06 * rng.random(); b = len(verts)
-                for dx, dy, dz in ((-1, -1, -1), (1, -1, -1), (1, 1, -1), (-1, 1, -1), (-1, -1, 1), (1, -1, 1), (1, 1, 1), (-1, 1, 1)):
-                    verts.append(p + Vector((dx, dy, dz)) * sz * (0.8 + 0.4 * rng.random()))
-                faces += [(b, b + 1, b + 2, b + 3), (b + 4, b + 7, b + 6, b + 5), (b, b + 4, b + 5, b + 1), (b + 1, b + 5, b + 6, b + 2), (b + 2, b + 6, b + 7, b + 3), (b + 3, b + 7, b + 4, b)]
+                for dx, dy, dz in ((1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0), (0, 0, 0.7), (0, 0, -0.7)):
+                    verts.append(p + Vector((dx + 0.3 * rng.normal(), dy + 0.3 * rng.normal(), dz + 0.2 * rng.normal())) * sz * 1.3)
+                faces += [(b, b + 2, b + 4), (b + 2, b + 1, b + 4), (b + 1, b + 3, b + 4), (b + 3, b, b + 4), (b + 2, b, b + 5), (b + 1, b + 2, b + 5), (b + 3, b + 1, b + 5), (b, b + 3, b + 5)]
     me.from_pydata([tuple(v) for v in verts], [], faces); me.update()
 def tents(t):
     # the wind: from 42.1 the cloth billows; at الصدور (43.97) the tents tear up from their windward edge and lift away
@@ -190,9 +190,12 @@ def shot(t):
         jx, jy = V.HOARD; u = (t - (W[12][0] - LEAD)) / 3.9
         look(o, G(jx - 3.0 + 1.0 * u, jy - 3.6 + 0.8 * u, 1.6), G(jx + 0.2, jy + 0.2, 0.2), 30, 260); return
     if k == 13:  # one rise over the whole valley: the camp, the trail, the graves, all of it seen
-        u = ease((t - (W[13][0] - LEAD)) / 7.6); look(o, G(-6 - 22 * u, 128 - 22 * u, 3 + 45 * u), G(20, 168, 0), 28 - 4 * u, 250); return
+        u = ease((t - (W[13][0] - LEAD)) / 7.6); gx, gy = V.GIFTS
+        # from the gifts lying open in the sun, rise and turn to the opened graves on the rise beyond
+        tx_ = gx - 0.2 + (34 - gx) * u; ty_ = gy + 0.9 + (178 - gy) * u
+        look(o, G(gx - 2.5 - 6 * u, gy - 3.5 - 9 * u, 1.0 + 11 * u), (tx_, ty_, float(V.H(tx_, ty_)) + 0.1), 30 - 4 * u, 120 + 100 * u); return
     # outro: high over the valley in the morning
-    u = (t - OUT) / 5.0; look(o, G(-30 - 4 * u, 104 - 6 * u, 50 + 6 * u), G(20, 168, 0), 24, 200)
+    u = (t - OUT) / 5.0; gx, gy = V.GIFTS; look(o, G(gx - 8.5 - 1.5 * u, gy - 12.5 - 1.5 * u, 12 + 1.5 * u), (34, 178, float(V.H(34, 178)) + 0.1), 26, 220)
 
 def update(t):
     k = seg_at(t)

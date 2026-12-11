@@ -47,6 +47,30 @@ def mat_principled(name, col, rough=0.8, metal=0.0, emis=None, es=0.0):
     b.inputs['Base Color'].default_value = (*col, 1); b.inputs['Roughness'].default_value = rough; b.inputs['Metallic'].default_value = metal
     if emis: b.inputs['Emission Color'].default_value = (*emis, 1); b.inputs['Emission Strength'].default_value = es
     return m
+def mat_rough(name, c0, c1, rough=0.85, scale=18.0, bump=0.35):
+    m = mat_principled(name, c0, rough); nt = m.node_tree; N = nt.nodes; b = N['Principled BSDF']
+    tc = N.new('ShaderNodeTexCoord'); nz = N.new('ShaderNodeTexNoise'); nz.inputs['Scale'].default_value = scale; nz.inputs['Detail'].default_value = 8.0
+    nt.links.new(tc.outputs['Object'], nz.inputs['Vector'])
+    rp = N.new('ShaderNodeValToRGB'); rp.color_ramp.elements[0].color = (*c0, 1); rp.color_ramp.elements[1].color = (*c1, 1)
+    nt.links.new(nz.outputs['Fac'], rp.inputs['Fac']); nt.links.new(rp.outputs['Color'], b.inputs['Base Color'])
+    bp = N.new('ShaderNodeBump'); bp.inputs['Strength'].default_value = bump; bp.inputs['Distance'].default_value = 0.02
+    nt.links.new(nz.outputs['Fac'], bp.inputs['Height']); nt.links.new(bp.outputs['Normal'], b.inputs['Normal'])
+    return m
+def lathe(name, prof, mat, loc, seg=64):
+    # a surface of revolution from (radius, height) pairs, bottom to top: thrown pottery
+    verts = []; faces = []; n = len(prof)
+    for j, (r, z) in enumerate(prof):
+        for i in range(seg):
+            a = i / seg * 2 * math.pi; w = 1.0 + 0.012 * math.sin(3 * a + j)
+            verts.append((r * w * math.cos(a), r * w * math.sin(a), z))
+    for j in range(n - 1):
+        for i in range(seg):
+            a = j * seg + i; b = j * seg + (i + 1) % seg; faces.append((a, b, b + seg, a + seg))
+    verts.append((0, 0, prof[0][1])); c = len(verts) - 1
+    for i in range(seg): faces.append((c, (i + 1) % seg, i))
+    o = mesh_obj(name, verts, faces, mat); o.location = loc
+    o.modifiers.new('sub', 'SUBSURF').levels = 1
+    return o
 def link(o): bpy.context.scene.collection.objects.link(o); return o
 def mesh_obj(name, verts, faces, mat=None, smooth=True):
     me = bpy.data.meshes.new(name); me.from_pydata([tuple(v) for v in verts], [], [tuple(f) for f in faces]); me.update()
@@ -190,8 +214,8 @@ def tent_mesh(name, L, W, seed):
     return verts, faces
 def camp():
     cloth = bpy.data.materials.new('goathair'); cloth.use_nodes = True; nt = cloth.node_tree; b = nt.nodes['Principled BSDF']
-    b.inputs['Base Color'].default_value = (0.045, 0.03, 0.022, 1); b.inputs['Roughness'].default_value = 1.0
-    b.inputs['Sheen Weight'].default_value = 0.6
+    b.inputs['Base Color'].default_value = (0.075, 0.055, 0.042, 1); b.inputs['Roughness'].default_value = 0.95
+    b.inputs['Sheen Weight'].default_value = 1.0; b.inputs['Sheen Tint'].default_value = (0.9, 0.75, 0.6, 1)
     tc = nt.nodes.new('ShaderNodeTexCoord'); wv = nt.nodes.new('ShaderNodeTexWave'); wv.inputs['Scale'].default_value = 40; wv.bands_direction = 'X'
     nt.links.new(tc.outputs['UV'] if False else tc.outputs['Object'], wv.inputs['Vector'])
     bp = nt.nodes.new('ShaderNodeBump'); bp.inputs['Strength'].default_value = 0.25; nt.links.new(wv.outputs['Fac'], bp.inputs['Height']); nt.links.new(bp.outputs['Normal'], b.inputs['Normal'])
@@ -203,13 +227,13 @@ def camp():
         o.modifiers.new('sub', 'SUBSURF').levels = 1
     # the things inside the first tent: a water skin, a bowl of dates, flat bread, an oil lamp (verse 6)
     tx, ty = GIFTS; gz = float(H(tx, ty))
-    leather = mat_principled('leather', (0.28, 0.16, 0.08), 0.6); clay = mat_principled('clay', (0.55, 0.32, 0.18), 0.8)
+    leather = mat_principled('leather', (0.28, 0.16, 0.08), 0.6); clay = mat_rough('clay', (0.42, 0.22, 0.12), (0.62, 0.38, 0.22), 0.85, 22.0, 0.5)
     date = mat_principled('dates', (0.18, 0.06, 0.02), 0.35); bread = mat_principled('bread', (0.72, 0.52, 0.3), 0.85)
     def ell(name, loc, r, mat, seg=32):
         bpy.ops.mesh.primitive_uv_sphere_add(segments=seg, ring_count=seg // 2, radius=1.0, location=loc)
         o = bpy.context.object; o.name = name; o.scale = r; o.data.materials.append(mat); bpy.ops.object.shade_smooth(); return o
     ell('skin', (tx - 1.2, ty + 0.6, gz + 0.22), (0.38, 0.24, 0.22), leather)
-    bpy.ops.mesh.primitive_cylinder_add(vertices=48, radius=0.26, depth=0.1, location=(tx - 0.2, ty + 0.9, gz + 0.05)); bw = bpy.context.object; bw.data.materials.append(clay); bpy.ops.object.shade_smooth()
+    lathe('bowl', [(0.12, 0.0), (0.2, 0.02), (0.25, 0.06), (0.275, 0.11), (0.285, 0.12), (0.265, 0.12), (0.24, 0.07), (0.17, 0.035), (0.0, 0.03)], clay, (tx - 0.2, ty + 0.9, gz))
     rng = np.random.default_rng(3)
     for i in range(26):
         a = rng.uniform(0, 6.28); r = rng.uniform(0, 0.18)
@@ -219,17 +243,14 @@ def camp():
     lamp = ell('lamp', (tx + 1.3, ty + 0.5, gz + 0.06), (0.13, 0.08, 0.05), clay, 24)
     # the hoard (verse 8): a clay jar of gold coins in the second tent, coins spilling on a rug
     jx, jy = HOARD; jz = float(H(jx, jy))
-    bpy.ops.mesh.primitive_uv_sphere_add(segments=48, ring_count=24, radius=0.32, location=(jx + 0.4, jy + 0.3, jz + 0.3)); jar = bpy.context.object; jar.name = 'jar'
-    jar.scale = (1, 1, 1.15); jar.data.materials.append(clay); bpy.ops.object.shade_smooth()
-    jar.modifiers.new('solid', 'SOLIDIFY').thickness = 0.03
-    # open the mouth: delete the top cap
-    bm = bmesh.new(); bm.from_mesh(jar.data); bmesh.ops.delete(bm, geom=[v for v in bm.verts if v.co.z > 0.27], context='VERTS'); bm.to_mesh(jar.data); bm.free()
-    gold = mat_principled('gold', (1.0, 0.72, 0.32), 0.22, 1.0)
+    # a wide-shouldered storage jar with a rolled lip, open at the mouth
+    lathe('jar', [(0.0, 0.0), (0.14, 0.0), (0.24, 0.06), (0.31, 0.18), (0.34, 0.32), (0.32, 0.46), (0.25, 0.56), (0.2, 0.6), (0.205, 0.64), (0.235, 0.665), (0.22, 0.69), (0.19, 0.67), (0.18, 0.62), (0.15, 0.58)], clay, (jx + 0.4, jy + 0.3, jz - 0.02))
+    gold = mat_principled('gold', (1.0, 0.64, 0.2), 0.32, 1.0)
     bpy.ops.mesh.primitive_cylinder_add(vertices=24, radius=0.016, depth=0.003); coin = bpy.context.object.data; coin.materials.append(gold); bpy.data.objects.remove(bpy.context.object)
     rng = np.random.default_rng(11); COINS.clear()
     for i in range(700):
         if i < 180:  # heaped in the mouth of the jar
-            a = rng.uniform(0, 6.28); r = rng.uniform(0, 0.2); p = (jx + 0.4 + r * math.cos(a), jy + 0.3 + r * math.sin(a), jz + 0.58 + (0.2 - r) * 0.5 + rng.uniform(0, 0.04))
+            a = rng.uniform(0, 6.28); r = 0.19 * math.sqrt(rng.uniform(0, 1)); p = (jx + 0.4 + r * math.cos(a), jy + 0.3 + r * math.sin(a), jz + 0.6 + (0.2 - r) * 0.45 + rng.uniform(0, 0.04))
         else:        # spilled out over the rug toward the front
             a = rng.uniform(-1.2, 1.2) - 1.57; r = abs(rng.normal(0, 0.45)) + 0.25; p = (jx + 0.4 + r * math.cos(a) * 1.2, jy + 0.3 + r * math.sin(a), jz + 0.02 + rng.uniform(0, 0.03))
         o = bpy.data.objects.new('coin', coin); link(o); o.location = p; o.rotation_euler = (rng.uniform(-0.6, 0.6), rng.uniform(-0.6, 0.6), rng.uniform(0, 6.28))
@@ -241,7 +262,9 @@ COINS = []
 # ---------------------------------------------------------------- the graveyard: low mounds of earth with plain upright stones
 GRV = []
 def graves():
-    earth = mat_principled('earth', (0.5, 0.36, 0.24), 0.95); stone = mat_principled('gstone', (0.42, 0.38, 0.33), 0.8)
+    earth = mat_rough('earth', (0.28, 0.18, 0.11), (0.46, 0.32, 0.2), 0.98, 9.0, 0.8); stone = mat_rough('gstone', (0.3, 0.27, 0.23), (0.52, 0.47, 0.4), 0.85, 6.0, 1.0)
+    tex = bpy.data.textures.new('clod', 'CLOUDS'); tex.noise_scale = 0.35; tex.noise_depth = 3
+    bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=1, radius=1.0); peb = bpy.context.object.data; peb.materials.append(stone); bpy.data.objects.remove(bpy.context.object)
     rng = np.random.default_rng(5); GRV.clear()
     k = 0
     for row in range(4):
@@ -250,9 +273,17 @@ def graves():
             z = float(H(x, y)); rot = 0.15 + rng.normal(0, 0.06)
             bpy.ops.mesh.primitive_uv_sphere_add(segments=32, ring_count=16, radius=1.0, location=(x, y, z - 0.05))
             m = bpy.context.object; m.scale = (0.55, 1.05, 0.28); m.rotation_euler = (0, 0, rot); m.data.materials.append(earth); bpy.ops.object.shade_smooth()
+            dm = m.modifiers.new('clods', 'DISPLACE'); dm.texture = tex; dm.strength = 0.22; dm.mid_level = 0.5; dm.texture_coords = 'GLOBAL'
+            # a ring of rough field stones laid round the mound
+            for q in range(14):
+                a = q / 14 * 2 * math.pi; ex, ey = 0.7 * math.cos(a), 1.2 * math.sin(a)
+                px = x + ex * math.cos(rot) - ey * math.sin(rot); py = y + ex * math.sin(rot) + ey * math.cos(rot)
+                po = bpy.data.objects.new('peb', peb); link(po); po.location = (px, py, float(H(px, py)) + 0.02)
+                sz = 0.09 + 0.07 * rng.random(); po.scale = (sz * 1.3, sz, sz * 0.7); po.rotation_euler = (rng.uniform(0, 3), rng.uniform(0, 3), rng.uniform(0, 3))
             bpy.ops.mesh.primitive_cube_add(size=1.0, location=(x + 0.9 * math.sin(-rot) * 0, y + 1.05, z + 0.25))
             s = bpy.context.object; s.scale = (0.22, 0.07, 0.42); s.rotation_euler = (rng.normal(0, 0.06), rng.normal(0, 0.06), rot)
-            bv = s.modifiers.new('bev', 'BEVEL'); bv.width = 0.05; bv.segments = 4
+            bv = s.modifiers.new('bev', 'BEVEL'); bv.width = 0.03; bv.segments = 2
+            s.modifiers.new('sub', 'SUBSURF').levels = 3; sd = s.modifiers.new('chip', 'DISPLACE'); sd.texture = tex; sd.strength = 0.08; sd.texture_coords = 'GLOBAL'
             s.data.materials.append(stone)
             GRV.append((m, s, (x, y, z), rot, rng.uniform(0, 1)))
             k += 1
@@ -311,7 +342,7 @@ def effects():
 # ---------------------------------------------------------------- sky, light, camera, render
 def sky_and_light(sc):
     w = bpy.data.worlds.new('w'); sc.world = w; w.use_nodes = True
-    sky = w.node_tree.nodes.new('ShaderNodeTexSky'); sky.name = 'sky'; sky.sky_type = 'NISHITA'; sky.sun_disc = True; sky.air_density = 1.2; sky.dust_density = 2.5
+    sky = w.node_tree.nodes.new('ShaderNodeTexSky'); sky.name = 'sky'; sky.sky_type = 'NISHITA'; sky.sun_disc = True; sky.air_density = 1.2; sky.dust_density = 1.6
     bg = w.node_tree.nodes['Background']; bg.inputs['Strength'].default_value = 0.3
     w.node_tree.links.new(sky.outputs[0], bg.inputs[0])
     ld = bpy.data.lights.new('sun', 'SUN'); ld.angle = math.radians(0.8); o = bpy.data.objects.new('sun', ld); link(o)
