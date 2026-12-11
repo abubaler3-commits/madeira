@@ -1,3 +1,4 @@
+import os
 # al-ʿĀdiyāt, concept 5: one story in one place, rendered in Blender (Eevee).
 # A desert valley from first light into the morning: horses run down it, over a flint ridge and into a camp of low
 # tents; then the empty camp, the hoard, the graveyard at the valley's edge, the wind that lays everything open,
@@ -245,7 +246,7 @@ def camp():
     jx, jy = HOARD; jz = float(H(jx, jy))
     # a wide-shouldered storage jar with a rolled lip, open at the mouth
     lathe('jar', [(0.0, 0.0), (0.14, 0.0), (0.24, 0.06), (0.31, 0.18), (0.34, 0.32), (0.32, 0.46), (0.25, 0.56), (0.2, 0.6), (0.205, 0.64), (0.235, 0.665), (0.22, 0.69), (0.19, 0.67), (0.18, 0.62), (0.15, 0.58)], clay, (jx + 0.4, jy + 0.3, jz - 0.02))
-    gold = mat_principled('gold', (1.0, 0.64, 0.2), 0.32, 1.0)
+    gold = mat_principled('gold', (1.0, 0.56, 0.12), 0.38, 1.0)
     bpy.ops.mesh.primitive_cylinder_add(vertices=24, radius=0.016, depth=0.003); coin = bpy.context.object.data; coin.materials.append(gold); bpy.data.objects.remove(bpy.context.object)
     rng = np.random.default_rng(11); COINS.clear()
     for i in range(700):
@@ -342,7 +343,9 @@ def effects():
 # ---------------------------------------------------------------- sky, light, camera, render
 def sky_and_light(sc):
     w = bpy.data.worlds.new('w'); sc.world = w; w.use_nodes = True
-    sky = w.node_tree.nodes.new('ShaderNodeTexSky'); sky.name = 'sky'; sky.sky_type = 'NISHITA'; sky.sun_disc = True; sky.air_density = 1.2; sky.dust_density = 1.6
+    sky = w.node_tree.nodes.new('ShaderNodeTexSky'); sky.name = 'sky'; sky.sky_type = next((x for x in ('NISHITA', 'MULTIPLE_SCATTERING', 'SINGLE_SCATTERING') if x in [i.identifier for i in sky.bl_rna.properties['sky_type'].enum_items]), sky.sky_type); sky.sun_disc = True; sky.air_density = 1.2
+    for a_, v_ in (('dust_density', 1.6), ('aerosol_density', 1.6)):
+        if hasattr(sky, a_): setattr(sky, a_, v_)
     bg = w.node_tree.nodes['Background']; bg.inputs['Strength'].default_value = 0.3
     w.node_tree.links.new(sky.outputs[0], bg.inputs[0])
     ld = bpy.data.lights.new('sun', 'SUN'); ld.angle = math.radians(0.8); o = bpy.data.objects.new('sun', ld); link(o)
@@ -350,6 +353,20 @@ def camera(sc):
     c = bpy.data.cameras.new('cam'); c.sensor_fit = 'VERTICAL'; c.sensor_height = 24.0; c.clip_start = 0.05; c.clip_end = 3000
     o = bpy.data.objects.new('cam', c); link(o); sc.camera = o
 def render_settings(sc):
+    if os.environ.get('ENGINE') == 'CYCLES':   # path traced: real bounce light and soft sky shadows, denoised
+        sc.render.engine = 'CYCLES'; cy = sc.cycles; cy.device = 'CPU'; cy.samples = int(os.environ.get('SPP', '48'))
+        cy.use_adaptive_sampling = True; cy.adaptive_threshold = 0.02; cy.use_denoising = True
+        try: cy.denoiser = 'OPENIMAGEDENOISE'
+        except Exception as ex: print('DENOISER', ex)
+        cy.max_bounces = 6; cy.diffuse_bounces = 3; cy.glossy_bounces = 3; cy.volume_bounces = 1; cy.caustics_reflective = False; cy.caustics_refractive = False
+        cy.volume_step_rate = 4.0; cy.use_fast_gi = False
+        sc.view_settings.view_transform = 'AgX'
+        for lk in ('AgX - Punchy', 'Punchy', 'AgX - Medium High Contrast'):
+            try: sc.view_settings.look = lk; break
+            except Exception: pass
+        print('LOOK', sc.view_settings.view_transform, sc.view_settings.look)
+        sc.render.resolution_x = 540; sc.render.resolution_y = 960; sc.render.image_settings.file_format = 'PNG'
+        return
     sc.render.engine = 'BLENDER_EEVEE'
     e = sc.eevee; e.taa_render_samples = 24; e.use_soft_shadows = True; e.use_bloom = True; e.bloom_intensity = 0.04; e.bloom_threshold = 1.2
     e.use_gtao = True; e.gtao_distance = 1.5; e.use_ssr = True; e.volumetric_tile_size = '4'; e.volumetric_samples = 48; e.volumetric_end = 250

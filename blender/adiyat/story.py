@@ -86,8 +86,8 @@ def light(t):
     s = bpy.data.objects['sun']; s.rotation_euler = (math.pi / 2 - el, 0, az + math.pi / 2)
     s.data.energy = 4.5 * min(max((math.degrees(el) + 1.0) / 6.0, 0.0), 1.0) ** 1.5
     s.data.color = (1.0, 0.72 + 0.2 * min(math.degrees(el) / 30.0, 1.0), 0.5 + 0.38 * min(math.degrees(el) / 30.0, 1.0))
-    sc.world.node_tree.nodes['Background'].inputs['Strength'].default_value = 0.22
-    sc.view_settings.exposure = -0.2 - 1.1 * min(max((math.degrees(el) - 2.0) / 18.0, 0.0), 1.0) - 0.45 * min(max((t - 44.0) / 6.0, 0.0), 1.0)
+    sc.world.node_tree.nodes['Background'].inputs['Strength'].default_value = 0.22 if sc.render.engine != 'CYCLES' else 0.09
+    rmp = min(max((math.degrees(el) - 2.0) / 18.0, 0.0), 1.0); sc.view_settings.exposure = ((0.25 + 1.3 * (1.0 - rmp)) if sc.render.engine == 'CYCLES' else 0.0) - 0.2 - 1.1 * rmp - 0.45 * min(max((t - 44.0) / 6.0, 0.0), 1.0)
 
 # ---- the graves rise and break (verse 9 and its repeat), the wind opens the tents (verse 10)
 def graves(t):

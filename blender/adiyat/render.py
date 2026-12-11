@@ -1,6 +1,7 @@
 # blender -b --python render.py -- stills 7.0,8.8 OUTDIR [scale]
 # blender -b --python render.py -- frames FROM TO FPS OUTDIR [scale]
 import bpy, sys, os, time
+if os.environ.get('ENGINE') == 'CYCLES': sys.argv = ['x', '--'] + sys.argv[1:]
 sys.path.insert(0, '/tmp/claude-0/s/596756714111/scratchpad/bl')
 import valley as V, story as S
 a = sys.argv[sys.argv.index('--') + 1:]
