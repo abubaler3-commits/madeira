@@ -57,7 +57,10 @@ export const outroStart = () => OUT;
 export const LEAD = 0.22; // the plate (and its text) cut this long before the first word
 export function segAt(S: Seg[], t: number) { let k = -1; for (const s of S) if (t >= (s.n ? s.T - LEAD : s.T - 0.45) - 0.0001) k = s.n; return k; }
 
-const GOLD = [243, 198, 107], BONE = [246, 240, 228], DIM = [246, 240, 228];
+// concept 3 (al-ʿĀdiyāt desert documentary, daylight): warm white and sand instead of gold, no rules or boxes
+const CONCEPT3 = new URLSearchParams(location.search).get('concept') === '3';
+const GOLD = CONCEPT3 ? [255, 214, 158] : [243, 198, 107], BONE = [255, 252, 246], DIM = [246, 240, 228];
+const SAND = [236, 196, 146];
 const c = (rgb: number[], a: number) => `rgba(${rgb[0]},${rgb[1]},${rgb[2]},${Math.max(0, Math.min(1, a))})`;
 
 /** Wrap a paragraph to lines no wider than maxW. */
@@ -70,6 +73,16 @@ export function wrap(x: { measureText(s: string): TextMetrics }, s: string, maxW
 
 function scrim(x: CanvasRenderingContext2D, a: number) {
   if (a <= 0) return;
+  if (CONCEPT3) { // documentary: the picture stays clean; a warm dusk-brown fall at the foot and a light one at the top
+    const g = x.createLinearGradient(0, 860, 0, H);
+    g.addColorStop(0, 'rgba(14,10,7,0)'); g.addColorStop(0.12, `rgba(14,10,7,${0.62 * a})`);
+    g.addColorStop(0.3, `rgba(14,10,7,${0.8 * a})`); g.addColorStop(1, `rgba(14,10,7,${0.9 * a})`);
+    x.fillStyle = g; x.fillRect(0, 860, W, H - 860);
+    const t = x.createLinearGradient(0, 0, 0, 420);
+    t.addColorStop(0, `rgba(14,10,7,${0.5 * a})`); t.addColorStop(1, 'rgba(14,10,7,0)');
+    x.fillStyle = t; x.fillRect(0, 0, W, 420);
+    return;
+  }
   // a global cinematic vignette: the edges and corners fall to dark so the eye and the text sit in the middle
   const v = x.createRadialGradient(W / 2, H * 0.5, H * 0.28, W / 2, H * 0.5, H * 0.62);
   v.addColorStop(0, 'rgba(2,3,7,0)'); v.addColorStop(1, `rgba(2,3,7,${0.5 * a})`);
@@ -143,10 +156,12 @@ function tafsirAr(x: CanvasRenderingContext2D, s: Seg, t: number, end: number, y
   for (; fs >= 29; fs--) { x.font = `${fs}px "Amiri"`; lines = []; for (const p of s.tf) lines.push(...wrap(x, p, 900)); if (lines.length <= 4) break; }
   const lh = fs * 1.62;
   // label: a thin gold rule with the source between two hairlines
-  x.font = '27px "AmiriBold"'; x.fillStyle = c(GOLD, 0.92 * a);
+  x.font = '27px "AmiriBold"'; x.fillStyle = c(CONCEPT3 ? SAND : GOLD, 0.92 * a);
   x.fillText('تفسير ابن كثير', W / 2, y0);
+  if (!CONCEPT3) {
   const lw = x.measureText('تفسير ابن كثير').width / 2 + 24, g = ease.outCubic(st(s.T + 0.25, s.T + 0.9, t)) * 150;
   x.fillStyle = c(GOLD, 0.55 * a); x.fillRect(W / 2 + lw, y0 - 9, g, 1.5); x.fillRect(W / 2 - lw - g, y0 - 9, g, 1.5);
+  }
   x.font = `${fs}px "Amiri"`;
   lines.forEach((l, i) => { const la = a * st(s.T - 0.05 + i * 0.05, s.T + 0.3 + i * 0.05, t); x.fillStyle = c(BONE, 0.9 * la); x.fillText(l, W / 2, y0 + 30 + (i + 0.75) * lh); });
   x.font = '22px "Amiri"'; x.fillStyle = c(DIM, 0.6 * a);
@@ -178,6 +193,14 @@ function daBlock(x: CanvasRenderingContext2D, s: Seg, t: number, end: number, y0
 
 function header(x: CanvasRenderingContext2D, s: Seg, t: number, a: number) {
   if (a <= 0) return;
+  if (CONCEPT3) { // right-aligned, like a field film's location caption
+    x.save(); x.direction = 'rtl'; x.textAlign = 'right'; x.textBaseline = 'alphabetic';
+    x.shadowColor = 'rgba(0,0,0,0.6)'; x.shadowBlur = 18;
+    x.font = '50px "AmiriBold"'; x.fillStyle = c(BONE, 0.95 * a); x.fillText(META.nameAr, W - 84, 205);
+    x.font = '30px "Amiri"'; x.fillStyle = c(SAND, 0.9 * a);
+    x.fillText(s.vn ? `الآية ${toAr(s.vn)} من ${toAr(META.verses)}` : 'البسملة', W - 84, 252);
+    x.restore(); return;
+  }
   x.direction = 'rtl'; x.textAlign = 'center'; x.textBaseline = 'alphabetic';
   x.font = '44px "Amiri"'; x.fillStyle = c(BONE, 0.88 * a);
   x.fillText(META.nameAr, W / 2, 196);
@@ -226,7 +249,18 @@ const TAGS: Record<number, [string, number]> = {
   11: ['أبرز وأظهر', 3], 12: ['ما كانوا يسرون في نفوسهم', 3], 13: ['ولا يظلم مثقال ذرة', 4],
 };
 function tagLine(x: CanvasRenderingContext2D, s: Seg, t: number, end: number) {
-  const tg = TAGS[s.n]; if (!CONCEPT2 || META.id !== 'adiyat' || !tg) return;
+  const tg = TAGS[s.n]; if (!(CONCEPT2 || CONCEPT3) || META.id !== 'adiyat' || !tg) return;
+  if (CONCEPT3) { // a quiet caption, right-aligned under the header, fading in letter-soft at the key word
+    const t0 = (s.words[tg[1]] ?? s.words[0]!).start - 0.15;
+    const a = st(t0, t0 + 0.6, t) * (1 - st(end - 0.2, end, t)); if (a <= 0) return;
+    const e = ease.outCubic(st(t0, t0 + 0.8, t));
+    x.save(); x.direction = 'rtl'; x.textAlign = 'right'; x.textBaseline = 'alphabetic';
+    let fs = 46; x.font = `${fs}px "Amiri"`; while (x.measureText('«' + tg[0] + '»').width > 820 && fs > 34) { fs -= 2; x.font = `${fs}px "Amiri"`; }
+    x.shadowColor = 'rgba(0,0,0,0.75)'; x.shadowBlur = 24;
+    x.filter = `blur(${((1 - e) * 8).toFixed(2)}px)`;
+    x.fillStyle = c(BONE, 0.94 * a); x.fillText('«' + tg[0] + '»', W - 84 - (1 - e) * 30, 330);
+    x.restore(); return;
+  }
   const t0 = (s.words[tg[1]] ?? s.words[0]!).start - 0.15;
   const a = st(t0, t0 + 0.45, t) * (1 - st(end - 0.2, end, t)); if (a <= 0) return;
   const e = ease.outCubic(st(t0, t0 + 0.6, t));
@@ -258,7 +292,7 @@ export function drawUI(x: CanvasRenderingContext2D, S: Seg[], t: number, endT: n
     const vy = LANG === 'da' ? (s.nRows > 1 ? 1000 : 1060) : (s.nRows > 1 ? 1070 : 1130);
     if (vis > 0.003) verse(x, s, t, vy, vis);
     const below = vy + (s.nRows - 1) * VLH + 100;
-    if (vis > 0.003) glow(x, W / 2, (vy - 60 + below + (k > 0 ? 230 : 0)) / 2, 640, (below + (k > 0 ? 230 : 0) - vy + 260) / 2, vis);
+    if (vis > 0.003 && !CONCEPT3) glow(x, W / 2, (vy - 60 + below + (k > 0 ? 230 : 0)) / 2, 640, (below + (k > 0 ? 230 : 0) - vy + 260) / 2, vis);
     if (k > 0) {
       const fo = t < OUT ? 1 : 0;
       x.globalAlpha = fo;

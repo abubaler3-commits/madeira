@@ -299,6 +299,8 @@ float TRK = 0.0; float TRKX = 1e5; float RKD = 0.0; float CRK = 0.0; float ERUPT
 float NIGHT = 0.0; float MOONR = 0.03; vec3 HORC = vec3(1.0, 0.66, 0.38) * 0.9; vec3 MIDC = vec3(0.32, 0.38, 0.55); vec3 ZENC = vec3(0.1, 0.13, 0.25); vec3 FOGC = vec3(0.5, 0.42, 0.38); vec3 FOGS = vec3(1.0, 0.7, 0.42) * 0.9;
 // studio mode (concept 2): a black infinity cyclorama, a dark satin floor, one key light
 float STUDIO = 0.0; vec3 CYCD = vec3(0.0, 0.25, 1.0); vec3 CYCC = vec3(0.35, 0.25, 0.15); vec2 POOL = vec2(0.0); float POOLR = 3.0; vec3 POOLC = vec3(0.0);
+float CLD = 0.0; float BOWLK = 0.0; vec2 BOWLC = vec2(0.0); vec3 SANDA = vec3(0.62, 0.42, 0.27); float GREEN = 0.0; float BURY = -1e5; float GOLDV = 0.0; float STRATA = 0.0; float DUSTAMB = 0.0;
+float strataU(vec2 xz) { return ss(REVEAL, REVEAL - 2.5, xz.x + 2.0 * vn(xz * 0.35)); }
 float ROCKX = -1e5; int GROUNDM = 0; float DUNEK = 0.0; float LODT = 0.0; float SHR = 40.0; vec3 FLASHP = vec3(0.0); float FLASHI = 0.0;
 ${LIGHT_GLSL}
 ${MESH_PLATE_GLSL}
@@ -394,6 +396,8 @@ float sandH(vec2 xz) {
   if (DUNEK > 0.0) h += DUNEK * (ridged(xz * vec2(0.012, 0.02), 4) - 0.4);
   if (TRK > 0.0) h += tracks(xz);
   if (LAG > 0.0) h = mix(h, -0.35, ss(-0.5, 1.2, lagoonIn(xz)));
+  if (STRATA > 0.0) { float u = strataU(xz); h = mix(h, 0.25 * vfbm(xz * 0.035, 3) + 0.9 * ridged(xz * vec2(0.07, 0.045), 3) - 0.55, u); }
+  if (BOWLK > 0.0) { vec2 d = xz - BOWLC; h += BOWLK * (1.0 - exp(-dot(d, d) / 500.0)); }
   return h;
 }
 vec3 sandN(vec2 xz) { float e = GROUNDM == 1 ? 0.006 : 0.02; return normalize(vec3(sandH(xz - vec2(e, 0.0)) - sandH(xz + vec2(e, 0.0)), 2.0 * e, sandH(xz - vec2(0.0, e)) - sandH(xz + vec2(0.0, e)))); }
@@ -437,6 +441,9 @@ void setNight() { NIGHT = 1.0; HORC = vec3(0.07, 0.09, 0.15); MIDC = vec3(0.025,
   FOGC = vec3(0.04, 0.055, 0.1); FOGS = vec3(0.32, 0.4, 0.58); }
 void setNoon() { HORC = vec3(1.0, 0.86, 0.66) * 1.1; MIDC = vec3(0.62, 0.72, 0.86); ZENC = vec3(0.3, 0.45, 0.75);
   FOGC = vec3(0.95, 0.8, 0.6); FOGS = vec3(1.0, 0.86, 0.65); }
+// concept 3 daylight: a cumulus layer at 300 m drifting with the wind, and the shadows it throws on the ground
+float cloudM(vec2 q) { return ss(0.5, 0.72, vfbm(q * 0.006 + vec2(T * 0.012, T * 0.004), 5)); }
+float cloudSh(vec3 x) { if (CLD <= 0.0) return 1.0; vec2 q = x.xz + SUNL.xz / max(SUNL.y, 0.15) * (300.0 - x.y); return 1.0 - 0.75 * CLD * cloudM(q); }
 vec3 skyCol(vec3 rd) {
   float e = rd.y * SKYS;
   vec3 c = mix(HORC, MIDC, ss(-0.02, 0.35, e));
@@ -463,6 +470,11 @@ vec3 skyCol(vec3 rd) {
     c += SUNC * (0.06 * exp(-ang / (MOONR * 1.3 + 1e-5)) + 0.03 * exp(-ang / (MOONR * 8.0 + 1e-5))) * (1.0 - disc);
   } else {
     c += SUNC * (0.08 * pow(sd, 8.0) + 0.35 * pow(sd, 120.0) + 6.0 * ss(0.99985, 0.99995, sd));
+    if (CLD > 0.0 && rd.y > 0.0) {
+      vec2 q = rd.xz / max(rd.y, 0.01) * 300.0; float m = cloudM(q) * CLD * ss(0.0, 0.1, rd.y);
+      float lit = 0.75 + 0.25 * vfbm(q * 0.02 + 3.0, 3) + 0.5 * pow(sd, 6.0);
+      c = mix(c, mix(vec3(0.72, 0.76, 0.84), vec3(1.0, 0.98, 0.95), ss(0.4, 0.9, lit)) * 1.25, m);
+    }
   }
   return c;
 }
@@ -485,7 +497,7 @@ float dustD(vec3 x) {
 // the scanned horse, lit like everything else: black coat, a soft sheen, a hot rim against the light
 vec3 shadeMesh(vec3 x, vec3 n, vec3 alb, vec3 rd) {
   alb = pow(alb, vec3(2.2));
-  float sh = meshShadow(x + n * 0.04 + SUNL * 0.06);
+  float sh = meshShadow(x + n * 0.04 + SUNL * 0.06) * cloudSh(x);
   vec3 v = -rd, hv = normalize(SUNL + v);
   float ndl = dot(n, SUNL), wrap = max((ndl + 0.3) / 1.3, 0.0);
   float r2 = 0.33 * 0.33, ndh = max(dot(n, hv), 0.0), dd = ndh * ndh * (r2 * r2 - 1.0) + 1.0;
@@ -523,7 +535,8 @@ vec3 world(vec3 ro, vec3 rd, vec2 p) {
   } else if (tS > 0.0) {
     LODT = tS / max(abs(rd.y) * 3.0 + 0.3, 0.3); vec3 x = ro + rd * tS; vec3 n = sandN(x.xz); LODT = 0.0;
     float grain = 0.85 + 0.3 * h21(floor(x.xz * 300.0));
-    vec3 alb = vec3(0.62, 0.42, 0.27) * grain;
+    vec3 alb = SANDA * grain;
+    if (CLD > 0.0) alb *= 0.8 + 0.4 * vfbm(x.xz * 0.06, 3);
     float rk = 0.0;
     if (GROUNDM == 1) {
       rk = rockM(x.xz);
@@ -533,13 +546,29 @@ vec3 world(vec3 ro, vec3 rd, vec2 p) {
       vec3 crev = mix(vec3(0.5, 0.36, 0.24), vec3(0.075, 0.07, 0.068), RKD) * (0.8 + 0.25 * h21(floor(x.xz * 250.0)));
       alb = mix(alb, mix(crev, stoneC, onStone), rk);
     }
-    if (GROUNDM == 2) { vec3 v = vorI(x.xz * 0.55); float e = v.y - v.x; alb = mix(vec3(0.42, 0.37, 0.32), vec3(0.55, 0.48, 0.4), vn(x.xz * 3.0)) * grain; alb *= mix(mix(1.0, 0.25, CRKV), 1.0, ss(0.0, 0.03 + 0.2 * ERUPT, e)); }
+    if (GROUNDM == 2) { vec3 v = vorI(x.xz * 0.55); float e = v.y - v.x; alb = CLD > 0.0 ? mix(SANDA * 0.72, SANDA * 0.95, vn(x.xz * 3.0)) * grain : mix(vec3(0.42, 0.37, 0.32), vec3(0.55, 0.48, 0.4), vn(x.xz * 3.0)) * grain; alb *= mix(mix(1.0, 0.25, CRKV), 1.0, ss(0.0, 0.03 + 0.2 * ERUPT, e)); }
     float crk = 0.0; if (GROUNDM == 2 && CRK > 0.0) { vec3 v = vorI(x.xz * 0.55); float e = v.y - v.x; crk = CRK * exp(-e * e / (0.0004 + 0.02 * ERUPT)) * (0.6 + 0.4 * vn(x.xz * 2.0 + T)); }
     if (GROUNDM == 3) { float u = revealK(x.xz); alb = mix(alb, vec3(0.3, 0.27, 0.25) * grain, u); }
     if (STUDIO > 0.5) alb = vec3(0.02, 0.019, 0.018) * (0.92 + 0.16 * vn(x.xz * 9.0));
+    float vg = 0.0, gv = 0.0;
+    if (STRATA > 0.0) { float u = strataU(x.xz); // wind-carved sandstone, its layers swirling
+      float b = 0.5 + 0.5 * sin(x.y * 26.0 + 2.5 * vn(x.xz * 0.25) + 0.8 * vn(x.xz * 3.0));
+      vec3 sc = mix(vec3(0.56, 0.3, 0.18), vec3(0.88, 0.68, 0.5), b) * (0.9 + 0.15 * vn(x.xz * 30.0));
+      alb = mix(alb, sc, u); }
+    if (GREEN > 0.0) { // a desert floor in bloom after rain; BURY drifts sand over it from -x
+      vg = GREEN * ss(0.42, 0.66, vfbm(x.xz * 0.9, 4)) * ss(BURY, BURY + 2.5, x.x + 2.5 * vn(x.xz * 0.5));
+      float tuft = h21(floor(x.xz * 90.0)), fl = step(0.97, h21(floor(x.xz * 55.0) + 3.1));
+      vec3 vc = mix(vec3(0.1, 0.2, 0.05), vec3(0.3, 0.42, 0.12), tuft);
+      vc = mix(vc, mix(vec3(0.95, 0.78, 0.18), vec3(0.92, 0.9, 0.86), step(0.5, h21(floor(x.xz * 55.0) + 8.0))), fl);
+      alb = mix(alb, vc, vg * (0.65 + 0.35 * tuft)); }
+    if (GOLDV > 0.0 && GROUNDM == 1) { gv = GOLDV * rk * ss(0.03, 0.0, abs(vfbm(x.xz * 0.45, 4) - 0.5)) * (0.6 + 0.4 * vn(x.xz * 20.0));
+      alb = mix(alb, vec3(0.95, 0.68, 0.28), gv); }
     float dif = max(dot(n, SUNL), 0.0);
     float sh = GBON > 0.5 ? meshShadow(x + n * 0.02) : (tS < SHR ? horseShadow(x + n * 0.02) : 1.0);
+    sh *= cloudSh(x);
     col = alb * (SUNC * dif * sh * 1.2 + SKYC * (0.35 + 0.25 * n.y));
+    col *= 1.0 - 0.4 * vg * h21(floor(x.xz * 140.0));
+    if (gv > 0.0) col += vec3(1.0, 0.8, 0.45) * SUNC * gv * (pow(max(dot(reflect(rd, n), SUNL), 0.0), 20.0) * 1.5 + step(0.995, h21(floor(x.xz * 400.0) + floor(T * 10.0))) * 6.0) * sh;
     col += vec3(1.0, 0.78, 0.45) * crk * 4.0;
     if (STUDIO > 0.5) { vec2 dq = x.xz - POOL; col += POOLC * exp(-dot(dq, dq) / (POOLR * POOLR)) * sh * 0.5;
       col += SUNC * 0.35 * pow(max(dot(reflect(rd, n), SUNL), 0.0), 40.0) * sh + studioBG(reflect(rd, n)) * 0.25; }
@@ -571,7 +600,7 @@ vec3 world(vec3 ro, vec3 rd, vec2 p) {
       if (x.y < 4.0 + 4.0 * DUSTH) {
         float dd = dustD(x);
         if (dd > 0.002) {
-          vec3 li = SUNC * ph * (0.6 + 0.4 * ss(0.0, 2.5, x.y)) + SKYC * 0.4 + vec3(1.0, 0.75, 0.42) * CRK * 2.5 * exp(-max(x.y, 0.0) / 2.0);
+          vec3 li = SUNC * (ph + DUSTAMB) * (0.6 + 0.4 * ss(0.0, 2.5, x.y)) + SKYC * 0.4 + vec3(1.0, 0.75, 0.42) * CRK * 2.5 * exp(-max(x.y, 0.0) / 2.0);
           acc += tr * dd * dt * li * mix(vec3(1.0, 0.78, 0.58), vec3(0.85, 0.92, 1.05), NIGHT) * 0.5;
           tr *= exp(-dd * dt * 1.3);
         }
