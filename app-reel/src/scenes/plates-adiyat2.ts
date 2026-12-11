@@ -1,8 +1,7 @@
-// al-ʿĀdiyāt (100), concept 2 — "the studio commercial". Verses 1–9 (segments s1–s10) are shot like a premium
+// al-ʿĀdiyāt (100), concept 2 — "the studio commercial". Verses 1–11 (segments s1–s13) are shot like a premium
 // product ad: a black infinity studio, a satin floor, one hard key light and a gold rim, one hero subject per shot, a
 // hard cut on the recited word. Each shot shows one meaning of the tafsir (اليسير في اختصار تفسير ابن كثير), named
-// by the kinetic headline in the overlay (reel-ui.ts TAGS). Verse 10 on (s11–s13), the basmala, intro and outro keep
-// the concept-1 plates. No people, no depiction of Allah, the Prophet ﷺ or angels; the oath is by the horses.
+// by the kinetic headline in the overlay (reel-ui.ts TAGS). The basmala, intro and outro keep the concept-1 plates. No people, no depiction of Allah, the Prophet ﷺ or angels; the oath is by the horses.
 import type { Plate } from './plates';
 import { AD, AD_HEAD } from './plates-adiyat';
 
@@ -696,5 +695,174 @@ vec3 shade(vec2 p) {
     float r = 0.012 / dc / tan(fov * 0.5) * 960.0 + 0.8;
     col += gold * 0.7 * exp(-dot(p - sc, p - sc) / (r * r)); }
   col += cutPop(L, tc) + cutPop(L, t2);
+  return band(stGrade(col), p);
+}` };
+
+// 10 — وحصل ما في الصدور: «يعني أبرز وأظهر ما كانوا يسرون في نفوسهم». A product reveal: a sealed black lacquered box
+// on the studio floor, a thread of light escaping at its seams. Cut on «الصدور»: its four walls fall open and the lid
+// lifts away, and what was inside — a sphere of light — stands bared.
+P.s11 = { note: 'studio ad: a sealed black lacquered box, light leaking at its seams; cut on الصدور, its walls fall open and the lid lifts away, a sphere of light inside stands bared', cut: [[3, -0.05]], glsl: ST + LIT + /* glsl */ `
+float OPN = 0.0; float LID = 0.0;
+float sdB(vec3 q, vec3 b) { vec3 d = abs(q) - b; return length(max(d, 0.0)) + min(max(d.x, max(d.y, d.z)), 0.0); }
+vec2 mapX(vec3 x) {
+  float d = 1e3;
+  for (int i = 0; i < 4; i++) {
+    vec3 q = x; q.xz = rot2(1.5708 * float(i)) * q.xz;          // this wall faces -z in q
+    q -= vec3(0.0, 0.0, -0.3); q.yz = rot2(-OPN) * q.yz;          // hinged at its bottom outer edge
+    d = min(d, sdB(q - vec3(0.0, 0.3, 0.012), vec3(0.3, 0.3, 0.012)) - 0.004);
+  }
+  vec3 ql = x - vec3(0.0, 0.612 + 1.6 * LID * LID, 0.0); ql.xy = rot2(0.8 * LID) * ql.xy;
+  d = min(d, sdB(ql, vec3(0.31, 0.012, 0.31)) - 0.004);
+  float core = length(x - vec3(0.0, 0.3, 0.0)) - 0.17;
+  return core < d ? vec2(core, 2.0) : vec2(d, 1.0);
+}
+vec3 nrmX(vec3 x) { vec2 e = vec2(0.0008, 0.0); return normalize(vec3(mapX(x + e.xyy).x - mapX(x - e.xyy).x, mapX(x + e.yxy).x - mapX(x - e.yxy).x, mapX(x + e.yyx).x - mapX(x - e.yyx).x)); }
+vec3 shade(vec2 p) {
+  float tc = WS[3] - 0.05;
+  studio(vec3(-0.5, 0.7, -0.5), vec3(1.0, 0.88, 0.7) * 1.6, vec3(0.0, 0.3, 1.0), vec3(0.16, 0.11, 0.06));
+  NH = 0;
+  OPN = 1.45 * ease_(ss(tc + 0.05, tc + 0.6, L)); LID = ss(tc, tc + 0.7, L);
+  float rel = ss(tc + 0.1, tc + 0.8, L);
+  POOL = vec2(0.0); POOLR = mix(0.5, 1.8, rel); POOLC = vec3(1.0, 0.75, 0.4) * mix(0.05, 1.2, rel);
+  vec3 ro, fw; float fov;
+  if (L < tc) { fov = 0.55; ro = vec3(2.0 - 0.1 * L, 1.3, -3.6 + 0.25 * L); fw = aimAt(ro, vec3(0.0, 0.3, 0.0), fov, 250.0); }
+  else { float lt = L - tc; fov = 0.6; ro = vec3(-1.8 + 0.1 * lt, 1.6 + 0.1 * lt, -3.2); fw = aimAt(ro, vec3(0.0, 0.25, 0.0), fov, 250.0); }
+  if (SETUP) { CRO = ro; CFW = fw; CFOV = fov; return vec3(0.0); }
+  vec3 rd = camRay(p, fw, 0.0, fov);
+  vec3 col = world(ro, rd, p);
+  vec3 gold = vec3(1.0, 0.72, 0.36);
+  float t = 0.05; vec2 h = vec2(1.0);
+  for (int i = 0; i < 110; i++) { h = mapX(ro + rd * t); if (h.x < 0.0004 || t > 8.0) break; t += h.x * 0.9; }
+  if (h.x < 0.0004) {
+    vec3 x = ro + rd * t, n = nrmX(x);
+    if (h.y > 1.5) col = gold * (1.3 + 0.9 * pow(max(dot(n, -rd), 0.0), 2.0));
+    else {
+      col = litSurf(x, n, rd, vec3(0.02), 0.0, 0.08, 1.0);
+      // the seams: light escaping along the edges while it is shut; inner faces lit once open
+      vec3 a = abs(x - vec3(0.0, 0.3, 0.0));
+      float seam = ss(0.012, 0.0, abs(max(a.x, a.z) - 0.3)) * ss(0.012, 0.0, abs(min(a.x, a.z) - 0.3)) + ss(0.008, 0.0, abs(x.y - 0.6)) * step(max(a.x, a.z), 0.31);
+      col += gold * 1.4 * seam * (1.0 - rel) * (0.7 + 0.3 * sin(L * 6.0));
+      col += gold * 0.5 * rel * max(dot(n, normalize(vec3(0.0, 0.3, 0.0) - x)), 0.0) / (1.0 + 8.0 * dot(x - vec3(0.0, 0.3, 0.0), x - vec3(0.0, 0.3, 0.0)));
+    }
+  }
+  // the glow of the bared core in the air
+  float dc; vec2 sc = projP(vec3(0.0, 0.3, 0.0), ro, fw, fov, dc);
+  float R = 0.17 / dc / tan(fov * 0.5) * 960.0;
+  col += gold * rel * 0.5 * exp(-max(length(p - sc) - R, 0.0) / (R * 1.2));
+  col += cutPop(L, tc);
+  return band(stGrade(col), p);
+}` };
+
+// 10 (repeat) — the same words, a new image: a sphere of black glass, opaque, on the floor. A blade of light sweeps
+// through it like a scanner and in that thin slice alone a hidden gold lattice shows inside. Cut on «الصدور»: the
+// whole sphere clears and everything within it stands lit, nothing concealed.
+P.s12 = { note: 'studio ad (repeat of v10): an opaque black glass sphere; a blade of light sweeps through it like a scanner, showing a hidden gold lattice only in its slice; cut on الصدور the whole sphere clears and all within stands lit', cut: [[3, -0.05]], glsl: ST + LIT + /* glsl */ `
+float XS = 0.0; float REV = 0.0;
+const vec3 SC = vec3(0.0, 0.42, 0.0);
+float gyr(vec3 q) { q *= 14.0; return abs(dot(sin(q), cos(q.zxy))) / 14.0 - 0.012; }
+float inner(vec3 x) { vec3 q = x - SC; return max(gyr(q), length(q) - 0.33); }
+vec3 shade(vec2 p) {
+  float tc = WS[3] - 0.05;
+  studio(vec3(0.6, 0.7, -0.3), vec3(1.0, 0.9, 0.75) * 1.5, vec3(0.0, 0.3, 1.0), vec3(0.14, 0.1, 0.06));
+  NH = 0;
+  REV = ss(tc + 0.05, tc + 0.8, L);
+  XS = -0.55 + 1.1 * fract(L / 1.15);
+  vec3 ro, fw; float fov;
+  if (L < tc) { fov = 0.5; ro = vec3(0.6, 1.0, -4.0 + 0.15 * L); fw = aimAt(ro, SC, fov, 250.0); }
+  else { float lt = L - tc; float an = 0.5 + 0.15 * lt; fov = 0.5; ro = SC + vec3(sin(an) * 5.8, 0.9, -cos(an) * 5.8); fw = aimAt(ro, SC, fov, 320.0); }
+  if (SETUP) { CRO = ro; CFW = fw; CFOV = fov; return vec3(0.0); }
+  vec3 rd = camRay(p, fw, 0.0, fov);
+  vec3 col = world(ro, rd, p);
+  vec3 gold = vec3(1.0, 0.72, 0.36);
+  vec3 oc = ro - SC; float b = dot(oc, rd), c = dot(oc, oc) - 0.16, dsc = b * b - c;
+  if (dsc > 0.0) {
+    float t0 = -b - sqrt(dsc), t1 = -b + sqrt(dsc);
+    vec3 x = ro + rd * t0, n = normalize(x - SC);
+    float fr = 0.04 + 0.96 * pow(1.0 - max(dot(n, -rd), 0.0), 5.0);
+    vec3 surf = vec3(0.004) + studioBG(reflect(rd, n)) * 3.0 * fr + SUNC * 0.8 * pow(max(dot(reflect(rd, n), SUNL), 0.0), 120.0);
+    // march the lattice inside
+    float t = t0; vec3 acc = vec3(0.0); bool hit = false;
+    for (int i = 0; i < 90; i++) { vec3 y = ro + rd * t; float d = inner(y); if (d < 0.0006) { hit = true; break; } t += max(d * 0.8, 0.002); if (t > t1) break; }
+    vec3 y = ro + rd * t;
+    float slab = ss(0.035, 0.0, abs(y.x - XS)) * (1.0 - step(tc, L));
+    float show = max(slab, REV);
+    if (hit) { vec2 e = vec2(0.0015, 0.0);
+      vec3 gn = normalize(vec3(inner(y + e.xyy) - inner(y - e.xyy), inner(y + e.yxy) - inner(y - e.yxy), inner(y + e.yyx) - inner(y - e.yyx)));
+      acc = gold * (0.2 + 0.9 * max(dot(gn, -rd), 0.0)) * (0.6 + 0.6 * ss(0.33, 0.0, length(y - SC))); }
+    col = mix(surf, surf * (1.0 - REV * 0.8) + acc, show);
+    // the blade of light on the glass
+    float line = ss(0.006, 0.0, abs(x.x - XS)) * (1.0 - REV);
+    col += vec3(1.0, 0.92, 0.8) * 3.0 * line + vec3(1.0, 0.92, 0.8) * 0.6 * ss(0.03, 0.0, abs(x.x - XS)) * (1.0 - REV);
+  }
+  // the scanner blade in the air (a thin bright plane at XS) while sweeping
+  if (L < tc) { float tp = (XS - ro.x) / rd.x; if (tp > 0.0) { vec3 z = ro + rd * tp; float inB = ss(0.9, 0.6, abs(z.y - 0.42)) * ss(0.9, 0.5, abs(z.z)); col += vec3(1.0, 0.9, 0.75) * 0.05 * inB; } }
+  col += cutPop(L, tc);
+  return band(stGrade(col), p);
+}` };
+
+// 11 — إن ربهم بهم يومئذ لخبير: «أي لعالم بجميع ما كانوا يصنعون ويعملون ومجازيهم عليه أوفر الجزاء ولا يظلم مثقال ذرة».
+// A precision balance in a glass case, the instrument of a laboratory. Shot A: macro on its pointer and engraved
+// scale, perfectly at rest. Cut on «بهم»: one grain of gold falls in slow motion onto the right pan. Cut on «لخبير»:
+// wide on the whole instrument in its case — the pointer has moved, exactly, by the weight of that one grain.
+P.s13 = { note: 'studio ad: a laboratory precision balance in a glass case; macro on the pointer at rest on its engraved scale; cut on بهم, a single grain of gold falls onto the right pan; cut on لخبير, wide on the instrument, the pointer moved exactly by that one grain', cut: [[2, -0.05], [4, -0.05]], glsl: ST + LIT + /* glsl */ `
+float TLT = 0.0; float TG = 0.0;
+float sdB(vec3 q, vec3 b) { vec3 d = abs(q) - b; return length(max(d, 0.0)) + min(max(d.x, max(d.y, d.z)), 0.0); }
+float sdCyl(vec3 q, float r, float h) { vec2 d = vec2(length(q.xz) - r, abs(q.y) - h); return min(max(d.x, d.y), 0.0) + length(max(d, 0.0)); }
+vec3 pan(int s) { float sx = s == 0 ? -0.32 : 0.32; return vec3(sx * cos(TLT), 0.78 + sx * sin(TLT) - 0.42, 0.0); }
+vec2 mapB(vec3 x) {
+  float d = sdB(x - vec3(0.0, 0.04, 0.0), vec3(0.5, 0.04, 0.22)) - 0.01;             // base
+  d = min(d, sdCyl(x - vec3(0.0, 0.42, 0.0), 0.018, 0.36));                            // pillar
+  vec3 qb = x - vec3(0.0, 0.78, 0.0); qb.xy = rot2(-TLT) * qb.xy;
+  d = min(d, sdB(qb, vec3(0.34, 0.008, 0.008)) - 0.002);                               // beam
+  vec3 qn = qb - vec3(0.0, -0.17, -0.03); d = min(d, sdB(qn, vec3(0.003, 0.17, 0.002)));   // pointer
+  float m = 1.0;
+  for (int s = 0; s < 2; s++) { vec3 c = pan(s);
+    float hang = min(sdCyl(x - (c + vec3(0.0, 0.21, 0.0)), 0.003, 0.21), 1e3);
+    float pn = sdCyl(x - c, 0.11, 0.004) - 0.002;
+    d = min(d, min(hang, pn)); }
+  float sc = sdB(x - vec3(0.0, 0.5, -0.04), vec3(0.09, 0.03, 0.003));                  // the scale plate
+  if (sc < d) { d = sc; m = 3.0; }
+  return vec2(d, m);
+}
+vec3 nrmB(vec3 x) { vec2 e = vec2(0.0006, 0.0); return normalize(vec3(mapB(x + e.xyy).x - mapB(x - e.xyy).x, mapB(x + e.yxy).x - mapB(x - e.yxy).x, mapB(x + e.yyx).x - mapB(x - e.yyx).x)); }
+vec3 shade(vec2 p) {
+  float t1 = WS[2] - 0.05, t2 = WS[4] - 0.05;
+  studio(vec3(-0.4, 0.8, -0.45), vec3(1.0, 0.9, 0.75) * 1.7, vec3(0.0, 0.3, 1.0), vec3(0.15, 0.11, 0.07));
+  POOL = vec2(0.0); POOLR = 0.9; POOLC = vec3(1.0, 0.85, 0.6) * 0.12;
+  NH = 0;
+  TG = t1 + 0.9;                                  // the grain lands
+  TLT = -0.035 * ease_(ss(TG, TG + 0.6, L)) * (1.0 + 0.15 * exp(-(L - TG) * 3.0) * sin((L - TG) * 14.0) * step(TG, L));
+  vec3 ro, fw; float fov;
+  if (L < t1) { fov = 0.45; ro = vec3(0.1, 0.62, -1.25 + 0.04 * L); fw = aimAt(ro, vec3(0.0, 0.52, -0.04), fov, 330.0); }
+  else if (L < t2) { float lt = L - t1; fov = 0.45; ro = pan(1) + vec3(0.45, 0.5, -1.3); fw = aimAt(ro, pan(1) + vec3(0.0, 0.05, 0.0), fov, 300.0); }
+  else { float lt = L - t2; fov = 0.55; ro = vec3(0.4 - 0.05 * lt, 1.05, -2.9 + 0.08 * lt); fw = aimAt(ro, vec3(0.0, 0.55, 0.0), fov, 320.0); }
+  if (SETUP) { CRO = ro; CFW = fw; CFOV = fov; return vec3(0.0); }
+  vec3 rd = camRay(p, fw, 0.0, fov);
+  vec3 col = world(ro, rd, p);
+  vec3 gold = vec3(1.0, 0.74, 0.38);
+  float t = 0.03; vec2 h = vec2(1.0);
+  for (int i = 0; i < 120; i++) { h = mapB(ro + rd * t); if (h.x < 0.0003 || t > 6.0) break; t += h.x * 0.9; }
+  if (h.x < 0.0003) {
+    vec3 x = ro + rd * t, n = nrmB(x);
+    if (h.y > 2.5) {
+      // engraved scale: fine ticks, the centre mark in gold
+      float tk = ss(0.0009, 0.0, abs(fract(x.x / 0.009 + 0.5) - 0.5) * 0.009) * ss(0.49, 0.515, x.y);
+      float c0 = ss(0.0012, 0.0, abs(x.x)) * ss(0.48, 0.515, x.y);
+      col = litSurf(x, n, rd, vec3(0.03), 0.0, 0.35, 1.0) + gold * (0.5 * tk + 1.2 * c0);
+    } else col = litSurf(x, n, rd, vec3(0.78, 0.6, 0.3), 1.0, 0.25, 1.0);
+  }
+  // the glass case: bright edges and a faint sheen
+  { vec3 bmin = vec3(-0.6, 0.0, -0.3), bmax = vec3(0.6, 1.15, 0.3);
+    vec3 i0 = (bmin - ro) / rd, i1 = (bmax - ro) / rd; vec3 lo = min(i0, i1), hi = max(i0, i1);
+    float tn = max(max(lo.x, lo.y), lo.z), tf = min(min(hi.x, hi.y), hi.z);
+    if (tn < tf && tn > 0.0) { vec3 e = ro + rd * tn; vec3 q = min(abs(e - bmin), abs(e - bmax));
+      float mn = min(q.x, min(q.y, q.z)), mx = max(q.x, max(q.y, q.z)), mid = q.x + q.y + q.z - mn - mx;
+      col += vec3(1.0, 0.92, 0.8) * 0.5 * ss(0.006, 0.0, mid); } }
+  // the grain: a bright speck falling in slow motion onto the right pan, then resting there
+  { vec3 g = pan(1) + vec3(0.02, 0.008 + max(TG - L, 0.0) * 0.45, 0.01);
+    float dg; vec2 sg = projP(g, ro, fw, fov, dg);
+    float r = max(0.0025 / dg / tan(fov * 0.5) * 960.0, 1.2);
+    col += gold * (2.5 * exp(-dot(p - sg, p - sg) / (r * r)) + 0.4 * exp(-length(p - sg) / (r * 6.0))) * step(t1 - 0.4, L); }
+  col += cutPop(L, t1) + cutPop(L, t2);
   return band(stGrade(col), p);
 }` };
