@@ -299,7 +299,8 @@ float TRK = 0.0; float TRKX = 1e5; float RKD = 0.0; float CRK = 0.0; float ERUPT
 float NIGHT = 0.0; float MOONR = 0.03; vec3 HORC = vec3(1.0, 0.66, 0.38) * 0.9; vec3 MIDC = vec3(0.32, 0.38, 0.55); vec3 ZENC = vec3(0.1, 0.13, 0.25); vec3 FOGC = vec3(0.5, 0.42, 0.38); vec3 FOGS = vec3(1.0, 0.7, 0.42) * 0.9;
 // studio mode (concept 2): a black infinity cyclorama, a dark satin floor, one key light
 float STUDIO = 0.0; vec3 CYCD = vec3(0.0, 0.25, 1.0); vec3 CYCC = vec3(0.35, 0.25, 0.15); vec2 POOL = vec2(0.0); float POOLR = 3.0; vec3 POOLC = vec3(0.0);
-float CLD = 0.0; float BOWLK = 0.0; vec2 BOWLC = vec2(0.0); vec3 SANDA = vec3(0.62, 0.42, 0.27); float GREEN = 0.0; float BURY = -1e5; float GOLDV = 0.0; float STRATA = 0.0; float DUSTAMB = 0.0;
+float CLD = 0.0; float BOWLK = 0.0; vec2 BOWLC = vec2(0.0); vec3 SANDA = vec3(0.62, 0.42, 0.27); float GREEN = 0.0; float BURY = -1e5; float GOLDV = 0.0; float STRATA = 0.0; float DUSTAMB = 0.0; float MOUNDK = 0.0; float MOUNDR = 3.0; vec2 MOUNDC = vec2(0.0); float COINF = 0.0; float COINREV = 1e5;
+float moundH(vec2 xz) { vec2 d = xz - MOUNDC; return MOUNDK * exp(-dot(d, d) / (MOUNDR * MOUNDR)); }
 float strataU(vec2 xz) { return ss(REVEAL, REVEAL - 2.5, xz.x + 2.0 * vn(xz * 0.35)); }
 float ROCKX = -1e5; int GROUNDM = 0; float DUNEK = 0.0; float LODT = 0.0; float SHR = 40.0; vec3 FLASHP = vec3(0.0); float FLASHI = 0.0;
 ${LIGHT_GLSL}
@@ -397,6 +398,7 @@ float sandH(vec2 xz) {
   if (TRK > 0.0) h += tracks(xz);
   if (LAG > 0.0) h = mix(h, -0.35, ss(-0.5, 1.2, lagoonIn(xz)));
   if (STRATA > 0.0) { float u = strataU(xz); h = mix(h, 0.25 * vfbm(xz * 0.035, 3) + 0.9 * ridged(xz * vec2(0.07, 0.045), 3) - 0.55, u); }
+  if (MOUNDK > 0.0) h += moundH(xz) * (1.0 + 0.06 * vn(xz * 3.0));
   if (BOWLK > 0.0) { vec2 d = xz - BOWLC; h += BOWLK * (1.0 - exp(-dot(d, d) / 500.0)); }
   return h;
 }
@@ -568,6 +570,20 @@ vec3 world(vec3 ro, vec3 rd, vec2 p) {
     sh *= cloudSh(x);
     col = alb * (SUNC * dif * sh * 1.2 + SKYC * (0.35 + 0.25 * n.y));
     col *= 1.0 - 0.4 * vg * h21(floor(x.xz * 140.0));
+    if (MOUNDK > 0.0 || COINF > 0.0) { // gold coins: a heap of them, and loose coins the wind uncovers in the sand
+      float heap = MOUNDK > 0.0 ? ss(0.03, 0.15, moundH(x.xz)) : 0.0;
+      float loose = COINF * ss(COINREV, COINREV - 2.0, x.x + 1.5 * vn(x.xz * 0.6));
+      vec3 v = vorI(x.xz * 13.0);
+      float here = step(1.0 - max(heap, loose * 0.45), fract(v.z * 13.7));
+      float disc = ss(0.37, 0.32, v.x) * here, rim = ss(0.05, 0.0, abs(v.x - 0.33)) * here;
+      float lod = ss(3.0, 22.0, tS); disc = mix(disc, max(heap, loose * 0.4) * 0.85, lod);
+      vec3 cn = normalize(n + (hash33(vec3(v.z * 91.0, 5.0, 7.0)) - 0.5) * vec3(1.3, 0.0, 1.3));
+      float sp = pow(max(dot(reflect(rd, cn), SUNL), 0.0), 50.0);
+      float tw = step(0.993, h21(floor(x.xz * 260.0) + floor(T * 12.0))) * lod;
+      vec3 gold = vec3(1.0, 0.7, 0.28);
+      vec3 cc = gold * (SUNC * (0.35 + 0.65 * max(dot(cn, SUNL), 0.0)) * sh * 0.75 + SKYC * 0.45) * (1.0 - 0.3 * rim) + SUNC * gold * sh * (3.5 * sp + 5.0 * tw);
+      col = mix(col, cc, disc);
+    }
     if (gv > 0.0) col += vec3(1.0, 0.8, 0.45) * SUNC * gv * (pow(max(dot(reflect(rd, n), SUNL), 0.0), 20.0) * 1.5 + step(0.995, h21(floor(x.xz * 400.0) + floor(T * 10.0))) * 6.0) * sh;
     col += vec3(1.0, 0.78, 0.45) * crk * 4.0;
     if (STUDIO > 0.5) { vec2 dq = x.xz - POOL; col += POOLC * exp(-dot(dq, dq) / (POOLR * POOLR)) * sh * 0.5;

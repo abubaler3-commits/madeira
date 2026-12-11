@@ -275,26 +275,54 @@ vec3 shade(vec2 p) {
   return docGrade(col);
 }` };
 
-// 8 — وإنه لحب الخير لشديد: «أي وإنه لحب الخير وهو المال لشديد». Shot A: a long lens over a stony plain trembling in the
-// heat; veins of gold run through the rock and glitter. Cut on «الخير»: straight down on the stone, gold in the cracks,
-// the lens pushing in hard and hungry at «لشديد».
-P.s8 = { note: 'doc: long lens over a stony plain shimmering in the heat, veins of gold glittering in the rock; cut on الخير straight down on gold in the cracks, the lens pushing in hard at لشديد', cut: [[2, -0.05]], glsl: D3 + /* glsl */ `
+// 8 — وإنه لحب الخير لشديد: «أي وإنه لحب الخير وهو المال لشديد». Shot A: low over the sand, the wind blows it off
+// and gold coins come to light, more and more of them, glittering. Cut on «الخير»: a heap of gold coins in the open
+// desert, coins spilling and rolling down its sides. At «لشديد» the heap swells hard and the lens pushes into it, the
+// gold pouring out ever faster: the love of wealth, intense.
+P.s8 = { note: 'doc: low over the sand, the wind uncovers gold coins, more and more, glittering; cut on الخير to a heap of gold coins in the open desert, coins spilling down its sides; at لشديد it swells hard and the lens pushes in, gold pouring faster', cut: [[2, -0.05]], glsl: D3 + /* glsl */ `
+// a coin tumbling down the heap from its top: world position at age a (s) along direction ang
+vec3 coinPath(float ang, float a, float spd) {
+  vec2 dir = vec2(cos(ang), sin(ang)); float r = min(spd * a * (0.6 + 0.4 * a), MOUNDR * 1.8);
+  vec2 xz = MOUNDC + dir * r;
+  float hop = abs(sin(a * 9.0 + ang * 3.0)) * 0.12 * exp(-a * 1.2);
+  return vec3(xz.x, sandH(xz) + 0.02 + hop, xz.y);
+}
 vec3 shade(vec2 p) {
-  float tc = WS[2] - 0.05, tp = WS[3] - 0.1;
-  doc(vec3(0.3, 0.85, 0.4), 1.05);
-  GROUNDM = 1; ROCKX = -1e5; RKD = 0.3; GOLDV = 1.0;
-  vec3 ro, fw; float fov; vec3 col; vec2 q = p;
+  float tc = WS[2] - 0.05, tp = WS[3] - 0.05;
+  doc(vec3(-0.45, 0.62, 0.55), 1.05);
+  vec3 ro, fw; float fov; vec3 col; float pour = 0.0;
   if (L < tc) {
-    fov = 0.24; ro = vec3(2.0 * L, 0.0, 0.0); ro.y = sandH(ro.xz) + 1.6;
-    fw = aimAt(ro, vec3(25.0 + 2.0 * L, 0.0, 3.0), fov, 100.0);
-    q.x += 4.0 * (vn(vec2(p.y * 0.07, T * 8.0)) - 0.5) * ss(350.0, -100.0, p.y);
+    COINF = 1.0; COINREV = -0.5 + 3.5 * L;
+    fov = 0.6; ro = vec3(-2.6 + 0.3 * L, 0.0, -0.6); ro.y = sandH(ro.xz) + 0.9;
+    fw = aimAt(ro, vec3(-0.6 + 0.3 * L, 0.0, 0.6), fov, 330.0);
   } else {
-    float lt = L - tc, push = ease_(ss(tp - tc, tp - tc + 0.7, lt));
-    fov = 0.32 - 0.16 * push; ro = vec3(60.0 + 0.5 * lt, 0.0, 10.0); ro.y = sandH(ro.xz) + 0.7;
-    fw = aimAt(ro, vec3(68.0 + 0.5 * lt, 0.0, 12.0), fov, 120.0);
+    float lt = L - tc, sw = ease_(ss(tp, tp + 0.9, L));
+    MOUNDC = vec2(0.0, 2.0); MOUNDK = 1.1 + 0.25 * lt + 1.3 * sw; MOUNDR = 2.2 + 0.25 * lt + 0.9 * sw; COINF = 0.6; COINREV = 1e5;
+    pour = 1.0 + 2.0 * sw;
+    float push = ease_(ss(tp, tp + 1.1, L));
+    fov = 0.6 - 0.08 * push; ro = vec3(5.4 - 1.0 * push, 0.0, -4.0 + 0.8 * push); ro.y = sandH(ro.xz) + 1.5 + 0.6 * push;
+    fw = aimAt(ro, vec3(MOUNDC.x, MOUNDK * 0.55, MOUNDC.y), fov, 300.0);
   }
   ${CAM}
-  col = world(ro, camRay(q, fw, 0.0, fov), p);
+  vec3 rd = camRay(p, fw, 0.0, fov);
+  col = world(ro, rd, p);
+  if (pour > 0.0) { // coins spilling from the top of the heap and rolling down its sides, catching the sun
+    for (int k = 0; k < 48; k++) { float fk = float(k);
+      if (fk > 16.0 * pour) break;
+      vec3 hh = hash33(vec3(fk, 3.1, 7.7));
+      float per = 1.3 / (0.7 + 0.3 * pour), a = fract(T / per + hh.x) * per;
+      float cyc = floor(T / per + hh.x);
+      vec3 hc = hash33(vec3(fk, cyc, 1.9));
+      vec3 c = coinPath(hc.x * 6.2832, a, 1.4 + 1.2 * hc.y);
+      float dc; vec2 sc = projP(c, ro, fw, fov, dc); if (dc < 0.1) continue;
+      float R = 0.018 / dc / tan(fov * 0.5) * 960.0;
+      float spin = a * (10.0 + 8.0 * hc.z) + hc.z * 6.0;
+      vec2 q = p - sc; q = rot2(hc.z * 3.0) * q; q.y /= max(abs(cos(spin)), 0.15);
+      float disc = ss(R, R * 0.8, length(q));
+      float flash = pow(max(cos(spin * 2.0), 0.0), 8.0);
+      col = mix(col, vec3(1.0, 0.72, 0.3) * SUNC * (0.6 + 2.5 * flash), disc * ss(per, per * 0.8, a));
+    }
+  }
   col += cutPop(L, tc) * 0.5;
   return docGrade(col);
 }` };
