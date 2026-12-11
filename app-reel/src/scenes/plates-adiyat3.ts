@@ -80,7 +80,7 @@ vec3 shade(vec2 p) {
   if (L < tc) {
     fov = 0.17; ro = vec3(hx - 72.0 + 5.0 * L, 0.0, 0.8); ro.y = sandH(ro.xz) + 1.3;
     fw = aimAt(ro, vec3(hx + 2.0, HP[0].y, 0.0), fov, 240.0);
-    DT0 = 50.0; DT1 = 100.0; HAZE = 0.0015; DUSTK = 0.5;
+    DT0 = 50.0; DT1 = 100.0; HAZE = 0.0012; DUSTK = 0.0;
     ${CAM}
     col = world(ro, camRay(p, fw, 0.0, fov), p);
     col += hoofKick(p, 3, rate, ro, fw, fov, vec3(0.9, 0.2, 0.0), 2.5, 0.0) * 0.6;
@@ -174,7 +174,7 @@ vec3 shade(vec2 p) {
     fw = aimAt(ro, vec3(hx - 6.0, HP[0].y, 0.0), fov, 200.0);
     DT0 = 15.0; DT1 = 75.0;
   } else {
-    float lt = L - tc; DUSTH = 3.0;
+    float lt = L - tc; DUSTH = 2.4; DUSTK = 1.1;
     fov = 0.26; ro = vec3(hx + 10.0, 0.0, -42.0); ro.y = sandH(ro.xz) + 1.0;
     fw = aimAt(ro, vec3(hx - 3.0, HP[0].y + 0.3, 0.0), fov, 200.0);
     DT0 = 25.0; DT1 = 70.0;
@@ -195,15 +195,15 @@ vec3 shade(vec2 p) {
   doc(vec3(0.4, 0.8, 0.35), 1.0);
   BOWLK = 7.0; BOWLC = vec2(0.0);
   float rate = 1.6, v = rate * HSPD;
-  NH = 5; DUSTK = 1.6; DUSTH = 1.0;
+  NH = 5; DUSTK = 0.6; DUSTH = 0.7;
   vec3 ro, fw; float fov; vec3 col;
   if (L < tc) {
-    float R = max(30.0 - v * L, 6.0);
+    float R = max(15.0 - v * L, 5.0);
     for (int i = 0; i < 5; i++) { float fi = float(i), a = fi * 1.2566 + 0.4;
       vec2 dir = vec2(cos(a), sin(a)); hAt(i, dir * (R + 2.0 * hash11(fi)), T * rate + fi * 0.29, headTo(-dir)); }
     float an = 0.3 + 0.12 * L;
-    fov = 0.75; ro = vec3(sin(an) * 46.0, 0.0, -cos(an) * 46.0); ro.y = sandH(ro.xz) + 24.0;
-    fw = aimAt(ro, vec3(0.0, 0.5, 0.0), fov, 260.0);
+    fov = 0.9; ro = vec3(sin(an) * 9.0, 48.0, -cos(an) * 9.0);
+    fw = aimAt(ro, vec3(0.0, sandH(vec2(0.0)), 0.0), fov, 300.0);
     DT0 = 20.0; DT1 = 80.0;
   } else {
     float lt = L - tc, Rc = 7.0, w = v / Rc;
@@ -211,8 +211,8 @@ vec3 shade(vec2 p) {
       vec2 pos = vec2(cos(a), sin(a)) * (Rc + 1.2 * sin(fi * 3.1));
       hAt(i, pos, T * rate + fi * 0.21, headTo(vec2(-sin(a), cos(a)))); }
     float an = -0.4 - 0.25 * lt;
-    fov = 0.7; ro = vec3(sin(an) * 18.0, 0.0, -cos(an) * 18.0); ro.y = sandH(ro.xz) + 3.2;
-    fw = aimAt(ro, vec3(0.0, HP[0].y, 0.0), fov, 200.0);
+    fov = 0.7; ro = vec3(sin(an) * 26.0, 0.0, -cos(an) * 26.0); ro.y = sandH(ro.xz) + 6.0;
+    fw = aimAt(ro, vec3(0.0, HP[0].y, 0.0), fov, 380.0);
     DT0 = 4.0; DT1 = 40.0;
   }
   ${CAM}
@@ -331,13 +331,13 @@ P.s10 = { note: 'doc (repeat of v9): long lens across a wide grave field, a dust
 vec3 DDP = vec3(0.0);
 float devil(vec3 x) {
   vec3 q = x - DDP; float y = max(q.y, 0.0);
-  float R = 0.8 + 0.22 * y + 0.4 * sin(y * 0.3 + T * 2.0);
+  float R = 0.5 + 0.13 * y + 0.15 * sin(y * 0.3 + T * 2.0);
   q.xz += vec2(sin(y * 0.15 + T), cos(y * 0.12 + T * 0.8)) * y * 0.06;
   float r = length(q.xz), a = atan(q.z, q.x);
   float sw = vfbm(vec2(a * 2.0 + y * 0.6 - T * 9.0, y * 0.35 - T * 3.0), 4);
-  float shell = exp(-pow((r - R) / (0.35 + 0.08 * y), 2.0));
-  float base = exp(-r * r / 9.0) * exp(-y / 1.2) * 1.3;
-  return (shell * ss(0.35, 0.75, sw) + base) * ss(28.0, 12.0, y) * step(0.0, q.y);
+  float shell = exp(-pow((r - R) / (0.3 + 0.05 * y), 2.0)) + 0.6 * ss(R, 0.0, r);
+  float base = exp(-r * r / 6.0) * exp(-y / 2.5) * 2.0;
+  return (shell * (0.35 + 0.65 * ss(0.4, 0.7, sw)) + base) * ss(16.0, 6.0, y) * step(0.0, q.y);
 }
 vec3 shade(vec2 p) {
   float tc = WS[3] - 0.05;
@@ -347,13 +347,13 @@ vec3 shade(vec2 p) {
   DDP = vec3(-30.0 + 6.0 * L, 0.0, 20.0);
   GW0 = DDP.xz + vec2(-6.0, 0.0); GWR = 0.0;
   if (L < tc) {
-    fov = 0.3; ro = vec3(8.0, 1.6, -40.0);
-    fw = aimAt(ro, vec3(DDP.x + 6.0, 4.0, 20.0), fov, 220.0);
+    fov = 0.32; ro = vec3(8.0, 1.6, -55.0);
+    fw = aimAt(ro, vec3(DDP.x, 5.0, 20.0), fov, 250.0);
   } else {
     float lt = L - tc;
     GW0 = vec2(DDP.x - 3.0, 20.0); GWR = 3.0 + 7.0 * ss(0.0, 1.5, lt);
-    fov = 0.62; ro = vec3(DDP.x + 16.0, 2.2, 2.0);
-    fw = aimAt(ro, vec3(DDP.x - 2.0, 3.5, 20.0), fov, 230.0);
+    fov = 0.62; ro = vec3(DDP.x + 20.0, 2.2, -6.0);
+    fw = aimAt(ro, vec3(DDP.x - 0.5, 4.0, 20.0), fov, 250.0);
   }
   ${CAM}
   vec3 rd = camRay(p, fw, 0.0, fov);
@@ -361,8 +361,8 @@ vec3 shade(vec2 p) {
   // the whirlwind: a short march through its column, lit by the sun
   { vec3 oc = ro - DDP; float tb = dot(DDP - ro, rd); float t0 = max(tb - 14.0, 0.2), t1 = tb + 14.0, dt = (t1 - t0) / 40.0;
     float tr = 1.0; vec3 acc = vec3(0.0); float t = t0 + dt * h21(p + fract(T) * 17.0);
-    for (int k = 0; k < 40; k++) { vec3 x = ro + rd * t; float d = devil(x) * 1.4;
-      if (d > 0.003) { vec3 li = SUNC * (0.35 + 0.65 * ss(0.0, 8.0, x.y)) + SKYC * 0.6; acc += tr * d * dt * li * vec3(0.95, 0.76, 0.55) * 0.9; tr *= exp(-d * dt * 0.9); }
+    for (int k = 0; k < 40; k++) { vec3 x = ro + rd * t; float d = devil(x) * 1.1;
+      if (d > 0.003) { vec3 li = SUNC * (0.35 + 0.65 * ss(0.0, 8.0, x.y)) + SKYC * 0.6; acc += tr * d * dt * li * vec3(0.8, 0.6, 0.42) * 0.7; tr *= exp(-d * dt * 0.9); }
       t += dt; }
     col = col * tr + acc; }
   col += cutPop(L, tc) * 0.5;
@@ -409,8 +409,8 @@ float geo(vec3 q) {
 }
 vec2 mapG(vec3 x) {
   vec3 c = vec3(0.0, 0.2, 0.0);
-  vec3 qa = x - c - vec3(0.12 * OPN, 0.0, 0.0); qa.xy = rot2(0.9 * OPN) * qa.xy;
-  vec3 qb = x - c + vec3(0.12 * OPN, 0.0, 0.0); qb.xy = rot2(-0.9 * OPN) * qb.xy;
+  vec3 qa = x - c - vec3(0.12 * OPN, 0.0, 0.0); qa.xy = rot2(-1.0 * OPN) * qa.xy;
+  vec3 qb = x - c + vec3(0.12 * OPN, 0.0, 0.0); qb.xy = rot2(1.0 * OPN) * qb.xy;
   float a = max(geo(qa), -qa.x), b = max(geo(qb), qb.x);
   return a < b ? vec2(a, 1.0) : vec2(b, 2.0);
 }
@@ -420,7 +420,7 @@ vec3 shade(vec2 p) {
   doc(vec3(-0.45, 0.6, -0.5), 1.0);
   vec3 ro, fw; float fov;
   if (L < tc) { fov = 0.5; ro = vec3(1.4 - 0.05 * L, 0.0, -2.5 + 0.08 * L); ro.y = 0.6; fw = aimAt(ro, vec3(0.0, 0.2, 0.0), fov, 330.0); }
-  else { float lt = L - tc; OPN = ease_(ss(0.0, 0.9, lt)); fov = 0.5; ro = vec3(-0.7 + 0.08 * lt, 1.5, -2.5); fw = aimAt(ro, vec3(0.0, 0.12, 0.0), fov, 340.0); }
+  else { float lt = L - tc; OPN = ease_(ss(0.0, 0.9, lt)); fov = 0.5; ro = vec3(0.1 * sin(lt * 0.5), 2.1, -2.7); fw = aimAt(ro, vec3(0.0, 0.1, 0.0), fov, 330.0); }
   ${CAM}
   vec3 rd = camRay(p, fw, 0.0, fov);
   vec3 col = world(ro, rd, p);
