@@ -207,7 +207,7 @@ def tent_mesh(name, L, W, seed):
             z = max(top, 0.0) * (1.0 - edge ** 6) + 0.05 * math.sin(x * 2.3 + seed) * math.sin(y * 3.1)
             # the side walls hang to the ground
             if v > 0.42: z = min(z, (0.5 - v) / 0.08 * 1.3)          # only the back wall hangs down; the front stands open
-            if v < -0.4: z = max(z, 1.25 - 0.4 * abs(u))
+            if v < -0.4: z = max(z, 1.05 + 0.28 * abs(math.cos(u * 3 * math.pi)) - 0.35 * abs(u) + 0.04 * math.sin(u * 23 + seed))
             verts.append((x, y, max(z, 0.02)))
     for j in range(ny - 1):
         for i in range(nx - 1):
@@ -216,7 +216,7 @@ def tent_mesh(name, L, W, seed):
 def camp():
     cloth = bpy.data.materials.new('goathair'); cloth.use_nodes = True; nt = cloth.node_tree; b = nt.nodes['Principled BSDF']
     b.inputs['Base Color'].default_value = (0.075, 0.055, 0.042, 1); b.inputs['Roughness'].default_value = 0.95
-    b.inputs['Sheen Weight'].default_value = 1.0; b.inputs['Sheen Tint'].default_value = (0.9, 0.75, 0.6, 1)
+    b.inputs['Sheen Weight'].default_value = 0.25; b.inputs['Sheen Tint'].default_value = (0.5, 0.42, 0.35, 1)
     tc = nt.nodes.new('ShaderNodeTexCoord'); wv = nt.nodes.new('ShaderNodeTexWave'); wv.inputs['Scale'].default_value = 40; wv.bands_direction = 'X'
     nt.links.new(tc.outputs['UV'] if False else tc.outputs['Object'], wv.inputs['Vector'])
     bp = nt.nodes.new('ShaderNodeBump'); bp.inputs['Strength'].default_value = 0.25; nt.links.new(wv.outputs['Fac'], bp.inputs['Height']); nt.links.new(bp.outputs['Normal'], b.inputs['Normal'])
@@ -257,7 +257,17 @@ def camp():
         o = bpy.data.objects.new('coin', coin); link(o); o.location = p; o.rotation_euler = (rng.uniform(-0.6, 0.6), rng.uniform(-0.6, 0.6), rng.uniform(0, 6.28))
         COINS.append((o, p))
     rug = mat_principled('rug', (0.42, 0.08, 0.06), 0.9)
-    bpy.ops.mesh.primitive_plane_add(size=1, location=(jx + 0.2, jy - 0.1, jz + 0.012)); r = bpy.context.object; r.scale = (1.6, 1.1, 1); r.data.materials.append(rug)
+    rv = []; rf = []; NR, NA = 14, 72
+    for i in range(NR + 1):
+        for j in range(NA):
+            a = j / NA * 2 * math.pi; e = 1.0 + 0.08 * math.sin(3 * a + 0.7) + 0.05 * math.sin(7 * a + 2.0)
+            rr = i / NR * e; px = jx + 0.2 + 0.85 * rr * math.cos(a); py = jy - 0.1 + 0.62 * rr * math.sin(a)
+            fold = 0.025 * max(0.0, math.sin(px * 7.0 + py * 3.0)) ** 2 * (i / NR)
+            rv.append((px, py, float(H(px, py)) + 0.012 + fold))
+    for i in range(NR):
+        for j in range(NA):
+            p0 = i * NA + j; p1 = i * NA + (j + 1) % NA; rf.append((p0, p1, p1 + NA, p0 + NA))
+    mesh_obj('rug', rv, rf, rug)
 COINS = []
 
 # ---------------------------------------------------------------- the graveyard: low mounds of earth with plain upright stones
@@ -268,23 +278,28 @@ def graves():
     bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=1, radius=1.0); peb = bpy.context.object.data; peb.materials.append(stone); bpy.data.objects.remove(bpy.context.object)
     rng = np.random.default_rng(5); GRV.clear()
     k = 0
-    for row in range(4):
-        for col in range(6):
-            x = GRAVES[0] - 9 + col * 3.4 + rng.normal(0, 0.35) + row * 0.6; y = GRAVES[1] - 7 + row * 4.4 + rng.normal(0, 0.3)
-            z = float(H(x, y)); rot = 0.15 + rng.normal(0, 0.06)
+    pts = []
+    while len(pts) < 24:   # loosely scattered over the rise, each its own way round, as old desert graves lie
+        x = GRAVES[0] + rng.normal(0, 6.5); y = GRAVES[1] + rng.normal(0, 5.0)
+        if all((x - px) ** 2 + (y - py) ** 2 > 2.6 ** 2 for px, py in pts): pts.append((x, y))
+    pts.sort(key=lambda p: p[0])
+    for x, y in pts:
+        if True:
+            z = float(H(x, y)); rot = 0.15 + rng.normal(0, 0.35)
+            sx, sy = 0.45 + 0.2 * rng.random(), 0.85 + 0.35 * rng.random()
             bpy.ops.mesh.primitive_uv_sphere_add(segments=32, ring_count=16, radius=1.0, location=(x, y, z - 0.05))
-            m = bpy.context.object; m.scale = (0.55, 1.05, 0.28); m.rotation_euler = (0, 0, rot); m.data.materials.append(earth); bpy.ops.object.shade_smooth()
+            m = bpy.context.object; m.scale = (sx, sy, 0.26); m.rotation_euler = (0, 0, rot); m.data.materials.append(earth); bpy.ops.object.shade_smooth()
             dm = m.modifiers.new('clods', 'DISPLACE'); dm.texture = tex; dm.strength = 0.22; dm.mid_level = 0.5; dm.texture_coords = 'GLOBAL'
             # a ring of rough field stones laid round the mound
             for q in range(14):
-                a = q / 14 * 2 * math.pi; ex, ey = 0.7 * math.cos(a), 1.2 * math.sin(a)
+                a = q / 14 * 2 * math.pi + rng.normal(0, 0.12); ex, ey = (sx + 0.15) * math.cos(a), (sy + 0.15) * math.sin(a)
                 px = x + ex * math.cos(rot) - ey * math.sin(rot); py = y + ex * math.sin(rot) + ey * math.cos(rot)
                 po = bpy.data.objects.new('peb', peb); link(po); po.location = (px, py, float(H(px, py)) + 0.02)
                 sz = 0.09 + 0.07 * rng.random(); po.scale = (sz * 1.3, sz, sz * 0.7); po.rotation_euler = (rng.uniform(0, 3), rng.uniform(0, 3), rng.uniform(0, 3))
-            bpy.ops.mesh.primitive_cube_add(size=1.0, location=(x + 0.9 * math.sin(-rot) * 0, y + 1.05, z + 0.25))
-            s = bpy.context.object; s.scale = (0.22, 0.07, 0.42); s.rotation_euler = (rng.normal(0, 0.06), rng.normal(0, 0.06), rot)
-            bv = s.modifiers.new('bev', 'BEVEL'); bv.width = 0.03; bv.segments = 2
-            s.modifiers.new('sub', 'SUBSURF').levels = 3; sd = s.modifiers.new('chip', 'DISPLACE'); sd.texture = tex; sd.strength = 0.08; sd.texture_coords = 'GLOBAL'
+            hx = x - math.sin(rot) * (sy + 0.05); hy = y + math.cos(rot) * (sy + 0.05)
+            bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=3, radius=1.0, location=(hx, hy, float(H(hx, hy)) + 0.2))
+            s = bpy.context.object; s.scale = (0.17 + 0.06 * rng.random(), 0.09, 0.3 + 0.12 * rng.random()); s.rotation_euler = (rng.normal(0, 0.12), rng.normal(0, 0.12), rot + rng.normal(0, 0.2))
+            sd = s.modifiers.new('chip', 'DISPLACE'); sd.texture = tex; sd.strength = 0.12; sd.texture_coords = 'GLOBAL'; bpy.ops.object.shade_smooth()
             s.data.materials.append(stone)
             GRV.append((m, s, (x, y, z), rot, rng.uniform(0, 1)))
             k += 1
