@@ -127,7 +127,7 @@ float hgt(vec2 xz) {
   float st = 2.3 + 0.6 * vfbm(xz * 0.04, 2); float q = h / st; float f = fract(q);
   float ter = (floor(q) + ss(0.6 + 0.25 * vn(xz * 0.3), 1.0, f)) * st; // contour terraces, uneven risers
   return mix(h, ter, 0.75 * ss(3.0, 9.0, r) * ss(2.0, 6.0, h)) + 0.25 * vfbm(xz * 0.9, 2);
-}` + marchFn('hgt', 120, 0.45, 800) + /* glsl */ `
+}` + marchFn('hgt', 100, 0.55, 800) + /* glsl */ `
 float ra(float s) { return mix(78.0, 0.8, pow(s, 0.8)); }
 vec3 thr(float s) { float a = -s * TAU * 3.5 + 2.4; float r = ra(s); vec2 xz = vec2(cos(a), sin(a)) * r; return vec3(xz.x, hgt(xz) + 0.35, xz.y); }
 ` + threadFn(56) + /* glsl */ `
@@ -146,18 +146,25 @@ vec3 shade(vec2 p) {
   float t = march_hgt(RO, RD);
   if (t < 1e4) {
     vec3 x = RO + RD * t, n = nrm_hgt(x.xz, t);
-    float sh = shadow_hgt(x + n * 0.1, normalize(sd + vec3(0.0, 0.12, 0.0)));
     vec3 alb = mix(vec3(0.26, 0.20, 0.17), vec3(0.40, 0.31, 0.24), vfbm(x.xz * 0.12 + x.y * 0.1, 3));
     float riser = 1.0 - ss(0.55, 0.9, n.y);
     alb *= 1.0 - 0.45 * riser;
     // first light: only the top catches it, creeping down from the summit
     float catchL = ss(52.0 - 40.0 * meet, 56.0 - 40.0 * meet, x.y) * meet;
+    float sh = catchL > 0.001 ? shadow_hgt(x + n * 0.1, normalize(sd + vec3(0.0, 0.12, 0.0))) : 0.0; // only where the light has reached
     vec3 lit = alb * (vec3(1.8, 0.95, 0.5) * catchL * max(dot(n, normalize(sd + vec3(0.0, 0.15, 0.0))), 0.0) * sh + vec3(0.07, 0.08, 0.13) * (0.4 + 0.6 * n.y));
     col = fogMix(lit, hor * 0.45, t, 0.0045);
   }
   float prog = mix(0.0, 1.0, ease_(ss(0.0, wAt(8) + 0.6, L)));
-  col += threadLight(t, 0.12, prog, 1.0, THREAD * 0.55, 0.4);
-  col += threadLight(t, 0.16, 0.0, max(prog, 0.001), THREAD, 0.6);
+  // the whole thread in one pass (one terrain lookup per joint): lit behind the lantern, dim ahead of it
+  vec3 acc = vec3(0.0); vec3 a = thr(0.0);
+  for (int i = 1; i <= 84; i++) {
+    float s1 = float(i) / 84.0; vec3 b = thr(s1);
+    bool done = s1 - 0.5 / 84.0 < prog;
+    acc = max(acc, lineLight(raySeg(a, b), done ? 0.16 : 0.12, t, done ? THREAD : THREAD * 0.55, done ? 0.6 : 0.4));
+    a = b;
+  }
+  col += acc;
   vec3 lp = thr(prog) + vec3(0.0, 0.7, 0.0);
   col += lantern(lp, t + 1.0, 0.35, 1.0) * 1.4;
   return col;
