@@ -494,7 +494,7 @@ float cld(vec2 xz) {
   float bank = ss(OPEN - 10.0 + 30.0 * n, OPEN + 40.0 + 30.0 * n, a);
   float billow = 16.0 * n + 6.0 * vfbm(xz * 0.045, 3) + 2.0 * vfbm(xz * 0.16, 2);
   return mix(-40.0, 70.0 + billow, bank);
-}` + marchFn('cld', 100, 0.55, 3000) + /* glsl */ `
+}` + marchFn('cld', 150, 0.5, 3000) + /* glsl */ `
 vec3 thr(float s) { float z = mix(200.0, -2200.0, s); vec2 xz = vec2(10.0 * sin(z * 0.006) + 3.0 * sin(z * 0.03), z); return vec3(xz.x, 0.5, xz.y); }
 ` + threadFn(44) + /* glsl */ `
 vec3 shade(vec2 p) {

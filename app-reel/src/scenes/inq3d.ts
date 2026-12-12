@@ -6,7 +6,23 @@ export const INQ_HEAD = /* glsl */ `
 // ---------------------------------------------------------------- camera
 vec3 RO; vec3 RD; vec3 CF;
 // p: logical px, ro: eye, ta: target, lens: focal length in mm on a 9:16 full-frame-height sensor (36 mm tall)
+// shots: the reel cuts each verse into up to 3 shots on its words (SHOT = index, SHT = s since the cut).
+// Every shot keeps the plate's subject but re-frames it: a different focal length about the subject's place
+// on screen (upper half) and a fast lateral tracking arc around the target, alternating direction.
+uniform int SHOT; uniform float SHT, SHOTON;
 void camera(vec2 p, vec3 ro, vec3 ta, float lens, float roll) {
+  if (SHOTON > 0.5) {
+    float z = SHOT == 0 ? 1.0 : SHOT == 1 ? 1.55 : 1.25;
+    vec2 F = vec2(0.0, SHOT == 0 ? 300.0 : 360.0);
+    float sp = SHOT == 0 ? 0.045 : SHOT == 1 ? -0.075 : 0.06; // rad/s of the tracking arc
+    float tt = ease_(clamp(SHT / 0.35, 0.0, 1.0)) * 0.35 + max(SHT - 0.35, 0.0); // whip in, then steady
+    tt = min(tt, 6.0);
+    vec3 d = ro - ta; float a = sp * tt + (SHOT == 2 ? -0.1 : 0.0);
+    ro = ta + vec3(d.x * cos(a) - d.z * sin(a), d.y, d.x * sin(a) + d.z * cos(a));
+    ro += normalize(ta - ro) * length(d) * 0.025 * tt * (SHOT == 1 ? 0.0 : 1.0); // slow push on the wide shots
+    roll += SHOT == 2 ? 0.025 : 0.0;
+    p = F + (p - F) / z;
+  }
   vec3 f = normalize(ta - ro), r = normalize(cross(f, vec3(sin(roll), cos(roll), 0.0))), u = cross(r, f);
   vec2 q = p / 960.0 * 18.0; // mm on the sensor
   RO = ro; CF = f; RD = normalize(f * lens + r * q.x + u * q.y);
@@ -100,10 +116,16 @@ float TH; // hit distance of the last march (1e5 = sky)
  */
 export const marchFn = (fn: string, steps = 90, relax = 0.55, far = 400) => /* glsl */ `
 float march_${fn}(vec3 ro, vec3 rd) {
-  float t = 0.05;
+  float t = 0.05, tp = 0.05;
   for (int i = 0; i < ${steps}; i++) {
     vec3 p = ro + rd * t; float h = p.y - ${fn}(p.xz);
-    if (h < 0.002 * t) return t;
+    if (h < 0.002 * t) {
+      // refine the crossing between the last two samples (no stair-steps on steep or thin features)
+      float a = tp, b = t;
+      for (int j = 0; j < 7; j++) { float m = 0.5 * (a + b); vec3 q = ro + rd * m; if (q.y - ${fn}(q.xz) < 0.0) b = m; else a = m; }
+      return 0.5 * (a + b);
+    }
+    tp = t;
     t += max(h * ${relax.toFixed(2)}, 0.01 + t * 0.002);
     if (t > ${far.toFixed(1)}) break;
   }
@@ -131,14 +153,14 @@ vec3 nrm_${fn}(vec3 p, float t) {
   return normalize(e.xyy * ${fn}(p + e.xyy) + e.yyx * ${fn}(p + e.yyx) + e.yxy * ${fn}(p + e.yxy) + e.xxx * ${fn}(p + e.xxx));
 }
 float shadow_${fn}(vec3 p, vec3 sd, float k) {
-  float s = 1.0, t = 0.03;
+  float s = 1.0, t = 0.02 + 0.03 * hash12(p.xz * 91.7 + p.y * 13.1); // jittered start: no shadow banding
   for (int i = 0; i < 28; i++) { float h = ${fn}(p + sd * t); s = min(s, k * h / t); t += clamp(h, 0.02, 0.6); if (s < 0.0 || t > 30.0) break; }
   return clamp(s, 0.0, 1.0);
 }
 float ao_${fn}(vec3 p, vec3 n) { float o = 0.0, w = 1.0; for (int i = 1; i <= 4; i++) { float h = 0.06 * float(i); o += w * (h - ${fn}(p + n * h)); w *= 0.6; } return clamp(1.0 - 2.2 * o, 0.0, 1.0); }`;
 
 /** The thread as a chain of `n` segments along a plate's own `vec3 thr(float s)` (s 0..1), visible from s0 to s1. */
-export const threadFn = (n = 28) => /* glsl */ `
+export const threadFn = (n = 44) => /* glsl */ `
 vec3 threadLight(float occ, float w, float s0, float s1, vec3 col, float halo) {
   vec3 acc = vec3(0.0); vec3 a = thr(s0);
   for (int i = 1; i <= ${n}; i++) {
