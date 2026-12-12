@@ -14,6 +14,7 @@ import { AD } from './plates-adiyat';
 import { AD2 } from './plates-adiyat2';
 import { AD3, AD4 } from './plates-adiyat3';
 import { INQ } from './plates-inshiqaq';
+import { INQS, INS_HEAD } from './plates-inshiqaq-shots';
 const CONCEPT = new URLSearchParams(location.search).get('concept') ?? '1';
 import { loadHorse, horseVS, HORSE_FS, shadowVS, SHADOW_FS, type HorseData } from './horse-mesh';
 
@@ -33,6 +34,21 @@ function inqCuts(seg: Seg | undefined, dur: number): [number, number][] {
   const w = seg!.words, t0 = w[0]!.start - 0.22, t1 = w[n - 1]!.end;
   let last = t0;
   return c.filter(([k, o]) => { const t = w[k]!.start + o; if (t - last < 0.8 || t1 - t < 0.8) return false; last = t; return true; });
+}
+
+// al-Inshiqaq v2: 3-5 shots per verse (fast montage on short verses), cut times in seconds, snapped to a word start
+// when one is near. Shot k of slot sN draws plate "sN.k" from plates-inshiqaq-shots (same world, its own scene).
+function inqShotCuts(seg: Seg | undefined, t0: number, t1: number): number[] {
+  const d = t1 - t0, n = d < 3.3 ? 3 : d < 5.6 ? 4 : 5;
+  const ws = (seg?.words ?? []).map((w) => w.start - 0.04);
+  const out: number[] = []; let last = t0;
+  for (let k = 1; k < n; k++) {
+    let c = t0 + (d * k) / n;
+    let best = 1e9; for (const w of ws) if (Math.abs(w - c) < Math.abs(best - c)) best = w;
+    if (Math.abs(best - c) < Math.min(0.3, d / n / 3)) c = best;
+    if (c - last >= 0.35 && t1 - c >= 0.35) { out.push(c); last = c; }
+  }
+  return out;
 }
 
 export default class Reel extends Scene {
@@ -63,14 +79,15 @@ export default class Reel extends Scene {
     this.slots.forEach((sl, i) => {
       if (i > 0) cuts.push({ t: sl.t0, id: sl.id });
       const pl = set[sl.id], seg = sl.id === 'basmala' ? S[0] : sl.id.startsWith('s') ? S[+sl.id.slice(1)] : undefined;
-      for (const [k, o] of this.cutsOf(sl, pl, seg)) { const w = seg?.words[k]; if (w) cuts.push({ t: w.start + o, id: `${sl.id}.${k}${o >= 0 ? '+' : ''}${o}` }); }
+      this.cutsOf(sl, pl, seg).forEach((t, k) => { if (t < 1e8) cuts.push({ t, id: `${sl.id}.${k + 1}` }); });
     });
     (window as any).__reelCuts = cuts.sort((a, b) => a.t - b.t);
   }
 
-  cutsOf(sl: Slot, pl: Plate | undefined, seg: Seg | undefined): [number, number][] {
-    if (pl?.cut) return pl.cut as [number, number][];
-    return META.id === 'inshiqaq' && (sl.id === 'basmala' || sl.id.startsWith('s')) ? inqCuts(seg, sl.t1 - sl.t0) : [];
+  cutsOf(sl: Slot, pl: Plate | undefined, seg: Seg | undefined): number[] {
+    if (META.id === 'inshiqaq' && /^s\d+$/.test(sl.id)) return inqShotCuts(seg, sl.t0, sl.t1);
+    const c: [number, number][] = pl?.cut ? (pl.cut as [number, number][]) : META.id === 'inshiqaq' && sl.id === 'basmala' ? inqCuts(seg, sl.t1 - sl.t0) : [];
+    return c.map(([k, o]) => (seg?.words[k]?.start ?? 1e9) + o).sort((a, b) => a - b);
   }
 
   meshPass(id: string, p: FSPass, glsl: string) {
@@ -95,30 +112,35 @@ export default class Reel extends Scene {
     let p = this.passes.get(id);
     if (p) return p;
     const set = this.plates();
-    const pl: Plate = set[id] ?? PLATES.todo!;
+    const base = id.split('.')[0]!, ins = id.includes('.') ? INQS[id] : undefined;
+    const pl0: Plate = set[base] ?? PLATES.todo!;
+    // a shot plate: the verse's world (its shade renamed) plus the shot's own scene and camera
+    const pl: Plate = ins ? { note: ins.note, glsl: pl0.glsl.replace('vec3 shade(vec2 p)', 'vec3 shade_wide(vec2 p)') + INS_HEAD + ins.glsl } : pl0;
     const frag = `${/vec3 thr\(float s\)\s*\{/.test(pl.glsl) ? '#define HAS_THR\n' : ''}${PLATE_HEAD}\n${pl.glsl}\nuniform int ssTap;
 void main(){ vec2 p = vUv * vec2(${W}.0, ${H}.0) - vec2(${W / 2}.0, ${H / 2}.0); if (ssTap >= 0) p += rgss(ssTap) * ${(1 / (SCALE * Q)).toFixed(5)}; vec3 c = shade(p); fragColor = vec4(max(c, 0.0), 1.0); }`;
     // word timings of this slot, relative to its start, so a plate can act on a given word
-    const si = this.slots.findIndex((x) => x.id === id), sl = this.slots[si]!;
-    const seg = id === 'basmala' ? this.S[0] : id.startsWith('s') ? this.S[+id.slice(1)] : undefined;
+    const si = this.slots.findIndex((x) => x.id === base), sl = this.slots[si]!;
+    const seg = base === 'basmala' ? this.S[0] : base.startsWith('s') ? this.S[+base.slice(1)] : undefined;
     const ws = new Array(12).fill(99), we = new Array(12).fill(99);
     (seg?.words ?? []).slice(0, 12).forEach((w, k) => { ws[k] = w.start - sl.t0; we[k] = w.end - sl.t0; });
     p = new FSPass(frag, { T: { value: 0 }, A: { value: 0 }, L: { value: 0 }, D: { value: 1 }, WS: { value: ws }, WE: { value: we }, NW: { value: Math.min(seg?.words.length ?? 0, 12) },
       GB0: { value: null }, GB1: { value: null }, SHM: { value: null }, GBON: { value: 0 }, ANIM: { value: null }, H0: { value: null }, NF: { value: 32 }, ssTap: SS_TAP,
-      SHOT: { value: 0 }, SHT: { value: 0 }, SHOTON: { value: 0 } });
+      SHOT: { value: 0 }, SHT: { value: 0 }, SHOTON: { value: 0 }, SHD: { value: 1 } });
     (p as FSPass & { glsl?: string }).glsl = pl.glsl;
     this.passes.set(id, p);
     return p;
   }
 
   draw(i: number, t: number, rt: THREE.WebGLRenderTarget) {
-    const s = this.slots[i]!, p = this.pass(s.id);
+    const s = this.slots[i]!;
     const d = s.t1 - s.t0;
-    // shot within the plate: index and time since its cut
+    // shot within the plate: index, time since its cut, its length
     const seg = s.id === 'basmala' ? this.S[0] : s.id.startsWith('s') ? this.S[+s.id.slice(1)] : undefined;
-    const cuts = this.cutsOf(s, this.plates()[s.id], seg).map(([k, o]) => (seg?.words[k]?.start ?? 1e9) + o).sort((a, b) => a - b);
-    let shot = 0, since = s.t0; for (const c of cuts) if (t >= c) { shot++; since = c; }
-    p.u.SHOT!.value = shot; p.u.SHT!.value = t - since; p.u.SHOTON!.value = META.id === 'inshiqaq' && seg ? 1 : 0;
+    const cuts = this.cutsOf(s, this.plates()[s.id], seg);
+    let shot = 0, since = s.t0, until = s.t1; for (const c of cuts) if (t >= c) { shot++; since = c; } else { until = Math.min(until, c); }
+    const key = shot > 0 && INQS[`${s.id}.${shot}`] ? `${s.id}.${shot}` : s.id, p = this.pass(key);
+    p.u.SHOT!.value = shot; p.u.SHT!.value = t - since; p.u.SHD!.value = until - since;
+    p.u.SHOTON!.value = META.id === 'inshiqaq' && seg && key === s.id ? 1 : 0;
     p.u.T!.value = t; p.u.L!.value = t - s.t0; p.u.D!.value = d; p.u.A!.value = clamp((t - s.t0) / d);
     const glsl = (p as FSPass & { glsl?: string }).glsl ?? '';
     const m = glsl.includes('if (SETUP)') ? this.meshPass(s.id, p, glsl) : undefined;

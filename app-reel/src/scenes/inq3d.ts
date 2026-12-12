@@ -10,14 +10,17 @@ vec3 RO; vec3 RD; vec3 CF;
 // 0: the plate's own hero shot with a slow push. 1: a race-car chase: the lens low beside the red thread, a
 // wide angle at tyre height, driving fast along it like a road (the thread is laid where the way is clear,
 // so the camera never passes through anything). 2: the hero shot again, tighter, about the subject.
-uniform int SHOT; uniform float SHT, SHOTON;
+uniform int SHOT; uniform float SHT, SHOTON, SHD;
 float WCAP = 1e9; // race shots: the thread is never wider than this angle (rad): no red blade across the lens
 float RACE = 1.0; // a plate where riding the thread makes no sense sets this to 0 before camera()
 #ifdef HAS_THR
 vec3 thr(float s);
 #endif
+// shot plates (plates-inshiqaq-shots) re-shoot the verse's world: they set CAMOVR and call the wide plate's shade
+bool CAMOVR = false; vec3 OVR_RO, OVR_TA; float OVR_LENS = 30.0, OVR_ROLL = 0.0; vec2 OVR_F = vec2(0.0, 330.0);
 void camera(vec2 p, vec3 ro, vec3 ta, float lens, float roll) {
-  if (SHOTON > 0.5) {
+  if (CAMOVR) { ro = OVR_RO; ta = OVR_TA; lens = OVR_LENS; roll = OVR_ROLL; p -= OVR_F; }
+  else if (SHOTON > 0.5) {
     if (SHOT == 1 && RACE > 0.5) {
 #ifdef HAS_THR
       // length of the thread and the point of it nearest the hero target
@@ -126,7 +129,7 @@ float lanternGlow(vec3 c, float occ, float r) {
   return exp(-dt.x * dt.x / (rr * rr)) * 2.5 + exp(-dt.x / (rr * 5.0)) * 0.5;
 }
 // ---------------------------------------------------------------- heightfield march
-float TH; // hit distance of the last march (1e5 = sky)
+float TH = 1e5; // hit distance of the last march (1e5 = sky)
 `;
 
 /**
@@ -142,13 +145,13 @@ float march_${fn}(vec3 ro, vec3 rd) {
       // refine the crossing between the last two samples (no stair-steps on steep or thin features)
       float a = tp, b = t;
       for (int j = 0; j < 7; j++) { float m = 0.5 * (a + b); vec3 q = ro + rd * m; if (q.y - ${fn}(q.xz) < 0.0) b = m; else a = m; }
-      return 0.5 * (a + b);
+      TH = 0.5 * (a + b); return TH;
     }
     tp = t;
     t += max(h * ${relax.toFixed(2)}, 0.01 + t * 0.002);
     if (t > ${far.toFixed(1)}) break;
   }
-  return 1e5;
+  TH = 1e5; return 1e5;
 }
 vec3 nrm_${fn}(vec2 xz, float t) {
   float e = 0.004 + t * 0.0015;
