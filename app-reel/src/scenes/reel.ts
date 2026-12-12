@@ -96,7 +96,7 @@ export default class Reel extends Scene {
     if (p) return p;
     const set = this.plates();
     const pl: Plate = set[id] ?? PLATES.todo!;
-    const frag = `${PLATE_HEAD}\n${pl.glsl}\nuniform int ssTap;
+    const frag = `${/vec3 thr\(float s\)\s*\{/.test(pl.glsl) ? '#define HAS_THR\n' : ''}${PLATE_HEAD}\n${pl.glsl}\nuniform int ssTap;
 void main(){ vec2 p = vUv * vec2(${W}.0, ${H}.0) - vec2(${W / 2}.0, ${H / 2}.0); if (ssTap >= 0) p += rgss(ssTap) * ${(1 / (SCALE * Q)).toFixed(5)}; vec3 c = shade(p); fragColor = vec4(max(c, 0.0), 1.0); }`;
     // word timings of this slot, relative to its start, so a plate can act on a given word
     const si = this.slots.findIndex((x) => x.id === id), sl = this.slots[si]!;

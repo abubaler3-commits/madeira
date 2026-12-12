@@ -7,22 +7,39 @@ export const INQ_HEAD = /* glsl */ `
 vec3 RO; vec3 RD; vec3 CF;
 // p: logical px, ro: eye, ta: target, lens: focal length in mm on a 9:16 full-frame-height sensor (36 mm tall)
 // shots: the reel cuts each verse into up to 3 shots on its words (SHOT = index, SHT = s since the cut).
-// Every shot keeps the plate's subject but re-frames it: a different focal length about the subject's place
-// on screen (upper half) and a fast lateral tracking arc around the target, alternating direction.
+// 0: the plate's own hero shot with a slow push. 1: a race-car chase: the lens low beside the red thread, a
+// wide angle at tyre height, driving fast along it like a road (the thread is laid where the way is clear,
+// so the camera never passes through anything). 2: the hero shot again, tighter, about the subject.
 uniform int SHOT; uniform float SHT, SHOTON;
-float ORBK = 1.0; // a plate inside walls (colonnade) sets this low before camera(): the arc would swing into them
+float WCAP = 1e9; // race shots: the thread is never wider than this angle (rad): no red blade across the lens
+float RACE = 1.0; // a plate where riding the thread makes no sense sets this to 0 before camera()
+#ifdef HAS_THR
+vec3 thr(float s);
+#endif
 void camera(vec2 p, vec3 ro, vec3 ta, float lens, float roll) {
   if (SHOTON > 0.5) {
-    float z = SHOT == 0 ? 1.0 : SHOT == 1 ? 1.55 : 1.25;
-    vec2 F = vec2(0.0, SHOT == 0 ? 300.0 : 360.0);
-    float sp = (SHOT == 0 ? 0.045 : SHOT == 1 ? -0.075 : 0.06) * ORBK; // rad/s of the tracking arc
-    float tt = ease_(clamp(SHT / 0.35, 0.0, 1.0)) * 0.35 + max(SHT - 0.35, 0.0); // whip in, then steady
-    tt = min(tt, 6.0);
-    vec3 d = ro - ta; float a = sp * tt + (SHOT == 2 ? -0.1 : 0.0);
-    ro = ta + vec3(d.x * cos(a) - d.z * sin(a), d.y, d.x * sin(a) + d.z * cos(a));
-    ro += normalize(ta - ro) * length(d) * 0.025 * tt * (SHOT == 1 ? 0.0 : 1.0); // slow push on the wide shots
-    roll += SHOT == 2 ? 0.025 : 0.0;
-    p = F + (p - F) / z;
+    if (SHOT == 1 && RACE > 0.5) {
+#ifdef HAS_THR
+      // length of the thread and the point of it nearest the hero target
+      float len = 0.0, best = 1e9, s0 = 0.0; vec3 a = thr(0.0);
+      for (int i = 1; i <= 12; i++) { float si = float(i) / 12.0; vec3 b = thr(si); len += length(b - a); a = b;
+        float d = length(b - ta); if (d < best) { best = d; s0 = si; } }
+      float h = 0.006 * len;
+      float sc = clamp(s0 - 0.16 + 0.03 * SHT, 0.0, 0.97); // start short of it and drive on through
+      vec3 c = thr(sc), n = thr(min(sc + 0.03, 1.0));
+      vec3 fw = normalize(vec3(n.x - c.x, 0.0, n.z - c.z) + 1e-5), side = normalize(cross(fw, vec3(0.0, 1.0, 0.0)));
+      float sway = 0.12 * sin(SHT * 2.3) + 0.05 * sin(SHT * 7.1);
+      ro = c + vec3(0.0, h, 0.0) + side * h * (0.8 + 0.15 * sway);
+      ta = thr(min(sc + 0.09, 1.0)) + vec3(0.0, h * 0.3, 0.0) + side * h * 0.3;
+      lens = 18.0; WCAP = 0.0035; roll += 0.035 + 0.02 * sway;
+#endif
+    } else {
+      float z = SHOT == 0 ? 1.0 : SHOT == 1 ? 1.6 : 1.35;
+      vec2 F = vec2(0.0, 330.0);
+      vec3 d = ro - ta;
+      ro -= d * min(SHT, 6.0) * (SHOT == 2 ? 0.012 : 0.02); // slow push in, straight along the view
+      p = F + (p - F) / z;
+    }
   }
   vec3 f = normalize(ta - ro), r = normalize(cross(f, vec3(sin(roll), cos(roll), 0.0))), u = cross(r, f);
   vec2 q = p / 960.0 * 18.0; // mm on the sensor
@@ -97,6 +114,7 @@ vec2 rayPt(vec3 c) { float t = max(dot(c - RO, RD), 0.0); return vec2(length(RO 
 vec3 lineLight(vec2 dt, float w, float occ, vec3 col, float halo) {
   if (dt.y > occ) return vec3(0.0);
   float px = dt.y * 0.0012 + 1e-4; // one logical px at depth t for a ~35 mm lens (approximate)
+  w = min(w, dt.y * WCAP);
   float ww = max(w, px * 0.9);
   float core = exp(-dt.x * dt.x / (ww * ww)) * (w / ww);
   float h = halo * exp(-dt.x / (ww * 9.0)) * (w / ww);

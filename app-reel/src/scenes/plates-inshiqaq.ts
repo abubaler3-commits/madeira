@@ -132,6 +132,7 @@ float ra(float s) { return mix(78.0, 0.8, pow(s, 0.8)); }
 vec3 thr(float s) { float a = -s * TAU * 3.5 + 2.4; float r = ra(s); vec2 xz = vec2(cos(a), sin(a)) * r; return vec3(xz.x, hgt(xz) + 0.35, xz.y); }
 ` + threadFn(56) + /* glsl */ `
 vec3 shade(vec2 p) {
+  RACE = 0.0; // no room to drive here: the thread runs through walls, stones or up a tower
   float k = ease_(A);
   float an = 1.05 - 0.55 * k, rr = mix(150.0, 105.0, k);
   vec3 ro = vec3(cos(an) * rr, mix(10.0, 46.0, k), sin(an) * rr);
@@ -316,6 +317,7 @@ float map(vec3 p) {
 vec3 thr(float s) { float z = mix(14.0, -1.6, s); float x = 2.4 + 0.5 * sin(z * 0.4); vec3 a = vec3(x, 0.03, z); if (z < -1.55) a.y -= 0.0; return a; }
 ` + threadFn(20) + /* glsl */ `
 vec3 shade(vec2 p) {
+  RACE = 0.0; // no room to drive here: the thread runs through walls, stones or up a tower
   float k = ease_(ss(0.15, 1.0, A));
   float an = mix(0.15, 1.15, k), rr = mix(3.2, 11.0, k);
   vec3 ta = vec3(0.0, mix(1.1, -1.0, k), mix(1.0, -0.5, k));
@@ -689,8 +691,8 @@ float map(vec3 p) {
 vec3 thr(float s) { return vec3(0.0, 0.03, mix(10.0, -160.0, s)); }
 ` + threadFn(10) + /* glsl */ `
 vec3 shade(vec2 p) {
+  RACE = 0.0; // no room to drive here: the thread runs through walls, stones or up a tower
   LZ = mix(6.0, -80.0, ss(0.0, D, L));
-  ORBK = 0.12;
   vec3 ro = vec3(0.55, 1.4, LZ + 6.5);
   camera(p, ro, vec3(0.0, 2.2, LZ - 40.0), 28.0, 0.0);
   vec3 sd = normalize(vec3(0.02, 0.12, -1.0));
@@ -894,6 +896,7 @@ vec3 stageCol(float i, vec3 x) {
   return mix(vec3(0.80, 0.82, 0.86), vec3(0.92, 0.94, 0.98), n);
 }
 vec3 shade(vec2 p) {
+  RACE = 0.0; // no room to drive here: the thread runs through walls, stones or up a tower
   float prog = ease_(ss(0.0, D, L));
   vec3 lp = thr(prog) + vec3(0.0, 0.35, 0.0);
   float an = prog * TAU * 1.4 + 0.6;
@@ -936,6 +939,7 @@ float map(vec3 p) {
 vec3 thr(float s) { float x = mix(-8.0, 9.0, s); return vec3(x, 0.03, 0.6 - 0.04 * x * x); }
 ` + threadFn(20) + /* glsl */ `
 vec3 shade(vec2 p) {
+  RACE = 0.0; // no room to drive here: the thread runs through walls, stones or up a tower
   GROW = ss(wAt(3) - 0.4, wAt(3) + 0.9, L);
   vec3 ro = vec3(1.4, 0.9, 4.4 - 0.4 * A);
   camera(p, ro, vec3(-0.1, 0.45, -1.0), 36.0, 0.0);
@@ -1034,6 +1038,7 @@ float map(vec3 p) {
 vec3 thr(float s) { float x = mix(-40.0, 0.0, s); return vec3(x, 0.05, 0.3 * x + 2.0 * sin(x * 0.2) * (1.0 - s)); }
 ` + threadFn(24) + /* glsl */ `
 vec3 shade(vec2 p) {
+  RACE = 0.0; // no room to drive here: the thread runs through walls, stones or up a tower
   float an = 0.9 + 0.5 * A;
   vec3 ro = vec3(cos(an) * 12.0, 1.4, sin(an) * 12.0);
   camera(p, ro, vec3(0.0, 1.8, 0.0) - vec3(cos(an), 0.0, sin(an)) * 1.0, 28.0, 0.0);
@@ -1109,6 +1114,7 @@ float hgt(vec2 xz) { float c = ss(-30.0, -40.0, xz.y + 6.0 * sin(xz.x * 0.05)); 
 vec3 thr(float s) { float z = mix(10.0, -33.0, s); float x = 4.0 * sin(z * 0.08) + 2.0; return vec3(x, hgt(vec2(x, z)) + 0.1, z); }
 ` + threadFn(24) + /* glsl */ `
 vec3 shade(vec2 p) {
+  RACE = 0.0; // no room to drive here: the thread runs through walls, stones or up a tower
   float lens = 24.0;
   vec3 ro = vec3(-4.0, 19.0, 24.0 - 3.0 * A);
   camera(p, ro, ro + vec3(0.12, -horizonTan(180.0, lens) - 0.06, -1.0), lens, 0.0);
