@@ -572,13 +572,14 @@ vec3 shade(vec2 p) {
     float ty = (y - RO.y) / RD.y; if (ty < 0.0 || ty > t) continue;
     vec3 q = RO + RD * ty;
     vec2 cc = floor(q.xz / CS); float pc = phase(cc);
-    if (pc < 0.3) continue;
+    if (pc < 0.3 || hash12(cc + 7.0) > 0.45) continue; // only some mounds give up a light: fewer, clearer streaks
     float my = (pc - 0.3) / 0.7; my = my * my * 46.0;
     vec2 o = (hash22(cc) - 0.5) * 0.45;
     vec3 m0 = vec3((cc.x + 0.5 + o.x) * CS, max(my - 4.0, 0.0), (cc.y + 0.5 + o.y) * CS), m1 = vec3(m0.x, my, m0.z);
     vec2 dt = raySeg(m0, m1);
     float fade = 1.0 - ss(0.8, 1.0, pc);
-    col += vec3(0.95, 0.9, 0.8) * (exp(-dt.x * dt.x / 0.02) * 1.3 + exp(-dt.x / 0.5) * 0.1) * fade * ss(-2.0, 2.0, y - m0.y) * ss(2.0, -2.0, y - m1.y);
+    float w2 = max(0.02, pow(ty * 0.0035, 2.0)), dim = 0.02 / w2; // never thinner than a pixel; far ones fainter
+    col += vec3(0.95, 0.9, 0.8) * (exp(-dt.x * dt.x / w2) * 1.3 * sqrt(dim) + exp(-dt.x / 0.5) * 0.1) * fade * ss(420.0, 120.0, ty) * ss(-2.0, 2.0, y - m0.y) * ss(2.0, -2.0, y - m1.y);
   }
   return col;
 }` };
@@ -591,7 +592,7 @@ float AMP;
 float hgt(vec2 xz) {
   float r = length(xz - vec2(6.0, -140.0));
   float h = sin(r * 0.21 - T * 2.0) * exp(-r * 0.004) * AMP * 0.9;
-  return h + 0.06 * vfbm(xz * 0.7, 2) + 0.4 * vfbm(xz * 0.02, 2);
+  return h + 0.06 * vfbm(xz * 0.7, 2) * ss(220.0, 60.0, length(xz - vec2(2.0, 30.0))) + 0.4 * vfbm(xz * 0.02, 2);
 }` + marchFn('hgt', 110, 0.55, 1200) + /* glsl */ `
 vec3 thr(float s) { float x = mix(-120.0, 120.0, s); float z = -55.0 - 0.3 * x - 0.002 * x * x; return vec3(x, hgt(vec2(x, z)) + 0.06, z); }
 ` + threadFn(40) + /* glsl */ `
@@ -608,7 +609,7 @@ vec3 shade(vec2 p) {
     vec3 x = RO + RD * t, n = nrm_hgt(x.xz, t);
     vec3 alb = vec3(0.30, 0.25, 0.20) * (0.9 + 0.1 * vfbm(x.xz * 0.5, 3));
     vec3 h = normalize(sd - RD);
-    float glint = pow(max(dot(n, h), 0.0), 220.0) * 3.0;
+    float glint = pow(max(dot(n, h), 0.0), 90.0) * 1.6 * ss(260.0, 40.0, t); // far glints alias into speckle: fade them
     col = alb * (sunc * 0.5 * max(dot(n, sd), 0.0) + vec3(0.14, 0.15, 0.20)) + sunc * glint * (0.15 + 0.85 * AMP);
     col = fogSun(col, t, 0.0025, RD, sd, vec3(0.40, 0.33, 0.30), sunc * 0.5);
   }
@@ -689,6 +690,7 @@ vec3 thr(float s) { return vec3(0.0, 0.03, mix(10.0, -160.0, s)); }
 ` + threadFn(10) + /* glsl */ `
 vec3 shade(vec2 p) {
   LZ = mix(6.0, -80.0, ss(0.0, D, L));
+  ORBK = 0.12;
   vec3 ro = vec3(0.55, 1.4, LZ + 6.5);
   camera(p, ro, vec3(0.0, 2.2, LZ - 40.0), 28.0, 0.0);
   vec3 sd = normalize(vec3(0.02, 0.12, -1.0));

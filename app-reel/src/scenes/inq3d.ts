@@ -10,11 +10,12 @@ vec3 RO; vec3 RD; vec3 CF;
 // Every shot keeps the plate's subject but re-frames it: a different focal length about the subject's place
 // on screen (upper half) and a fast lateral tracking arc around the target, alternating direction.
 uniform int SHOT; uniform float SHT, SHOTON;
+float ORBK = 1.0; // a plate inside walls (colonnade) sets this low before camera(): the arc would swing into them
 void camera(vec2 p, vec3 ro, vec3 ta, float lens, float roll) {
   if (SHOTON > 0.5) {
     float z = SHOT == 0 ? 1.0 : SHOT == 1 ? 1.55 : 1.25;
     vec2 F = vec2(0.0, SHOT == 0 ? 300.0 : 360.0);
-    float sp = SHOT == 0 ? 0.045 : SHOT == 1 ? -0.075 : 0.06; // rad/s of the tracking arc
+    float sp = (SHOT == 0 ? 0.045 : SHOT == 1 ? -0.075 : 0.06) * ORBK; // rad/s of the tracking arc
     float tt = ease_(clamp(SHT / 0.35, 0.0, 1.0)) * 0.35 + max(SHT - 0.35, 0.0); // whip in, then steady
     tt = min(tt, 6.0);
     vec3 d = ro - ta; float a = sp * tt + (SHOT == 2 ? -0.1 : 0.0);
