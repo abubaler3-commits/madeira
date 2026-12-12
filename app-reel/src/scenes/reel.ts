@@ -15,6 +15,7 @@ import { AD2 } from './plates-adiyat2';
 import { AD3, AD4 } from './plates-adiyat3';
 import { INQ } from './plates-inshiqaq';
 import { INQS, INS_HEAD } from './plates-inshiqaq-shots';
+import { ENG } from './plates-inq-eng';
 const CONCEPT = new URLSearchParams(location.search).get('concept') ?? '1';
 import { loadHorse, horseVS, HORSE_FS, shadowVS, SHADOW_FS, type HorseData } from './horse-mesh';
 
@@ -85,6 +86,7 @@ export default class Reel extends Scene {
   }
 
   cutsOf(sl: Slot, pl: Plate | undefined, seg: Seg | undefined): number[] {
+    if (META.id === 'inshiqaq' && CONCEPT === 'eng') return [];
     if (META.id === 'inshiqaq' && /^s\d+$/.test(sl.id)) return inqShotCuts(seg, sl.t0, sl.t1);
     const c: [number, number][] = pl?.cut ? (pl.cut as [number, number][]) : META.id === 'inshiqaq' && sl.id === 'basmala' ? inqCuts(seg, sl.t1 - sl.t0) : [];
     return c.map(([k, o]) => (seg?.words[k]?.start ?? 1e9) + o).sort((a, b) => a - b);
@@ -106,7 +108,7 @@ export default class Reel extends Scene {
     return m;
   }
 
-  plates(): Record<string, Plate> { return META.id === 'inshiqaq' ? INQ : META.id === 'adiyat' ? (CONCEPT === '2' ? AD2 : CONCEPT === '3' ? AD3 : CONCEPT === '4' ? AD4 : AD) : META.id === 'infitar' ? { ...PI, ...CINE } : PLATES; }
+  plates(): Record<string, Plate> { return META.id === 'inshiqaq' ? (CONCEPT === 'eng' ? { ...INQ, ...ENG } : INQ) : META.id === 'adiyat' ? (CONCEPT === '2' ? AD2 : CONCEPT === '3' ? AD3 : CONCEPT === '4' ? AD4 : AD) : META.id === 'infitar' ? { ...PI, ...CINE } : PLATES; }
 
   pass(id: string): FSPass {
     let p = this.passes.get(id);
