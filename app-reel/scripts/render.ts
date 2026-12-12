@@ -5,7 +5,7 @@
 //   plates:  bun scripts/render.ts plates   (renders one representative JPEG per plate into public/plates/ (used by the outro's rewind), times from plates.json or entry midpoints)
 //   perf:    bun scripts/render.ts perf --from 20 --to 25 [--only ids] [--samples 1] [--shutter 0.5]   (avg ms per frame incl. GPU sync and the export's pixel readback)
 //   video:   bun scripts/render.ts video [--from 0] [--to 156.65] [--fps 60] [--crf 16] [--x264 aq-mode=3] [--samples 1] [--shutter 0.5] [--out ../out/pdoom.mp4] [--noaudio]
-//            [--workers 2] [--chunk 8] [--mem-gb 1] [--spool-gb 20]
+//            [--workers 2] [--chunk 8] [--mem-gb 1] [--spool-gb 20] [--width 720 (encode at 720x1280)]
 //            --samples N averages N sub-frames per frame over shutter×(1/fps): motion blur + temporal AA;
 //            --samples auto picks the count per 32x32 tile (12, 36, 108 or 324, see Engine.render; --refine frame: per frame)
 //            --workers N headless Chromes render chunks of --chunk frames into one ffmpeg, in order (see video())
@@ -130,7 +130,7 @@ async function video(url: string, from: number, to: number, fps: number, out: st
   // Frames are sRGB (toSRGB in the final pass): convert with the BT.709 matrix and tag the stream,
   // otherwise ffmpeg converts with BT.601 while players and YouTube decode untagged HD as BT.709.
   // scale tags the matrix and range; primaries and transfer need setparams (the -color_* output flags don't reach the stream).
-  args.push('-vf', (PREVIEW ? 'vflip,scale=540:960:flags=area:out_color_matrix=bt709' : 'vflip,scale=out_color_matrix=bt709') + ',setparams=color_primaries=bt709:color_trc=bt709', '-c:v', 'libx264', '-preset', opt('preset', PREVIEW ? 'veryfast' : 'slow')!, '-crf', crf, '-pix_fmt', 'yuv420p', '-tune', 'grain', '-x264-params', opt('x264', 'aq-mode=3')!);
+  args.push('-vf', (PREVIEW ? 'vflip,scale=540:960:flags=area:out_color_matrix=bt709' : opt('width') ? `vflip,scale=${opt('width')}:${Math.round(+opt('width')! * 16 / 9 / 2) * 2}:flags=lanczos:out_color_matrix=bt709` : 'vflip,scale=out_color_matrix=bt709') + ',setparams=color_primaries=bt709:color_trc=bt709', '-c:v', 'libx264', '-preset', opt('preset', PREVIEW ? 'veryfast' : 'slow')!, '-crf', crf, '-pix_fmt', 'yuv420p', '-tune', 'grain', '-x264-params', opt('x264', 'aq-mode=3')!);
   if (!flag('noaudio')) args.push('-c:a', 'aac', '-b:a', '320k', '-shortest');
   args.push('-movflags', '+faststart', out);
   const ff = Bun.spawn(args, { stdin: 'pipe', stdout: 'inherit', stderr: 'inherit' });
