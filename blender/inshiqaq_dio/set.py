@@ -253,6 +253,8 @@ def build():
     e = sc.eevee; e.taa_render_samples = int(os.environ.get('TAA', '32')); e.use_soft_shadows = True; e.use_bloom = True; e.bloom_intensity = 0.03; e.bloom_threshold = 1.0
     e.use_gtao = True; e.gtao_distance = 0.08; e.use_ssr = True; e.volumetric_tile_size = '2'; e.volumetric_samples = 96; e.volumetric_start = 0.1; e.volumetric_end = 12
     e.use_volumetric_shadows = True; e.volumetric_shadow_samples = 32; e.shadow_cube_size = '2048'; e.shadow_cascade_size = '4096'; e.use_shadow_high_bitdepth = True
+    if os.environ.get('PREVIEW'):
+        e.volumetric_tile_size = '4'; e.volumetric_samples = 40; e.volumetric_shadow_samples = 12; e.shadow_cube_size = '1024'; e.shadow_cascade_size = '2048'; e.use_ssr = False
     sc.view_settings.view_transform = 'Filmic'; sc.view_settings.look = 'High Contrast'; sc.view_settings.exposure = -0.7
     vs = w.node_tree.nodes.new('ShaderNodeVolumeScatter'); vs.name = 'haze'; vs.inputs['Density'].default_value = 0.0; vs.inputs['Anisotropy'].default_value = 0.6
     w.node_tree.links.new(vs.outputs[0], w.node_tree.nodes['World Output'].inputs['Volume'])
