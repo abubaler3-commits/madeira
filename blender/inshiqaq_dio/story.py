@@ -63,18 +63,14 @@ def props_update(k, t):
         O['h9_hinge'].rotation_euler = (0, 0, -1.7 * a); O['h9_pl'].data.energy = 0.6 * a; em('h9_glow', 4 + 10 * a)
     # v11: the house falls in on itself and sinks
     if k == 11:
-        if 'h11' not in _init: _init['h11'] = {o.name: (tuple(o.location), tuple(o.rotation_euler)) for o in P['h11'] if o.type == 'MESH'}
-        for i, (nm, (l0, r0)) in enumerate(sorted(_init['h11'].items())):
-            a = ss(t0(11) + 0.8 + 0.18 * i, t0(11) + 1.6 + 0.18 * i, t); o = O[nm]
-            sx = 1 if l0[0] > 0 else -1; sy = 1 if l0[1] > 0 else -1
-            if nm.endswith('_roof'): o.location = (l0[0], l0[1], l0[2] - 0.05 * a); o.rotation_euler = (0.25 * a, -0.15 * a, 0)
-            else: o.location = (l0[0] + 0.02 * a * sx, l0[1] + 0.02 * a * sy, l0[2] - 0.03 * a); o.rotation_euler = (r0[0] - 1.1 * a * sy * (abs(l0[1]) > abs(l0[0])), r0[1] + 1.1 * a * sx * (abs(l0[0]) >= abs(l0[1])), r0[2])
-        O['h11'].location = S.G(-0.35, -0.15, -0.03 * ss(t1(11) - 1.6, t1(11), t))
+        a = ss(t0(11) + 0.6, t1(11) - 0.4, t); r = O['h11']
+        r.location = S.G(-0.35, -0.15, -0.065 * a ** 1.6); r.rotation_euler = (0.35 * a, -0.2 * a, -0.3 + 0.1 * a)
+        O['h11_roof'].location = (0.0, -0.02 * a, 0.074 - 0.03 * a); O['h11_roof'].rotation_euler = (0.3 * a, 0, 0)
     # v12: fire in the ravine
     if k == 12:
         a = ss(t0(12), t0(12) + 0.8, t)
         fm = bpy.data.materials['firem'].node_tree.nodes
-        fm['flick'].inputs['Location'].default_value = (0.3 * t, 0.0, -1.6 * t); fm['firek'].inputs[1].default_value = 160.0 * a
+        fm['flick'].inputs['Location'].default_value = (0.3 * t, 0.0, -1.6 * t); fm['firek'].inputs[1].default_value = 380.0 * a
         for i in range(3): O['firel%d' % i].data.energy = a * (3.0 + 1.2 * math.sin(t * 13 + i * 2.1) + 0.8 * math.sin(t * 29 + i))
     # v13: a lit house; its lamps go out one by one
     if k == 13:
@@ -99,7 +95,7 @@ def props_update(k, t):
             b = ss(0.05 * i, 0.55 + 0.05 * i, a); p1 = (tx + 0.04 * math.cos(i * 2.2), ty + 0.04 * math.sin(i * 2.2), tz + 0.01 * (i % 3))
             p = lv(p0, p1, b); o.location = (p[0], p[1], p[2] + 0.06 * math.sin(math.pi * b))
             o.rotation_euler = (0, 0.25 * math.sin(t * 30 + i), math.atan2(p1[1] - p0[1], p1[0] - p0[0]) - math.pi / 2)
-            o.scale = (1, 1, 1) if b < 0.98 else (0.6, 0.6, 0.6)
+            o.scale = (2.4,) * 3 if b < 0.98 else (1.4,) * 3
     # v19: seed -> tree -> fruit -> fruit falls (stage after stage)
     if k == 19:
         a = u(19, t); g = ss(0.12, 0.55, a)
@@ -111,7 +107,7 @@ def props_update(k, t):
             o.delta_location = (0, 0, -(o.location.z - O['t19root'].location.z - 0.004) * d)
     # v21: the sajda mark lights up over the open mushaf
     if k == 21:
-        a = ss(W0[21] + 2.0, W0[21] + 4.0, t); em('sajdam', 14.0 * a); O['mlight'].data.energy = 0.25 + 0.6 * a
+        a = ss(W0[21] + 2.0, W0[21] + 4.0, t); em('sajdam', 14.0 * a); O['mlight'].data.energy = 0.08 + 0.25 * a
     # v22: the door slams shut on the light
     if k == 22:
         a = ss(t0(22) + 1.2, t0(22) + 1.45, t); O['dw_hinge'].rotation_euler = (0, 0, -1.3 * (1 - a))
@@ -145,7 +141,7 @@ def update(t):
     elif 16 <= k <= 18: key, rl, rr, moon = 8, 120, 80, (1.2 if k == 18 else 0.4)
     kc, rc = (1.0, 0.93, 0.84), (1.0, 0.8, 0.6)
     if k == 16: key, rl, rr, kc, rc = 10, 60, 700, (1.0, 0.55, 0.4), (1.0, 0.32, 0.14)
-    if k == 17: key, rl, rr, moon = 3, 110, 20, 0.25
+    if k == 17: key, rl, rr, moon = 4, 140, 30, 0.7
     if k == 21: key, rl, rr = 30, 160, 140
     if k == 23: key, rl, rr = 30, 200, 60
     if k == 24: key, rl, rr = 4, 70, 20
@@ -168,6 +164,7 @@ def update(t):
         a = ss(t0(4) + 0.1 + h * 1.4, t0(4) + 0.55 + h * 1.4, t) if k >= 4 else 0.0
         o.data.shape_keys.key_blocks['open'].value = a
         s.rotation_euler = (r0[0] + 0.5 * a * (1 if h > 0.5 else -1), r0[1], r0[2]); s.location = (l0[0], l0[1], l0[2] - 0.004 * a)
+    for g in S.GRV: show([g[0], g[1]], k <= 5)
     # ---- books
     bR, pR = S.BOOKS['R']; bB, pB = S.BOOKS['B']
     show([bR] + list(bR.children_recursive), 7 <= k <= 8)
@@ -199,7 +196,7 @@ def update(t):
         bx, by = bR.location.x, bR.location.y
         a = u(k, t)
         if k == 7: look(lv((bx + 0.25, by - 0.3, S.TOP + 0.18), (bx + 0.2, by - 0.24, S.TOP + 0.15), a), (bx, by, S.TOP + 0.01), 70, 120)
-        else: look((bx - 0.12, by - 0.2, S.TOP + 0.12), (bx, by, S.TOP + 0.01), 85, 100)
+        else: look((bx + 0.42, by - 0.2, S.TOP + 0.38), (bx, by, S.TOP + 0.015), 55, 150)
     elif k == 10:
         bx, by = bB.location.x, bB.location.y; a = u(10, t)
         look(lv((bx - 0.3, by - 0.25, S.TOP + 0.09), (bx - 0.25, by - 0.22, S.TOP + 0.08), a), (bx, by, S.TOP + 0.01), 70, 120)
@@ -207,19 +204,19 @@ def update(t):
         a = u(6, t); look(lv((0.3, -1.45, 0.95), (0.2, -1.2, 0.88), a), (0.0, 0.1, S.TOP), 38, 160, (0, 0, S.TOP))
     elif k == 8:
         bx, by = bR.location.x, bR.location.y
-        look((bx + 0.1, by + 0.2, S.TOP + 0.13), (bx, by, S.TOP + 0.01), 80, 110)
+        look((bx + 0.42, by - 0.2, S.TOP + 0.38), (bx, by, S.TOP + 0.015), 55, 150)
     elif k == 9:
         x, y, z = S.G(0.3, 0.32); a = u(9, t)
-        look(lv((x + 0.3, y - 0.42, z + 0.13), (x + 0.22, y - 0.32, z + 0.09), a), (x, y, z + 0.035), 55, 130)
+        look(lv((x + 0.5, y - 0.7, z + 0.3), (x + 0.42, y - 0.6, z + 0.25), a), (x, y, z + 0.035), 50, 150)
     elif k == 11:
         x, y, z = S.G(-0.35, -0.15); a = u(11, t)
-        look(lv((x - 0.35, y - 0.4, z + 0.12), (x - 0.38, y - 0.33, z + 0.12), a), (x, y, z + 0.03), 55, 130)
+        look(lv((x - 0.45, y - 0.62, z + 0.28), (x - 0.42, y - 0.55, z + 0.25), a), (x, y, z + 0.02), 50, 150)
     elif k == 12:
         a = u(12, t); x, y, z = S.G(0.25, -0.35)
-        look(lv((x + 0.45, y - 0.55, z + 0.16), (x + 0.38, y - 0.46, z + 0.13), a), (x, y, z + 0.02), 45, 140)
+        look(lv((x + 0.55, y - 0.7, z + 0.38), (x + 0.48, y - 0.6, z + 0.33), a), (x, y, z + 0.02), 42, 150)
     elif k == 13:
         x, y, z = S.G(-0.05, 0.45); a = u(13, t)
-        look(lv((x + 0.22, y + 0.45, z + 0.1), (x + 0.16, y + 0.4, z + 0.09), a), (x, y, z + 0.05), 55, 130)
+        look(lv((x + 0.35, y + 0.75, z + 0.28), (x + 0.3, y + 0.66, z + 0.24), a), (x, y, z + 0.04), 50, 150)
     elif k == 14:
         a = u(14, t); look(lv((-0.45, 1.0, 1.05), (-0.4, 0.95, 1.0), a), (0.25, -0.2, S.TOP), 34, 150, (0.1, 0.0, S.TOP))
     elif k == 15:
@@ -228,20 +225,20 @@ def update(t):
         a = u(16, t); look(lv((0.55, -2.4, 0.66), (0.5, -2.2, 0.66), a), (-0.25, 0.6, 0.72), 30, 160, (0, 0, S.TOP))
     elif k == 17:
         x, y, z = S.G(0.42, 0.1); a = u(17, t)
-        look(lv((x + 0.4, y - 0.75, z + 0.1), (x + 0.33, y - 0.66, z + 0.1), a), (x - 0.05, y + 0.2, z + 0.2), 34, 130, (x, y, z + 0.1))
+        look(lv((x + 0.5, y - 0.9, z + 0.06), (x + 0.42, y - 0.8, z + 0.06), a), (x - 0.1, y + 0.4, z + 0.45), 30, 60, (x, y, z + 0.1))
     elif k == 19:
         a = u(19, t); orbit(lerp(-0.3, 0.35, a), 0.62, S.TOP + 0.2, (0.0, 0.05, S.TOP + 0.07), 45, 140)
     elif k == 20:
         a = u(20, t); look(lv((0.36, -1.3, S.TOP + 0.2), (0.3, -1.1, S.TOP + 0.18), a), (-0.22, 0.3, S.TOP), 32, 150)
     elif k == 21:
         x, y, z = S.G(0.0, 0.25); a = u(21, t)
-        look(lv((0.08, y - 0.48, z + 0.12), (0.05, y - 0.38, z + 0.11), a), (0.0, y, z + 0.08), 55, 120)
+        look(lv((0.16, y - 0.9, z + 0.22), (0.12, y - 0.78, z + 0.19), a), (0.0, y, z + 0.07), 50, 140)
     elif k == 22:
         x, y, z = S.G(-0.25, 0.2)
-        look((x + 0.12, y - 0.45, z + 0.08), (x, y, z + 0.06), 52, 120)
+        look((x + 0.25, y - 0.75, z + 0.18), (x, y, z + 0.06), 50, 140)
     elif k == 23:
         a = u(23, t); x, y, z = S.G(0.02, -0.1)
-        look(lv((x + 0.2, y - 0.4, z + 0.13), (x + 0.15, y - 0.33, z + 0.11), a), (x, y, z + 0.02), 60, 120)
+        look(lv((x + 0.35, y - 0.6, z + 0.24), (x + 0.3, y - 0.52, z + 0.21), a), (x, y, z + 0.02), 55, 140)
     elif k == 24:
         a = u(24, t); orbit(lerp(0.55, 0.65, a), 3.0, 0.85, (0, 0, 0.8), 30, 140, (0, 0, S.TOP))
     elif k == 18:

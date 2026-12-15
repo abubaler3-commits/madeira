@@ -81,8 +81,8 @@ def build_props():
     # v11: a house on the dark side that crumbles (its walls fall outward and sink)
     P['h11t'] = house('h11', G(-0.35, -0.15, 0.0), -0.3, lit=False, wall=(0.3, 0.24, 0.18))
     # v12: a ravine with fire in it
-    rv = cube('ravine', G(0.25, -0.35, -0.012), (0.34, 0.05, 0.03), mat_principled('ravinem', (0.01, 0.008, 0.006), 0.9), rot=(0, 0, 0.5))
-    bpy.ops.mesh.primitive_cube_add(size=1.0, location=G(0.25, -0.35, 0.02)); fv = bpy.context.object; fv.name = 'fire'; fv.scale = (0.17, 0.028, 0.035); fv.rotation_euler = (0, 0, 0.5)
+    rv = cube('ravine', G(0.25, -0.35, -0.016), (0.36, 0.05, 0.03), mat_principled('ravinem', (0.01, 0.008, 0.006), 0.9), rot=(0, 0, 0.5))
+    bpy.ops.mesh.primitive_cube_add(size=1.0, location=G(0.25, -0.35, 0.04)); fv = bpy.context.object; fv.name = 'fire'; fv.scale = (0.17, 0.03, 0.06); fv.rotation_euler = (0, 0, 0.5)
     fv.data.materials.append(fire_mat()); grp('fire', [rv, fv])
     for i in range(3):
         pl = bpy.data.lights.new('firel%d' % i, 'POINT'); pl.energy = 0.0; pl.color = (1.0, 0.42, 0.12); pl.shadow_soft_size = 0.03
@@ -129,7 +129,14 @@ def build_props():
             mw = o.matrix_world.copy(); o.parent = rt; o.matrix_parent_inverse = rt.matrix_world.inverted(); o.matrix_world = mw
     grp('t19', [rt])
     # v20: a lit path, open, with no prints on it
-    pv = cube('litpath', G(-0.1, 0.0, 0.0008), (0.035, 1.3, 0.0005), emis('litpathm', (1.0, 0.82, 0.55), 2.5), rot=(0, 0, 0.35)); grp('path20', [pv])
+    # small lamps set along an open path (no prints on it)
+    d = (-math.sin(0.35), math.cos(0.35)); lm = emis('litpathm', (1.0, 0.78, 0.45), 30.0); pl = []
+    for i in range(14):
+        a = -0.6 + 1.2 * i / 13
+        for sd in (-1, 1):
+            x = -0.1 + d[0] * a + d[1] * 0.03 * sd; y = d[1] * a - d[0] * 0.03 * sd
+            bpy.ops.mesh.primitive_uv_sphere_add(radius=0.0032, location=G(x, y, 0.004)); o = bpy.context.object; o.name = 'plamp%d_%d' % (i, sd); o.data.materials.append(lm); pl.append(o)
+    grp('path20', pl)
     # v21: a mihrab niche, a rehal with the open mushaf, the sajda mark ۩
     grp('mihrab', mihrab())
     # v22: a free-standing doorway with light behind; its door slams shut
@@ -148,11 +155,14 @@ def fire_mat():
     N.remove(N['Principled BSDF']); out = N['Material Output']
     pv = N.new('ShaderNodeVolumePrincipled'); pv.inputs['Density'].default_value = 0.0
     tc = N.new('ShaderNodeTexCoord'); mp = N.new('ShaderNodeMapping'); mp.name = 'flick'; L.new(tc.outputs['Object'], mp.inputs['Vector'])
-    nz = N.new('ShaderNodeTexNoise'); nz.inputs['Scale'].default_value = 3.0; nz.inputs['Detail'].default_value = 6; L.new(mp.outputs['Vector'], nz.inputs['Vector'])
+    nz = N.new('ShaderNodeTexNoise'); nz.inputs['Scale'].default_value = 5.0; nz.inputs['Detail'].default_value = 6; L.new(mp.outputs['Vector'], nz.inputs['Vector'])
     sep = N.new('ShaderNodeSeparateXYZ'); L.new(tc.outputs['Object'], sep.inputs[0])
     gz = N.new('ShaderNodeMapRange'); gz.inputs['From Min'].default_value = 1.0; gz.inputs['From Max'].default_value = -1.0; L.new(sep.outputs['Z'], gz.inputs['Value'])
     mx = N.new('ShaderNodeMath'); mx.operation = 'MULTIPLY'; L.new(nz.outputs['Fac'], mx.inputs[0]); L.new(gz.outputs['Result'], mx.inputs[1])
-    rp = N.new('ShaderNodeMapRange'); rp.inputs['From Min'].default_value = 0.25; rp.inputs['From Max'].default_value = 0.7; L.new(mx.outputs[0], rp.inputs['Value'])
+    ln = N.new('ShaderNodeVectorMath'); ln.operation = 'LENGTH'; L.new(tc.outputs['Object'], ln.inputs[0])
+    fe = N.new('ShaderNodeMapRange'); fe.inputs['From Min'].default_value = 0.8; fe.inputs['From Max'].default_value = 0.2; L.new(ln.outputs['Value'], fe.inputs['Value'])
+    m2 = N.new('ShaderNodeMath'); m2.operation = 'MULTIPLY'; L.new(mx.outputs[0], m2.inputs[0]); L.new(fe.outputs['Result'], m2.inputs[1])
+    rp = N.new('ShaderNodeMapRange'); rp.inputs['From Min'].default_value = 0.22; rp.inputs['From Max'].default_value = 0.55; L.new(m2.outputs[0], rp.inputs['Value'])
     k = N.new('ShaderNodeMath'); k.name = 'firek'; k.operation = 'MULTIPLY'; k.inputs[1].default_value = 0.0; L.new(rp.outputs['Result'], k.inputs[0])
     bb = N.new('ShaderNodeBlackbody'); bb.inputs['Temperature'].default_value = 1500
     L.new(bb.outputs[0], pv.inputs['Emission Color']); L.new(k.outputs[0], pv.inputs['Emission Strength'])
@@ -195,10 +205,17 @@ def mihrab():
     # a wall with an arched niche, built from a slab, two jambs and an arch ring
     objs.append(cube('mwall_l', (x0 - 0.075, y0 + 0.012, z0 + 0.085), (0.07, 0.03, 0.17), st, bevel=0.001))
     objs.append(cube('mwall_r', (x0 + 0.075, y0 + 0.012, z0 + 0.085), (0.07, 0.03, 0.17), st, bevel=0.001))
-    objs.append(cube('mwall_b', (x0, y0 + 0.03, z0 + 0.085), (0.08, 0.006, 0.17), st))
+    objs.append(cube('mwall_b', (x0, y0 + 0.03, z0 + 0.085), (0.08, 0.006, 0.17), mat_rough('mnichem', (0.16, 0.13, 0.1), (0.22, 0.18, 0.14), 0.9, 200.0, 0.3)))
     objs.append(cube('mwall_t', (x0, y0 + 0.012, z0 + 0.155), (0.08, 0.03, 0.03), st))
-    bpy.ops.mesh.primitive_torus_add(major_radius=0.04, minor_radius=0.006, major_segments=48, minor_segments=8, location=(x0, y0 - 0.003, z0 + 0.12), rotation=(math.pi / 2, 0, 0))
-    a = bpy.context.object; a.name = 'march'; a.data.materials.append(mat_principled('mgold', (0.85, 0.6, 0.3), 0.3, 1.0)); objs.append(a)
+    cu = bpy.data.curves.new('march', 'CURVE'); cu.dimensions = '3D'; cu.bevel_depth = 0.0035; cu.bevel_resolution = 3
+    sp = cu.splines.new('POLY'); pts = []
+    for i in range(25):
+        th = math.pi * i / 24; sgn = 1 if th < math.pi / 2 else -1
+        pts.append((x0 + 0.04 * math.cos(th), y0 - 0.004, z0 + 0.1 + 0.05 * math.sin(th) ** 0.8))
+    pts = [(x0 + 0.04, y0 - 0.004, z0)] + pts + [(x0 - 0.04, y0 - 0.004, z0)]
+    sp.points.add(len(pts) - 1)
+    for p_, c in zip(sp.points, pts): p_.co = (*c, 1)
+    a = bpy.data.objects.new('march', cu); link(a); cu.materials.append(mat_principled('mgold', (0.85, 0.6, 0.3), 0.35, 1.0)); objs.append(a)
     # rehal (crossed stand) and an open mushaf on it
     wd = mat_rough('rehalm', (0.18, 0.1, 0.05), (0.3, 0.18, 0.1), 0.6, 300.0, 0.3)
     for s in (-1, 1):
