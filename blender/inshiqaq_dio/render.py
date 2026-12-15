@@ -6,6 +6,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import set as V, story as S
 a = sys.argv[sys.argv.index('--') + 1:]
 V.build()
+import props; props.build_props()
 sc = bpy.context.scene
 if a[0] == 'stills':
     ts = [float(x) for x in a[1].split(',')]; out = a[2]
