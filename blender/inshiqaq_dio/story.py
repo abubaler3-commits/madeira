@@ -70,8 +70,8 @@ def props_update(k, t):
     if k == 12:
         a = ss(t0(12), t0(12) + 0.8, t)
         fm = bpy.data.materials['firem'].node_tree.nodes
-        fm['flick'].inputs['Location'].default_value = (0.3 * t, 0.0, -1.6 * t); fm['firek'].inputs[1].default_value = 380.0 * a
-        for i in range(3): O['firel%d' % i].data.energy = a * (3.0 + 1.2 * math.sin(t * 13 + i * 2.1) + 0.8 * math.sin(t * 29 + i))
+        fm['flick'].inputs['Location'].default_value = (0.3 * t, 0.0, -1.6 * t); fm['firek'].inputs[1].default_value = 900.0 * a
+        for i in range(3): O['firel%d' % i].data.energy = a * (8.0 + 2 * 1.2 * math.sin(t * 13 + i * 2.1) + 0.8 * math.sin(t * 29 + i))
     # v13: a lit house; its lamps go out one by one
     if k == 13:
         for i in range(9): em('lampm%d' % i, 40.0 * (1 - ss(t0(13) + 0.8 + 0.32 * i, t0(13) + 0.9 + 0.32 * i, t)))
@@ -199,9 +199,9 @@ def update(t):
         else: look((bx + 0.42, by - 0.2, S.TOP + 0.38), (bx, by, S.TOP + 0.015), 55, 150)
     elif k == 10:
         bx, by = bB.location.x, bB.location.y; a = u(10, t)
-        look(lv((bx - 0.3, by - 0.25, S.TOP + 0.09), (bx - 0.25, by - 0.22, S.TOP + 0.08), a), (bx, by, S.TOP + 0.01), 70, 120)
+        look(lv((bx - 0.3, by - 0.25, S.TOP + 0.09), (bx - 0.25, by - 0.22, S.TOP + 0.08), a), (bx, by, S.TOP + 0.01), 70, 280)
     elif k == 6:
-        a = u(6, t); look(lv((0.3, -1.45, 0.95), (0.2, -1.2, 0.88), a), (0.0, 0.1, S.TOP), 38, 160, (0, 0, S.TOP))
+        a = u(6, t); look(lv((0.3, -1.7, 1.05), (0.22, -1.5, 1.0), a), (0.0, 0.2, S.TOP), 36, 230, (0, -0.2, S.TOP))
     elif k == 8:
         bx, by = bR.location.x, bR.location.y
         look((bx + 0.42, by - 0.2, S.TOP + 0.38), (bx, by, S.TOP + 0.015), 55, 150)
@@ -225,14 +225,14 @@ def update(t):
         a = u(16, t); look(lv((0.55, -2.4, 0.66), (0.5, -2.2, 0.66), a), (-0.25, 0.6, 0.72), 30, 160, (0, 0, S.TOP))
     elif k == 17:
         x, y, z = S.G(0.42, 0.1); a = u(17, t)
-        look(lv((x + 0.5, y - 0.9, z + 0.06), (x + 0.42, y - 0.8, z + 0.06), a), (x - 0.1, y + 0.4, z + 0.45), 30, 60, (x, y, z + 0.1))
+        look(lv((x + 0.4, y - 0.8, z + 0.07), (x + 0.34, y - 0.7, z + 0.07), a), (x, y, z + 0.12), 38, 260, (x, y, z + 0.1))
     elif k == 19:
         a = u(19, t); orbit(lerp(-0.3, 0.35, a), 0.62, S.TOP + 0.2, (0.0, 0.05, S.TOP + 0.07), 45, 140)
     elif k == 20:
         a = u(20, t); look(lv((0.36, -1.3, S.TOP + 0.2), (0.3, -1.1, S.TOP + 0.18), a), (-0.22, 0.3, S.TOP), 32, 150)
     elif k == 21:
         x, y, z = S.G(0.0, 0.25); a = u(21, t)
-        look(lv((0.16, y - 0.9, z + 0.22), (0.12, y - 0.78, z + 0.19), a), (0.0, y, z + 0.07), 50, 140)
+        look(lv((0.16, y - 0.95, z + 0.24), (0.12, y - 0.82, z + 0.21), a), (0.0, y, z + 0.06), 50, 290)
     elif k == 22:
         x, y, z = S.G(-0.25, 0.2)
         look((x + 0.25, y - 0.75, z + 0.18), (x, y, z + 0.06), 50, 140)

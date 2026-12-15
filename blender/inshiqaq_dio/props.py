@@ -196,7 +196,7 @@ def bolt():
 def bird_mesh():
     V = [(0, 0.004, 0), (-0.012, -0.002, 0.003), (0.012, -0.002, 0.003), (0, -0.006, 0)]
     F = [(0, 1, 3), (0, 3, 2)]
-    o = mesh_obj('birdproto', V, F, mat_principled('birdm', (0.03, 0.03, 0.035), 0.8), smooth=False); me = o.data; bpy.data.objects.remove(o); return me
+    o = mesh_obj('birdproto', V, F, mat_principled('birdm', (0.45, 0.42, 0.38), 0.8), smooth=False); me = o.data; bpy.data.objects.remove(o); return me
 
 def mihrab():
     st = mat_rough('mihrabm', (0.5, 0.44, 0.36), (0.66, 0.6, 0.5), 0.85, 200.0, 0.4)
