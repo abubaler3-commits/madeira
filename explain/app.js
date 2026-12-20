@@ -4,6 +4,14 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { BokehPass } from 'three/addons/postprocessing/BokehPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+import { SimplexNoise } from 'three/addons/math/SimplexNoise.js';
 import { BUILD, CARDS, TITLES } from './verses.js';
 
 const W = 1080, H = 1920;
@@ -32,6 +40,22 @@ function canvasTex(w, h, fn) { const c = document.createElement('canvas'); c.wid
 const T_BEAM = canvasTex(64, 256, (c, w, h) => { const gr = c.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, 'rgba(255,255,250,0.9)'); gr.addColorStop(1, 'rgba(255,255,250,0)'); c.fillStyle = gr; c.fillRect(0, 0, w, h); const gx = c.createLinearGradient(0, 0, w, 0); gx.addColorStop(0, 'rgba(0,0,0,1)'); gx.addColorStop(0.5, 'rgba(0,0,0,0)'); gx.addColorStop(1, 'rgba(0,0,0,1)'); c.globalCompositeOperation = 'destination-out'; c.fillStyle = gx; c.fillRect(0, 0, w, h); });
 const T_BUB = canvasTex(128, 128, (c) => { const gr = c.createRadialGradient(64, 64, 40, 64, 64, 62); gr.addColorStop(0, 'rgba(255,255,255,0.03)'); gr.addColorStop(0.85, 'rgba(255,255,255,0.25)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = gr; c.beginPath(); c.arc(64, 64, 62, 0, 7); c.fill(); c.fillStyle = 'rgba(255,255,255,0.7)'; c.beginPath(); c.ellipse(44, 40, 10, 6, -0.7, 0, 7); c.fill(); });
 const T_GLOW = canvasTex(256, 256, (c) => { const gr = c.createRadialGradient(128, 128, 0, 128, 128, 128); gr.addColorStop(0, 'rgba(255,240,200,1)'); gr.addColorStop(0.3, 'rgba(255,230,170,0.5)'); gr.addColorStop(1, 'rgba(255,230,170,0)'); c.fillStyle = gr; c.fillRect(0, 0, 256, 256); });
+export const SN = new SimplexNoise({ random: RNG(7) });
+export function fbm(x, y, z = 0, o = 4) { let a = 0, f = 1, w = 0.5; for (let i = 0; i < o; i++) { a += w * SN.noise3d(x * f, y * f, z * f); f *= 2.03; w *= 0.5; } return a; }
+// marble top with a gold-inlaid eight-point star band: colour map + metalness/roughness map share one layout
+function inlay(c, w, gold) {
+  const cx = w / 2, R0 = w * 0.47; c.save(); c.translate(cx, cx); c.lineWidth = w * 0.006; c.strokeStyle = c.fillStyle = gold;
+  for (const r of [R0, R0 * 0.9, R0 * 0.3]) { c.beginPath(); c.arc(0, 0, r, 0, 7); c.stroke(); }
+  for (let i = 0; i < 24; i++) { const a = i / 24 * Math.PI * 2, r1 = R0 * 0.905, r2 = R0 * 0.995; c.save(); c.rotate(a); c.beginPath(); // small 8-point stars in the band
+    for (let k = 0; k < 16; k++) { const rr = k % 2 ? w * 0.008 : w * 0.018, b = k / 16 * Math.PI * 2; c.lineTo((r1 + r2) / 2 + rr * Math.cos(b), rr * Math.sin(b)); } c.closePath(); c.stroke(); c.restore(); }
+  c.beginPath(); for (let k = 0; k < 16; k++) { const rr = k % 2 ? R0 * 0.17 : R0 * 0.3, b = k / 16 * Math.PI * 2 + Math.PI / 8; c.lineTo(rr * Math.cos(b), rr * Math.sin(b)); } c.closePath(); c.stroke(); c.restore();
+}
+const MARBLE = (() => { const n = 1024, col = document.createElement('canvas'); col.width = col.height = n; const c = col.getContext('2d'), im = c.createImageData(n, n);
+  for (let y = 0; y < n; y += 1) for (let x = 0; x < n; x += 1) { const u = x / n * 3, v = y / n * 3, w = fbm(u, v, 0, 5), vein = Math.pow(1 - Math.abs(Math.sin((u + v * 0.6 + 2.2 * w) * 3.1)), 9), cloud = 0.5 + 0.5 * fbm(u * 2, v * 2, 3, 3);
+    const k = (y * n + x) * 4, base = 236 + 10 * cloud - 70 * vein; im.data[k] = base - 4; im.data[k + 1] = base + 1; im.data[k + 2] = base - 8; im.data[k + 3] = 255; }
+  c.putImageData(im, 0, 0); inlay(c, n, '#c9973e');
+  const mr = document.createElement('canvas'); mr.width = mr.height = n; const m = mr.getContext('2d'); m.fillStyle = 'rgb(0,90,0)'; m.fillRect(0, 0, n, n); inlay(m, n, 'rgb(0,60,255)'); // G=roughness B=metalness
+  const T1 = new THREE.CanvasTexture(col), T2 = new THREE.CanvasTexture(mr); T1.colorSpace = THREE.SRGBColorSpace; T1.anisotropy = T2.anisotropy = 8; return { col: T1, mr: T2, side: T1 }; })();
 export const MAT = {
   glass: () => new THREE.MeshPhysicalMaterial({ color: 0xe9f3ea, roughness: 0.08, transmission: 0.85, thickness: 0.4, ior: 1.4, clearcoat: 1, transparent: true, opacity: 0.95 }),
   clay: (c, r = 0.6) => new THREE.MeshPhysicalMaterial({ color: c, roughness: r, clearcoat: 0.2 }),
@@ -46,18 +70,22 @@ export function updBurst(grp, o, t, floor = -0.02, grav = 4) { grp.children.forE
 // ---------------------------------------------------------------- the studio (same for every verse)
 export function studio(opts = {}) {
   const s = new THREE.Scene(); s.environment = ENV; s.environmentIntensity = 0.9;
-  s.background = canvasTex(64, 512, (c, w, h) => { const gr = c.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, opts.top || '#d5e0d3'); gr.addColorStop(0.55, opts.mid || '#adc0aa'); gr.addColorStop(1, opts.bot || '#7f9580'); c.fillStyle = gr; c.fillRect(0, 0, w, h); });
-  const key = new THREE.DirectionalLight(0xfffaf0, 2.2); key.position.set(1.5, 9, 3); key.castShadow = true; key.shadow.mapSize.set(2048, 2048);
-  Object.assign(key.shadow.camera, { left: -4, right: 4, top: 4, bottom: -4, near: 1, far: 20 }); key.shadow.radius = 8; key.shadow.bias = -0.0004; s.add(key); s.userData.key = key;
-  s.add(new THREE.HemisphereLight(0xffffff, 0x7f9a80, 0.8));
-  // glass pedestal with a soft green inner ring
-  const ped = new THREE.Group();
-  const disc = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.25, 0.22, 128), MAT.glass()); disc.position.y = -0.11; disc.receiveShadow = true; ped.add(disc);
-  const top = new THREE.Mesh(new THREE.CylinderGeometry(2.18, 2.18, 0.01, 128), new THREE.MeshPhysicalMaterial({ color: 0xdfeadf, roughness: 0.35, transparent: true, opacity: 0.55 })); top.position.y = 0.005; top.receiveShadow = true; ped.add(top);
-  const rim = new THREE.Mesh(new THREE.TorusGeometry(2.22, 0.012, 8, 160), new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xffffff, emissiveIntensity: 0.6 })); rim.rotation.x = Math.PI / 2; ped.add(rim);
+  s.background = canvasTex(64, 512, (c, w, h) => { const gr = c.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, opts.top || '#dfe7da'); gr.addColorStop(0.55, opts.mid || '#b9c9b4'); gr.addColorStop(1, opts.bot || '#8fa58b'); c.fillStyle = gr; c.fillRect(0, 0, w, h); });
+  const key = new THREE.DirectionalLight(0xfffaf0, 2.2); key.position.set(3.5, 9, 4); key.castShadow = true; key.shadow.mapSize.set(2048, 2048);
+  Object.assign(key.shadow.camera, { left: -6, right: 6, top: 6, bottom: -6, near: 1, far: 24 }); key.shadow.radius = 6; key.shadow.blurSamples = 16; key.shadow.bias = -0.0004; s.add(key); s.userData.key = key;
+  s.add(new THREE.HemisphereLight(0xfffdf6, 0x7f9a80, 0.6)); const rimL = new THREE.DirectionalLight(0xe8f2ff, 1.2); rimL.position.set(-4, 4, -6); s.add(rimL);
+  // marble plinth (lathe profile, bevelled) with a gold-inlaid star top and a thin gold lip
+  const ped = new THREE.Group(), prof = [[0, -0.62], [2.05, -0.62], [2.12, -0.58], [2.12, -0.5], [2.0, -0.46], [2.0, -0.12], [2.18, -0.08], [2.24, -0.03], [2.24, 0]].map(([x, y]) => new THREE.Vector2(x, y));
+  const body = new THREE.Mesh(new THREE.LatheGeometry(prof, 160), new THREE.MeshPhysicalMaterial({ color: 0xeeebe2, roughness: 0.32, clearcoat: 0.6, clearcoatRoughness: 0.2, map: MARBLE.side })); body.castShadow = body.receiveShadow = true; ped.add(body);
+  const topm = new THREE.Mesh(new THREE.CircleGeometry(2.24, 160), new THREE.MeshPhysicalMaterial({ map: MARBLE.col, roughnessMap: MARBLE.mr, metalnessMap: MARBLE.mr, metalness: 1, roughness: 1, clearcoat: 0.5, clearcoatRoughness: 0.15 }));
+  topm.rotation.x = -Math.PI / 2; topm.position.y = 0.001; topm.receiveShadow = true; ped.add(topm); s.userData.pedTop = topm;
+  for (const [r, y] of [[2.245, -0.015], [2.125, -0.54]]) { const lip = new THREE.Mesh(new THREE.TorusGeometry(r, 0.014, 12, 200), MAT.gold()); lip.rotation.x = Math.PI / 2; lip.position.y = y; ped.add(lip); }
   s.add(ped); s.userData.ped = ped;
+  // soft studio floor, fogged into the backdrop
+  const floor = new THREE.Mesh(new THREE.CircleGeometry(40, 64), new THREE.MeshStandardMaterial({ color: opts.floor || 0xb3c4ae, roughness: 0.95 })); floor.rotation.x = -Math.PI / 2; floor.position.y = -0.62; floor.receiveShadow = true; s.add(floor);
+  s.fog = new THREE.Fog(opts.fog || 0xb5c6b1, 22, 70);
   // light beams from above
-  const beams = new THREE.Group(); [[0, 0, 1.6, 0.9], [-1.6, 0.3, 0.9, 0.45], [1.7, -0.2, 0.8, 0.4]].forEach(([x, z, r, o]) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.35, r * 1.5, 9, 48, 1, true), new THREE.MeshBasicMaterial({ map: T_BEAM, transparent: true, opacity: o * 0.35, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })); m.position.set(x, 4.3, z - 0.6); m.material.opacity *= 0.6; beams.add(m); }); s.add(beams);
+  const beams = new THREE.Group(); [[0, 0, 1.6, 0.9], [-1.6, 0.3, 0.9, 0.45], [1.7, -0.2, 0.8, 0.4]].forEach(([x, z, r, o]) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.35, r * 1.5, 9, 48, 1, true), new THREE.MeshBasicMaterial({ map: T_BEAM, transparent: true, opacity: o * 0.35, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })); m.position.set(x, 4.3, z - 0.6); m.material.opacity *= 0.45; beams.add(m); }); s.add(beams);
   // sparkles in the main beam and bubbles drifting
   const r = RNG(3), sp = new Float32Array(400 * 3); for (let i = 0; i < 400; i++) { sp[i * 3] = (r() - 0.5) * 2.6; sp[i * 3 + 1] = r() * 7; sp[i * 3 + 2] = (r() - 0.5) * 1.2 - 0.5; }
   const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.BufferAttribute(sp, 3)); const spark = new THREE.Points(sg, new THREE.PointsMaterial({ color: 0xffffff, size: 0.025, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false })); s.add(spark); s.userData.spark = spark;
@@ -71,7 +99,18 @@ function studioTick(s, t) {
 export const cam = new THREE.PerspectiveCamera(30, W / H, 0.1, 100);
 cam.setViewOffset(W, H, 0, H * 0.13, W, H);
 export function shot(pos, tgt, k = 1.75) { // k: pull back from the target so the pedestal sits mid-frame above the verse
-  const T = new THREE.Vector3(...tgt), P = new THREE.Vector3(...pos).sub(T).multiplyScalar(k).add(T); cam.position.copy(P); cam.lookAt(T); }
+  const T = new THREE.Vector3(...tgt), P = new THREE.Vector3(...pos).sub(T).multiplyScalar(k).add(T); cam.position.copy(P); cam.lookAt(T); FOCUS.d = P.distanceTo(T); }
+// post: AO -> bloom -> depth of field -> output -> grain/vignette
+const CMP = new EffectComposer(R); CMP.setPixelRatio(1); CMP.setSize(W, H);
+const P_R = new RenderPass(new THREE.Scene(), cam), P_AO = new GTAOPass(new THREE.Scene(), cam, W, H);
+P_AO.updateGtaoMaterial({ radius: 0.5, distanceExponent: 1.5, thickness: 1, scale: 1.2, samples: 12 }); P_AO.blendIntensity = 0.85;
+const P_BL = new UnrealBloomPass(new THREE.Vector2(W / 2, H / 2), 0.22, 0.35, 2.2);
+const P_DOF = new BokehPass(new THREE.Scene(), cam, { focus: 8, aperture: 0.0012, maxblur: 0.006 });
+const P_G = new ShaderPass({ uniforms: { tDiffuse: { value: null }, uT: { value: 0 } }, vertexShader: 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
+  fragmentShader: 'uniform sampler2D tDiffuse; uniform float uT; varying vec2 vUv; float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233))+uT)*43758.5453); } void main(){ vec4 c=texture2D(tDiffuse,vUv); vec2 d=vUv-vec2(.5,.47); c.rgb*=1.-0.28*smoothstep(.25,.85,length(d*vec2(1.,.75))); c.rgb+=(h(vUv*1000.)-.5)*0.025; gl_FragColor=c; }' });
+{ const r0 = P_AO.render.bind(P_AO); P_AO.render = (...a) => { const hid = []; P_AO.scene.traverse(o => { if (o.visible && (o.isSprite || o.isPoints || (o.material && o.material.transparent && o.material.depthWrite === false))) { o.visible = false; hid.push(o); } }); r0(...a); hid.forEach(o => o.visible = true); }; }
+[P_R, P_AO, P_BL, P_DOF, new OutputPass(), P_G].forEach(p => CMP.addPass(p));
+export const FOCUS = { d: 8 };
 export function cut(t, list) { let c = list[0]; for (const x of list) if (t >= x[0]) c = x; c[1](t - c[0]); }
 
 // ---------------------------------------------------------------- 2D layer: title, cards, verse pill, tafsir
@@ -128,7 +167,7 @@ window.renderAt = (t) => {
   const key = BUILD[k] ? k : 'idle'; const o = CACHE[key] || (CACHE[key] = (BUILD[key] || BUILD.idle)());
   const t0 = line ? line.start - LEAD : 0, t1 = line ? (LINES.find(l => l.n === k + 1)?.start ?? OUT) - LEAD : 1;
   studioTick(o.s, t); o.upd(t - t0, (t - t0) / (t1 - t0), t);
-  R.render(o.s, cam); g.clearRect(0, 0, W, H); g.drawImage(R.domElement, 0, 0);
+  P_R.scene = P_AO.scene = P_DOF.scene = o.s; P_DOF.uniforms.focus.value = FOCUS.d; P_G.uniforms.uT.value = t % 7; CMP.render(); g.clearRect(0, 0, W, H); g.drawImage(R.domElement, 0, 0);
   const fin = seg(t - t0, 0.05, 0.45), fout = 1 - seg(t, t1 - 0.25, t1);
   const ti = TITLES[k]; if (ti) title(ti[0], fin * fout, ti[1]);
   const cs = CARDS[k] || []; cs.forEach((c, i) => { const a = seg(t - t0, c.at, c.at + 0.4) * (c.until ? 1 - seg(t - t0, c.until, c.until + 0.3) : 1) * fout; if (a > 0) card(c, a, i, cs.length); });
