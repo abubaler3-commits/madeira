@@ -60,7 +60,10 @@ export const A = {
     const tr = terrain(s, 2.1, 170, (x, z, t) => F * (0.35 * Math.max(0, fbm(x * 0.7 + 3, z * 0.7, 0, 4)) + 0.05) + 0.03,
       (x, z, y) => { const k = Math.min(1, y * 2.5), f = 0.5 + 0.5 * fbm(x * 2.2, z * 2.2, 9, 2), fld = 0.5 + 0.5 * fbm(x * 0.9, z * 0.9, 5, 2); return [lerp(0.36 + 0.3 * fld, 0.62, k) * (0.8 + 0.3 * f), lerp(0.58 - 0.16 * fld, 0.5, k) * (0.8 + 0.3 * f), lerp(0.26, 0.34, k)]; });
     const rim = new THREE.Mesh(new THREE.TorusGeometry(2.1, 0.012, 8, 200), MAT.glow(0xffe7b0, 2)); rim.rotation.x = Math.PI / 2; rim.position.y = 0.04; s.add(rim);
-    return { s, upd(t) { W = eIO(seg(t, 0.15, 1.3)); F = 1 - W; tr.scale.set(1 + 0.55 * W, 1, 1 + 0.55 * W); rim.scale.setScalar(1 + 0.55 * W); rim.material.emissiveIntensity = 2 * (1 - W) + 0.3; tr.userData.upd(t);
+    const waves = [0, 1, 2, 3].map(i => { const m = new THREE.Mesh(new THREE.RingGeometry(1, 1.18, 160), new THREE.MeshStandardMaterial({ color: 0x8aa35e, roughness: 0.95, transparent: true, opacity: 0 })); m.rotation.x = -Math.PI / 2; m.position.y = -0.6; m.receiveShadow = true; s.add(m); return m; });
+    const field = new THREE.Mesh(new THREE.CircleGeometry(1, 160), new THREE.MeshStandardMaterial({ color: 0x7f9a58, roughness: 0.95 })); field.rotation.x = -Math.PI / 2; field.position.y = -0.605; field.receiveShadow = true; s.add(field);
+    return { s, upd(t) { W = eIO(seg(t, 0.15, 1.3)); F = 1 - W; tr.scale.set(1 + 0.08 * W, 1, 1 + 0.08 * W); rim.scale.setScalar(1 + 0.08 * W); field.scale.setScalar(2.3 + 9 * eOut(seg(t, 0.2, 1.4)));
+      waves.forEach((m, i) => { const k = seg(t, 0.15 + i * 0.22, 1.2 + i * 0.22); m.scale.setScalar(2.3 + 10 * eOut(k)); m.material.opacity = k > 0 ? 0.9 * (1 - k) : 0; m.material.color.setHSL(0.22 - 0.02 * i, 0.35, 0.36); }); rim.material.emissiveIntensity = 2 * (1 - W) + 0.3; tr.userData.upd(t);
       cut(t, [[0, u => shot([1.4, 5.4, 8.8 + 0.8 * u], [0, 0.2, 0])]]); } };
   },
 
@@ -96,12 +99,12 @@ export const A = {
 
   // ---- v7: the record given in the right hand: a green-and-gold book glides in from the right into warm light and opens
   7() {
-    const s = studio(); const bk = book({ cover: 0x1f5a3c }); s.add(bk); const halo = glowSprite(2.6, 0); halo.position.set(0, 1.1, -0.6); s.add(halo);
+    const s = studio(); const bk = book({ cover: 0x1f5a3c, w: 1.2, h: 1.6 }); s.add(bk); const halo = glowSprite(2.6, 0); halo.position.set(0, 1.1, -0.6); s.add(halo);
     const pl = new THREE.PointLight(0xffd08a, 0, 6, 1.5); pl.position.set(0, 1.3, 0.3); s.add(pl);
     const motes = burst(s, 40, 71, MAT.glow(0xffe6a8, 4), 0.014);
-    const rest = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.65, 0.5, 64), MAT.clay(0x7a5a3e, 0.45)); rest.position.y = 0.25; rest.castShadow = rest.receiveShadow = true; s.add(rest);
+    const rest = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.65, 0.5, 64), MAT.clay(0x7a5a3e, 0.45)); rest.position.y = 0.25; rest.visible = false; rest.castShadow = rest.receiveShadow = true; s.add(rest);
     return { s, upd(t) { const a = eIO(seg(t, 0.1, 1.6)), o = eOut(seg(t, 1.6, 2.6));
-      bk.position.set(lerp(3.4, 0, a), lerp(2.2, 0.62, a), lerp(-0.2, 0, a)); bk.rotation.set(-0.35 * o, lerp(-0.9, 0, a), lerp(-0.4, 0, a)); bk.userData.open(o * 0.92);
+      bk.position.set(lerp(3.4, 0, a), lerp(2.4, 1.05, a) + 0.04 * Math.sin(t * 1.6), lerp(-0.2, 0, a)); bk.rotation.set(0.6 * o, lerp(-0.9, 0, a), lerp(-0.4, 0, a)); bk.userData.open(o * 0.92);
       halo.material.opacity = 0.35 * o; pl.intensity = 3 * o; updBurst(motes, new THREE.Vector3(0, 0.9, 0), (t - 1.9) * 0.4, -5, 0.05);
       cut(t, [[0, u => shot([1.2, 1.8, 8.6], [0.8, 1.0, 0])], [1.8, u => shot([-0.6, 1.9, 8.4 - 0.3 * u], [0, 0.8, 0])]]); } };
   },
