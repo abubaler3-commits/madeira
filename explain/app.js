@@ -1,0 +1,140 @@
+// al-Inshiqaq as a bright 3D "explainer" reel: sage studio, light beams, bubbles, a glass pedestal on which each
+// verse's meaning is built in 3D, word cards (word -> its meaning from Ibn Kathir), the verse in a frosted pill.
+// window.renderAt(t) -> PNG data URL. Every frame is a pure function of t.
+import * as THREE from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
+import { BUILD, CARDS, TITLES } from './verses.js';
+
+const W = 1080, H = 1920;
+const R = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true, alpha: false });
+R.setSize(W, H, false); R.setPixelRatio(1);
+R.toneMapping = THREE.ACESFilmicToneMapping; R.toneMappingExposure = 1.0; R.outputColorSpace = THREE.SRGBColorSpace;
+R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFSoftShadowMap;
+const ENV = new THREE.PMREMGenerator(R).fromScene(new RoomEnvironment(), 0.04).texture;
+const out = document.createElement('canvas'); out.width = W; out.height = H; const g = out.getContext('2d');
+
+// ---------------------------------------------------------------- data
+const [LY, TF] = await Promise.all([fetch('/data/lyrics.json').then(r => r.json()), fetch('/data/tafsir_ar_inshiqaq.json').then(r => r.json())]);
+const LINES = LY.lines;
+const fonts = [['Q', '/fonts/AmiriQuran.woff2'], ['A', '/fonts/Amiri.woff2'], ['AB', '/fonts/AmiriBold.woff2']];
+await Promise.all(fonts.map(async ([n, u]) => { const f = new FontFace(n, `url(${u})`); await f.load(); document.fonts.add(f); }));
+const OUT = LINES[LINES.length - 1].end + 0.6, LEAD = 0.15;
+function segAt(t) { let k = -1; for (const l of LINES) if (t >= l.start - LEAD) k = l.n; if (t < LINES[0].start - 0.4) k = -1; if (t >= OUT) k = 99; return k; }
+
+// ---------------------------------------------------------------- shared helpers (exported to verses.js through K)
+export const cl = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), seg = (t, a, b) => cl((t - a) / (b - a));
+export const eOut = x => 1 - Math.pow(1 - x, 3), eIO = x => x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+export const eBack = x => { const c1 = 1.70158, c3 = c1 + 1; return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2); };
+export const lerp = (a, b, x) => a + (b - a) * x;
+export function RNG(s) { let a = s >>> 0; return () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+function canvasTex(w, h, fn) { const c = document.createElement('canvas'); c.width = w; c.height = h; fn(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; }
+const T_BEAM = canvasTex(64, 256, (c, w, h) => { const gr = c.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, 'rgba(255,255,250,0.9)'); gr.addColorStop(1, 'rgba(255,255,250,0)'); c.fillStyle = gr; c.fillRect(0, 0, w, h); const gx = c.createLinearGradient(0, 0, w, 0); gx.addColorStop(0, 'rgba(0,0,0,1)'); gx.addColorStop(0.5, 'rgba(0,0,0,0)'); gx.addColorStop(1, 'rgba(0,0,0,1)'); c.globalCompositeOperation = 'destination-out'; c.fillStyle = gx; c.fillRect(0, 0, w, h); });
+const T_BUB = canvasTex(128, 128, (c) => { const gr = c.createRadialGradient(64, 64, 40, 64, 64, 62); gr.addColorStop(0, 'rgba(255,255,255,0.03)'); gr.addColorStop(0.85, 'rgba(255,255,255,0.25)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = gr; c.beginPath(); c.arc(64, 64, 62, 0, 7); c.fill(); c.fillStyle = 'rgba(255,255,255,0.7)'; c.beginPath(); c.ellipse(44, 40, 10, 6, -0.7, 0, 7); c.fill(); });
+const T_GLOW = canvasTex(256, 256, (c) => { const gr = c.createRadialGradient(128, 128, 0, 128, 128, 128); gr.addColorStop(0, 'rgba(255,240,200,1)'); gr.addColorStop(0.3, 'rgba(255,230,170,0.5)'); gr.addColorStop(1, 'rgba(255,230,170,0)'); c.fillStyle = gr; c.fillRect(0, 0, 256, 256); });
+export const MAT = {
+  glass: () => new THREE.MeshPhysicalMaterial({ color: 0xe9f3ea, roughness: 0.08, transmission: 0.85, thickness: 0.4, ior: 1.4, clearcoat: 1, transparent: true, opacity: 0.95 }),
+  clay: (c, r = 0.6) => new THREE.MeshPhysicalMaterial({ color: c, roughness: r, clearcoat: 0.2 }),
+  gloss: (c) => new THREE.MeshPhysicalMaterial({ color: c, roughness: 0.25, clearcoat: 1, clearcoatRoughness: 0.1 }),
+  gold: () => new THREE.MeshPhysicalMaterial({ color: 0xe0a640, metalness: 1, roughness: 0.25 }),
+  glow: (c = 0xffe1a0, i = 3) => new THREE.MeshStandardMaterial({ color: 0x000000, emissive: c, emissiveIntensity: i }),
+};
+export function glowSprite(size = 4, op = 1) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: T_GLOW, transparent: true, opacity: op, blending: THREE.AdditiveBlending, depthWrite: false })); s.scale.setScalar(size); return s; }
+export function burst(par, n, seed, mat, size = 0.06) { const r = RNG(seed), grp = new THREE.Group(), geo = new THREE.IcosahedronGeometry(size, 0); for (let i = 0; i < n; i++) { const m = new THREE.Mesh(geo, mat); m.userData.v = new THREE.Vector3(r() - 0.5, r() * 0.9 + 0.4, r() - 0.5).normalize().multiplyScalar(1.5 + 2.5 * r()); m.userData.s = r() * 6; m.castShadow = true; grp.add(m); } par.add(grp); return grp; }
+export function updBurst(grp, o, t, floor = -0.02, grav = 4) { grp.children.forEach(m => { const k = Math.max(t, 0); m.position.set(o.x + m.userData.v.x * k, Math.max(o.y + m.userData.v.y * k - grav * k * k, floor), o.z + m.userData.v.z * k); m.rotation.set(k * m.userData.s, k * 2, 0); m.visible = t > 0; }); }
+
+// ---------------------------------------------------------------- the studio (same for every verse)
+export function studio(opts = {}) {
+  const s = new THREE.Scene(); s.environment = ENV; s.environmentIntensity = 0.9;
+  s.background = canvasTex(64, 512, (c, w, h) => { const gr = c.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, opts.top || '#d5e0d3'); gr.addColorStop(0.55, opts.mid || '#adc0aa'); gr.addColorStop(1, opts.bot || '#7f9580'); c.fillStyle = gr; c.fillRect(0, 0, w, h); });
+  const key = new THREE.DirectionalLight(0xfffaf0, 2.2); key.position.set(1.5, 9, 3); key.castShadow = true; key.shadow.mapSize.set(2048, 2048);
+  Object.assign(key.shadow.camera, { left: -4, right: 4, top: 4, bottom: -4, near: 1, far: 20 }); key.shadow.radius = 8; key.shadow.bias = -0.0004; s.add(key); s.userData.key = key;
+  s.add(new THREE.HemisphereLight(0xffffff, 0x7f9a80, 0.8));
+  // glass pedestal with a soft green inner ring
+  const ped = new THREE.Group();
+  const disc = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.25, 0.22, 128), MAT.glass()); disc.position.y = -0.11; disc.receiveShadow = true; ped.add(disc);
+  const top = new THREE.Mesh(new THREE.CylinderGeometry(2.18, 2.18, 0.01, 128), new THREE.MeshPhysicalMaterial({ color: 0xdfeadf, roughness: 0.35, transparent: true, opacity: 0.55 })); top.position.y = 0.005; top.receiveShadow = true; ped.add(top);
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(2.22, 0.012, 8, 160), new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xffffff, emissiveIntensity: 0.6 })); rim.rotation.x = Math.PI / 2; ped.add(rim);
+  s.add(ped); s.userData.ped = ped;
+  // light beams from above
+  const beams = new THREE.Group(); [[0, 0, 1.6, 0.9], [-1.6, 0.3, 0.9, 0.45], [1.7, -0.2, 0.8, 0.4]].forEach(([x, z, r, o]) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.35, r * 1.5, 9, 48, 1, true), new THREE.MeshBasicMaterial({ map: T_BEAM, transparent: true, opacity: o * 0.35, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })); m.position.set(x, 4.3, z - 0.6); m.material.opacity *= 0.6; beams.add(m); }); s.add(beams);
+  // sparkles in the main beam and bubbles drifting
+  const r = RNG(3), sp = new Float32Array(400 * 3); for (let i = 0; i < 400; i++) { sp[i * 3] = (r() - 0.5) * 2.6; sp[i * 3 + 1] = r() * 7; sp[i * 3 + 2] = (r() - 0.5) * 1.2 - 0.5; }
+  const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.BufferAttribute(sp, 3)); const spark = new THREE.Points(sg, new THREE.PointsMaterial({ color: 0xffffff, size: 0.025, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false })); s.add(spark); s.userData.spark = spark;
+  const bubs = new THREE.Group(); for (let i = 0; i < 46; i++) { const b = new THREE.Sprite(new THREE.SpriteMaterial({ map: T_BUB, transparent: true, depthWrite: false })); b.userData = { x: (r() - 0.5) * 9, y: r() * 12 - 3, z: -1.5 - r() * 4, s: 0.12 + 0.35 * r(), v: 0.08 + 0.12 * r(), ph: r() * 6 }; bubs.add(b); } s.add(bubs); s.userData.bubs = bubs;
+  return s;
+}
+function studioTick(s, t) {
+  s.userData.bubs.children.forEach(b => { const u = b.userData; b.position.set(u.x + 0.15 * Math.sin(t * 0.7 + u.ph), ((u.y + t * u.v + 3) % 12) - 3, u.z); b.scale.setScalar(u.s); });
+  s.userData.spark.rotation.y = t * 0.15; s.userData.spark.position.y = -((t * 0.25) % 1);
+}
+export const cam = new THREE.PerspectiveCamera(30, W / H, 0.1, 100);
+cam.setViewOffset(W, H, 0, H * 0.13, W, H);
+export function shot(pos, tgt, k = 1.75) { // k: pull back from the target so the pedestal sits mid-frame above the verse
+  const T = new THREE.Vector3(...tgt), P = new THREE.Vector3(...pos).sub(T).multiplyScalar(k).add(T); cam.position.copy(P); cam.lookAt(T); }
+export function cut(t, list) { let c = list[0]; for (const x of list) if (t >= x[0]) c = x; c[1](t - c[0]); }
+
+// ---------------------------------------------------------------- 2D layer: title, cards, verse pill, tafsir
+const GREEN = '#2f6b3d', DARK = '#1f3326';
+function rr(x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
+function frost(x, y, w, h, r = 28, a = 1) {
+  g.save(); g.globalAlpha = a; g.shadowColor = 'rgba(40,60,40,0.25)'; g.shadowBlur = 30; g.shadowOffsetY = 8;
+  rr(x, y, w, h, r); const gr = g.createLinearGradient(0, y, 0, y + h); gr.addColorStop(0, 'rgba(244,249,243,0.82)'); gr.addColorStop(1, 'rgba(214,228,214,0.78)'); g.fillStyle = gr; g.fill();
+  g.shadowColor = 'transparent'; g.lineWidth = 2.5; g.strokeStyle = 'rgba(255,255,255,0.95)'; g.stroke(); g.restore();
+}
+function wrap(txt, font, maxW) { g.font = font; const words = txt.split(' '); const lines = []; let cur = ''; for (const w of words) { const tst = cur ? cur + ' ' + w : w; if (g.measureText(tst).width > maxW && cur) { lines.push(cur); cur = w; } else cur = tst; } if (cur) lines.push(cur); return lines; }
+const AR = n => String(n).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]);
+function verse(line, t, a) {
+  if (!line) return;
+  const y = 1270, words = line.words, size = line.text.length > 40 ? 50 : 62;
+  g.font = `${size}px Q`; g.direction = 'rtl';
+  const sp = 16, ws = words.map(w => g.measureText(w.w).width), tot = ws.reduce((p, q) => p + q, 0) + sp * (words.length - 1);
+  const rows = tot > 820 ? 2 : 1; const bw = Math.min(960, (rows === 1 ? tot : tot / 2 + 120) + 170), bh = rows === 1 ? 140 : 230;
+  frost(540 - bw / 2, y - bh / 2, bw, bh, 34, a);
+  g.save(); g.globalAlpha = a; g.textBaseline = 'middle'; g.textAlign = 'center';
+  g.fillStyle = GREEN; g.font = `${size}px Q`; g.fillText('﴿', 540 + bw / 2 - 48, y + 4); g.fillText('﴾', 540 - bw / 2 + 48, y + 4);
+  // lay words right to left, row by row
+  let rowW = [], cur = [], acc = 0; const lim = rows === 1 ? 1e9 : tot / 2 + 40;
+  words.forEach((w, i) => { if (acc + ws[i] > lim && cur.length) { rowW.push(cur); cur = []; acc = 0; } cur.push(i); acc += ws[i] + sp; }); rowW.push(cur);
+  rowW.forEach((row, ri) => { const rw = row.reduce((p, i) => p + ws[i] + sp, -sp); let x = 540 + rw / 2; const yy = y + (ri - (rowW.length - 1) / 2) * 92 + 4;
+    for (const i of row) { const w = words[i], on = t >= w.start - 0.05; g.textAlign = 'right'; g.fillStyle = on ? DARK : 'rgba(31,51,38,0.32)'; g.font = `${size}px Q`; g.fillText(w.w, x, yy); x -= ws[i] + sp; } });
+  if (line.vn) { g.textAlign = 'center'; g.font = '30px A'; g.fillStyle = 'rgba(31,51,38,0.6)'; g.fillText(`[سورة الانشقاق: ${AR(line.vn)}]`, 540, y + bh / 2 + 34); }
+  g.restore();
+}
+function tafsir(vn, a) {
+  const tf = TF[String(vn)]; if (!tf) return;
+  const txt = tf.join(' '); const lines = wrap(txt, '34px A', 880).slice(0, 6); const h = 96 + lines.length * 52, y = 1452;
+  frost(70, y, 940, h, 26, a);
+  g.save(); g.globalAlpha = a; g.direction = 'rtl'; g.textAlign = 'center'; g.fillStyle = GREEN; g.font = '32px AB'; g.fillText('تفسير ابن كثير', 540, y + 46);
+  g.fillStyle = DARK; g.font = '34px A'; lines.forEach((l, i) => g.fillText(l, 540, y + 100 + i * 52)); g.font = '22px A'; g.fillStyle = 'rgba(31,51,38,0.5)'; g.fillText('اليسير في اختصار تفسير ابن كثير', 540, y + h - 14); g.restore();
+}
+function title(txt, a, sub) {
+  if (!txt) return; g.save(); g.globalAlpha = a; g.direction = 'rtl'; g.textAlign = 'center'; g.font = '84px AB';
+  g.shadowColor = 'rgba(255,255,255,0.8)'; g.shadowBlur = 18; g.fillStyle = GREEN; g.fillText(txt, 540, 250 + 20 * (1 - a));
+  if (sub) { g.font = '34px A'; g.shadowBlur = 0; g.fillStyle = 'rgba(31,51,38,0.7)'; g.fillText(sub, 540, 310); } g.restore();
+}
+function card(c, a, idx, n) { // word card: the word big in green, its meaning from the tafsir below
+  const w = n > 1 ? 440 : 640, h = 210, x = n > 1 ? (idx ? 80 : 560) : 220, y = 380 + 30 * (1 - a);
+  frost(x, y, w, h, 30, a); g.save(); g.globalAlpha = a; g.direction = 'rtl'; g.textAlign = 'center';
+  g.fillStyle = GREEN; g.font = '64px Q'; g.fillText(c.w, x + w / 2, y + 88); g.fillStyle = DARK; g.font = '36px A';
+  wrap(c.m, '36px A', w - 50).slice(0, 2).forEach((l, i) => g.fillText(l, x + w / 2, y + 150 + i * 44)); g.restore();
+}
+function brand(a = 0.75) { g.save(); g.globalAlpha = a; g.direction = 'rtl'; g.textAlign = 'center'; g.font = '30px AB'; g.fillStyle = GREEN; g.fillText('نور الهداية', 540, 1840); g.font = '24px A'; g.direction = 'ltr'; g.fillStyle = 'rgba(31,51,38,0.6)'; g.fillText('@nuuralhidayaa', 540, 1872); g.restore(); }
+
+// ---------------------------------------------------------------- frame
+const CACHE = {};
+window.renderAt = (t) => {
+  const k = segAt(t), line = LINES.find(l => l.n === k);
+  const key = BUILD[k] ? k : 'idle'; const o = CACHE[key] || (CACHE[key] = (BUILD[key] || BUILD.idle)());
+  const t0 = line ? line.start - LEAD : 0, t1 = line ? (LINES.find(l => l.n === k + 1)?.start ?? OUT) - LEAD : 1;
+  studioTick(o.s, t); o.upd(t - t0, (t - t0) / (t1 - t0), t);
+  R.render(o.s, cam); g.clearRect(0, 0, W, H); g.drawImage(R.domElement, 0, 0);
+  const fin = seg(t - t0, 0.05, 0.45), fout = 1 - seg(t, t1 - 0.25, t1);
+  const ti = TITLES[k]; if (ti) title(ti[0], fin * fout, ti[1]);
+  const cs = CARDS[k] || []; cs.forEach((c, i) => { const a = seg(t - t0, c.at, c.at + 0.4) * (c.until ? 1 - seg(t - t0, c.until, c.until + 0.3) : 1) * fout; if (a > 0) card(c, a, i, cs.length); });
+  if (line) verse(line, t, cl(fin * 1.5) * fout);
+  if (line && line.vn) tafsir(line.vn, fin * fout);
+  brand();
+  return out.toDataURL('image/png');
+};
+window.ready = true;
