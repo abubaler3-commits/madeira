@@ -17,7 +17,7 @@ import { BUILD, CARDS, TITLES } from './verses.js';
 const W = 1080, H = 1920;
 const R = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true, alpha: false });
 R.setSize(W, H, false); R.setPixelRatio(1);
-R.toneMapping = THREE.ACESFilmicToneMapping; R.toneMappingExposure = 1.0; R.outputColorSpace = THREE.SRGBColorSpace;
+R.toneMapping = THREE.ACESFilmicToneMapping; R.toneMappingExposure = 0.88; R.outputColorSpace = THREE.SRGBColorSpace;
 R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFSoftShadowMap;
 const ENV = new THREE.PMREMGenerator(R).fromScene(new RoomEnvironment(), 0.04).texture;
 const out = document.createElement('canvas'); out.width = W; out.height = H; const g = out.getContext('2d');
@@ -69,11 +69,11 @@ export function updBurst(grp, o, t, floor = -0.02, grav = 4) { grp.children.forE
 
 // ---------------------------------------------------------------- the studio (same for every verse)
 export function studio(opts = {}) {
-  const s = new THREE.Scene(); s.environment = ENV; s.environmentIntensity = 0.9;
-  s.background = canvasTex(64, 512, (c, w, h) => { const gr = c.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, opts.top || '#dfe7da'); gr.addColorStop(0.55, opts.mid || '#b9c9b4'); gr.addColorStop(1, opts.bot || '#8fa58b'); c.fillStyle = gr; c.fillRect(0, 0, w, h); });
-  const key = new THREE.DirectionalLight(0xfffaf0, 2.2); key.position.set(3.5, 9, 4); key.castShadow = true; key.shadow.mapSize.set(2048, 2048);
+  const s = new THREE.Scene(); s.environment = ENV;
+  s.background = canvasTex(64, 512, (c, w, h) => { const gr = c.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, opts.top || '#d0dccb'); gr.addColorStop(0.55, opts.mid || '#a3b89e'); gr.addColorStop(1, opts.bot || '#738b70'); c.fillStyle = gr; c.fillRect(0, 0, w, h); });
+  const key = new THREE.DirectionalLight(opts.keyC || 0xfffaf0, opts.key ?? 2.2); key.position.set(3.5, 9, 4); key.castShadow = true; key.shadow.mapSize.set(2048, 2048);
   Object.assign(key.shadow.camera, { left: -6, right: 6, top: 6, bottom: -6, near: 1, far: 24 }); key.shadow.radius = 6; key.shadow.blurSamples = 16; key.shadow.bias = -0.0004; s.add(key); s.userData.key = key;
-  s.add(new THREE.HemisphereLight(0xfffdf6, 0x7f9a80, 0.6)); const rimL = new THREE.DirectionalLight(0xe8f2ff, 1.2); rimL.position.set(-4, 4, -6); s.add(rimL);
+  s.environmentIntensity = opts.env ?? 0.9; s.add(new THREE.HemisphereLight(opts.skyC || 0xfffdf6, opts.gndC || 0x7f9a80, opts.hemi ?? 0.6)); const rimL = new THREE.DirectionalLight(opts.rimC || 0xe8f2ff, opts.rim ?? 1.2); rimL.position.set(-4, 4, -6); s.add(rimL);
   // marble plinth (lathe profile, bevelled) with a gold-inlaid star top and a thin gold lip
   const ped = new THREE.Group(), prof = [[0, -0.62], [2.05, -0.62], [2.12, -0.58], [2.12, -0.5], [2.0, -0.46], [2.0, -0.12], [2.18, -0.08], [2.24, -0.03], [2.24, 0]].map(([x, y]) => new THREE.Vector2(x, y));
   const body = new THREE.Mesh(new THREE.LatheGeometry(prof, 160), new THREE.MeshPhysicalMaterial({ color: 0xeeebe2, roughness: 0.32, clearcoat: 0.6, clearcoatRoughness: 0.2, map: MARBLE.side })); body.castShadow = body.receiveShadow = true; ped.add(body);
@@ -82,13 +82,13 @@ export function studio(opts = {}) {
   for (const [r, y] of [[2.245, -0.015], [2.125, -0.54]]) { const lip = new THREE.Mesh(new THREE.TorusGeometry(r, 0.014, 12, 200), MAT.gold()); lip.rotation.x = Math.PI / 2; lip.position.y = y; ped.add(lip); }
   s.add(ped); s.userData.ped = ped;
   // soft studio floor, fogged into the backdrop
-  const floor = new THREE.Mesh(new THREE.CircleGeometry(40, 64), new THREE.MeshStandardMaterial({ color: opts.floor || 0xb3c4ae, roughness: 0.95 })); floor.rotation.x = -Math.PI / 2; floor.position.y = -0.62; floor.receiveShadow = true; s.add(floor);
+  const floor = new THREE.Mesh(new THREE.CircleGeometry(40, 64), new THREE.MeshStandardMaterial({ color: opts.floor || 0x93a98e, roughness: 0.95 })); floor.rotation.x = -Math.PI / 2; floor.position.y = -0.62; floor.receiveShadow = true; s.add(floor);
   s.fog = new THREE.Fog(opts.fog || 0xb5c6b1, 22, 70);
   // light beams from above
-  const beams = new THREE.Group(); [[0, 0, 1.6, 0.9], [-1.6, 0.3, 0.9, 0.45], [1.7, -0.2, 0.8, 0.4]].forEach(([x, z, r, o]) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.35, r * 1.5, 9, 48, 1, true), new THREE.MeshBasicMaterial({ map: T_BEAM, transparent: true, opacity: o * 0.35, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })); m.position.set(x, 4.3, z - 0.6); m.material.opacity *= 0.45; beams.add(m); }); s.add(beams);
+  const beams = new THREE.Group(); [[0, 0, 1.6, 0.9], [-1.6, 0.3, 0.9, 0.45], [1.7, -0.2, 0.8, 0.4]].forEach(([x, z, r, o]) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.35, r * 1.5, 9, 48, 1, true), new THREE.MeshBasicMaterial({ map: T_BEAM, transparent: true, opacity: o * 0.35, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })); m.position.set(x, 4.3, z - 0.6); m.material.opacity *= 0.45 * (opts.beams ?? 1); m.material.color.set(opts.beamC || 0xffffff); beams.add(m); }); s.add(beams);
   // sparkles in the main beam and bubbles drifting
   const r = RNG(3), sp = new Float32Array(400 * 3); for (let i = 0; i < 400; i++) { sp[i * 3] = (r() - 0.5) * 2.6; sp[i * 3 + 1] = r() * 7; sp[i * 3 + 2] = (r() - 0.5) * 1.2 - 0.5; }
-  const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.BufferAttribute(sp, 3)); const spark = new THREE.Points(sg, new THREE.PointsMaterial({ color: 0xffffff, size: 0.025, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false })); s.add(spark); s.userData.spark = spark;
+  const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.BufferAttribute(sp, 3)); const spark = new THREE.Points(sg, new THREE.PointsMaterial({ color: opts.sparkC || 0xffffff, size: 0.025, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false })); s.add(spark); s.userData.spark = spark;
   const bubs = new THREE.Group(); for (let i = 0; i < 46; i++) { const b = new THREE.Sprite(new THREE.SpriteMaterial({ map: T_BUB, transparent: true, depthWrite: false })); b.userData = { x: (r() - 0.5) * 9, y: r() * 12 - 3, z: -1.5 - r() * 4, s: 0.12 + 0.35 * r(), v: 0.08 + 0.12 * r(), ph: r() * 6 }; bubs.add(b); } s.add(bubs); s.userData.bubs = bubs;
   return s;
 }
@@ -98,8 +98,9 @@ function studioTick(s, t) {
 }
 export const cam = new THREE.PerspectiveCamera(30, W / H, 0.1, 100);
 cam.setViewOffset(W, H, 0, H * 0.13, W, H);
+const MIND = 10.5;
 export function shot(pos, tgt, k = 1.75) { // k: pull back from the target so the pedestal sits mid-frame above the verse
-  const T = new THREE.Vector3(...tgt), P = new THREE.Vector3(...pos).sub(T).multiplyScalar(k).add(T); cam.position.copy(P); cam.lookAt(T); FOCUS.d = P.distanceTo(T); }
+  const T = new THREE.Vector3(...tgt), P = new THREE.Vector3(...pos).sub(T).multiplyScalar(k); if (P.length() < MIND) P.setLength(MIND); P.add(T); cam.position.copy(P); cam.lookAt(T); FOCUS.d = P.distanceTo(T); }
 // post: AO -> bloom -> depth of field -> output -> grain/vignette
 const CMP = new EffectComposer(R); CMP.setPixelRatio(1); CMP.setSize(W, H);
 const P_R = new RenderPass(new THREE.Scene(), cam), P_AO = new GTAOPass(new THREE.Scene(), cam, W, H);
@@ -140,40 +141,49 @@ function verse(line, t, a) {
   if (line.vn) { g.textAlign = 'center'; g.font = '30px A'; g.fillStyle = 'rgba(31,51,38,0.6)'; g.fillText(`[سورة الانشقاق: ${AR(line.vn)}]`, 540, y + bh / 2 + 34); }
   g.restore();
 }
-function tafsir(vn, a) {
+function tafsir(vn, a, u = 0) {
   const tf = TF[String(vn)]; if (!tf) return;
-  const txt = tf.join(' '); const lines = wrap(txt, '34px A', 880).slice(0, 6); const h = 96 + lines.length * 52, y = 1452;
+  const all = wrap(tf.join(' '), '34px A', 880), np = Math.ceil(all.length / 5), pg = Math.min(np - 1, Math.floor(u * np)), lines = all.slice(pg * 5, pg * 5 + 5);
+  const h = 96 + Math.min(5, all.length) * 52, y = 1452, pa = np > 1 ? Math.min(1, Math.min(u * np - pg, pg + 1 - u * np) * np * 4 + (pg === 0 ? 1 : 0) * (u * np < 0.5 ? 1 : 0)) : 1;
   frost(70, y, 940, h, 26, a);
   g.save(); g.globalAlpha = a; g.direction = 'rtl'; g.textAlign = 'center'; g.fillStyle = GREEN; g.font = '32px AB'; g.fillText('تفسير ابن كثير', 540, y + 46);
-  g.fillStyle = DARK; g.font = '34px A'; lines.forEach((l, i) => g.fillText(l, 540, y + 100 + i * 52)); g.font = '22px A'; g.fillStyle = 'rgba(31,51,38,0.5)'; g.fillText('اليسير في اختصار تفسير ابن كثير', 540, y + h - 14); g.restore();
+  if (np > 1) { g.font = '24px A'; g.fillStyle = 'rgba(31,51,38,0.5)'; g.fillText(`${AR(pg + 1)} / ${AR(np)}`, 130, y + 46); }
+  g.globalAlpha = a * Math.min(1, Math.max(0, pa)); g.fillStyle = DARK; g.font = '34px A'; lines.forEach((l, i) => g.fillText(l, 540, y + 100 + i * 52));
+  g.globalAlpha = a; g.font = '22px A'; g.fillStyle = 'rgba(31,51,38,0.5)'; g.fillText('اليسير في اختصار تفسير ابن كثير', 540, y + h - 14); g.restore();
 }
 function title(txt, a, sub) {
   if (!txt) return; g.save(); g.globalAlpha = a; g.direction = 'rtl'; g.textAlign = 'center'; g.font = '84px AB';
-  g.shadowColor = 'rgba(255,255,255,0.8)'; g.shadowBlur = 18; g.fillStyle = GREEN; g.fillText(txt, 540, 250 + 20 * (1 - a));
-  if (sub) { g.font = '34px A'; g.shadowBlur = 0; g.fillStyle = 'rgba(31,51,38,0.7)'; g.fillText(sub, 540, 310); } g.restore();
+  g.shadowColor = 'rgba(255,255,255,0.8)'; g.shadowBlur = 18; g.fillStyle = GREEN; g.fillText(txt, 540, 150 + 20 * (1 - a));
+  if (sub) { g.font = '34px A'; g.shadowBlur = 0; g.fillStyle = 'rgba(31,51,38,0.7)'; g.fillText(sub, 540, 205); } g.restore();
 }
+let CARDY = 240;
 function card(c, a, idx, n) { // word card: the word big in green, its meaning from the tafsir below
-  const w = n > 1 ? 440 : 640, h = 210, x = n > 1 ? (idx ? 80 : 560) : 220, y = 380 + 30 * (1 - a);
+  const w = n > 1 ? 440 : 640, h = 190, x = n > 1 ? (idx ? 80 : 560) : 220, y = CARDY + 30 * (1 - a);
   frost(x, y, w, h, 30, a); g.save(); g.globalAlpha = a; g.direction = 'rtl'; g.textAlign = 'center';
-  g.fillStyle = GREEN; g.font = '64px Q'; g.fillText(c.w, x + w / 2, y + 88); g.fillStyle = DARK; g.font = '36px A';
-  wrap(c.m, '36px A', w - 50).slice(0, 2).forEach((l, i) => g.fillText(l, x + w / 2, y + 150 + i * 44)); g.restore();
+  g.fillStyle = GREEN; g.font = '64px Q'; g.fillText(c.w, x + w / 2, y + (c.m ? 82 : 115)); g.fillStyle = DARK; g.font = '36px A';
+  if (c.m) wrap(c.m, '36px A', w - 50).slice(0, 2).forEach((l, i) => g.fillText(l, x + w / 2, y + 140 + i * 40)); g.restore();
 }
 function brand(a = 0.75) { g.save(); g.globalAlpha = a; g.direction = 'rtl'; g.textAlign = 'center'; g.font = '30px AB'; g.fillStyle = GREEN; g.fillText('نور الهداية', 540, 1840); g.font = '24px A'; g.direction = 'ltr'; g.fillStyle = 'rgba(31,51,38,0.6)'; g.fillText('@nuuralhidayaa', 540, 1872); g.restore(); }
 
+function bigBrand(t, outro) { const a = seg(t, 0.1, 0.7); g.save(); g.direction = 'rtl'; g.textAlign = 'center';
+  g.globalAlpha = a; g.shadowColor = 'rgba(255,255,255,0.9)'; g.shadowBlur = 24; g.fillStyle = GREEN; g.font = '120px AB'; g.fillText('نور الهداية', 540, 300 + 30 * (1 - a));
+  const b = seg(t, 0.5, 1.1); g.globalAlpha = b; g.shadowBlur = 0; frost(290, 1230, 500, 130, 34, b); g.fillStyle = DARK; g.font = '64px Q'; g.fillText(outro ? 'تابعونا' : 'سورة الانشقاق', 540, 1315);
+  g.font = '40px A'; g.direction = 'ltr'; g.fillStyle = 'rgba(31,51,38,0.75)'; g.globalAlpha = seg(t, 0.8, 1.4); g.fillText('@nuuralhidayaa', 540, 1440); g.restore(); }
 // ---------------------------------------------------------------- frame
 const CACHE = {};
 window.renderAt = (t) => {
   const k = segAt(t), line = LINES.find(l => l.n === k);
   const key = BUILD[k] ? k : 'idle'; const o = CACHE[key] || (CACHE[key] = (BUILD[key] || BUILD.idle)());
-  const t0 = line ? line.start - LEAD : 0, t1 = line ? (LINES.find(l => l.n === k + 1)?.start ?? OUT) - LEAD : 1;
+  const t0 = line ? line.start - LEAD : (k === 99 ? OUT : 0), t1 = line ? (LINES.find(l => l.n === k + 1)?.start ?? OUT) - LEAD : (k === 99 ? 1e9 : LINES[0].start - 0.4);
   studioTick(o.s, t); o.upd(t - t0, (t - t0) / (t1 - t0), t);
   P_R.scene = P_AO.scene = P_DOF.scene = o.s; P_DOF.uniforms.focus.value = FOCUS.d; P_G.uniforms.uT.value = t % 7; CMP.render(); g.clearRect(0, 0, W, H); g.drawImage(R.domElement, 0, 0);
   const fin = seg(t - t0, 0.05, 0.45), fout = 1 - seg(t, t1 - 0.25, t1);
-  const ti = TITLES[k]; if (ti) title(ti[0], fin * fout, ti[1]);
+  const ti = TITLES[k]; if (ti) title(ti[0], fin * fout, ti[1]); CARDY = ti ? (ti[1] ? 250 : 215) : 120;
   const cs = CARDS[k] || []; cs.forEach((c, i) => { const a = seg(t - t0, c.at, c.at + 0.4) * (c.until ? 1 - seg(t - t0, c.until, c.until + 0.3) : 1) * fout; if (a > 0) card(c, a, i, cs.length); });
   if (line) verse(line, t, cl(fin * 1.5) * fout);
-  if (line && line.vn) tafsir(line.vn, fin * fout);
-  brand();
+  if (line && line.vn) tafsir(line.vn, fin * fout, (t - t0) / (t1 - t0));
+  if (k === -1 || k === 99) bigBrand(t - t0, k === 99);
+  if (k !== -1 && k !== 99) brand();
   return out.toDataURL('image/png');
 };
 window.ready = true;
