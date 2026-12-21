@@ -86,7 +86,7 @@ export const BUILD = {
       halves[0].position.x = 0.62 * open + 0.02 * sh * Math.sin(t * 70); halves[0].rotation.z = -0.30 * open; halves[1].position.x = -0.62 * open - 0.02 * sh * Math.sin(t * 63); halves[1].rotation.z = 0.30 * open;
       halves.forEach((h, i) => { h.position.y = Y + 0.05 * open; h.rotation.y = 0.35 * Math.sin(t * 0.6) * (1 - open); });
       arm.children.forEach((c, i) => { c.rotation.y = [0.0, 0.25, -0.35][i] * open * 1.6; c.position.y = [0, 0.10, -0.14][i] * open; }); arm.rotation.y = t * 0.16; arm.scale.setScalar(1 + 0.10 * open);
-      core.scale.setScalar(0.01 + open * (1 + 0.04 * Math.sin(t * 8))); halo.material.opacity = 0.55 * open; halo.scale.setScalar(3 + 1.0 * open + 0.15 * Math.sin(t * 5)); pl.intensity = 9 * open;
+      core.scale.setScalar(0.01 + open * (1 + 0.04 * Math.sin(t * 8))); halo.material.opacity = 0.55 * open; halo.scale.setScalar(3 + 1.0 * open + 0.15 * Math.sin(t * 5)); pl.intensity = 3.6 * open;
       updBurst(shards, new THREE.Vector3(0, Y + 0.3, 0), t - 1.72, 0.03); updBurst(sparks, new THREE.Vector3(0, Y, 0), t - 1.68, 0.02, 1.6);
       cut(t, [[0, u => shot([0.6, 1.7, 8.8 - 0.6 * u], [0, 1.2, 0])], [0.95, u => shot([1.0 - 0.3 * u, 1.75, 5.0 - 0.3 * u], [0, 1.62, 0], 1.75, 8.4)], [1.65, u => shot([-1.3 + 0.4 * u, 0.95, 8.4], [0, 1.45, 0])]]);
     } };
@@ -95,7 +95,7 @@ export const BUILD = {
   // ---- v4: living ground on the plinth (soil, thousands of grass blades); it heaves, bursts open and casts out what is in it, left hollow
   4() {
     const s = studio({ key: 2.4, keyC: 0xffe8c4, hemi: 0.6, skyC: 0xd8e8f4, gndC: 0x7a7040, rim: 1.5, rimC: 0xffe0b0, sky: { top: 0x5a86b0, mid: 0xbcc8c4, hor: 0xeedcb0, sun: [0.5, 0.22, -1], sunC: 0xffe0a0, sunK: 0.7, cov: 0.60, cs: 1.0, clD: 0x8f9298, wind: [0.20, 0.06] } });
-    const L = { hf: (x, z, r) => 3.0 * cl((r - 4) / 20) * (0.5 + 0.5 * fbm(x * 0.07, z * 0.07, 14, 4)) + 0.3 * fbm(x * 0.4, z * 0.4, 5, 3), cf: (x, y, z) => new THREE.Color(0x6a6a30).lerp(new THREE.Color(0x92843e), 0.5 + 0.5 * fbm(x * 0.6, z * 0.6, 3, 2)), flat: 4 }; land(s, L); meadow(s, L, { n: 11000, h: 0.42, wind: 0.22, colors: [0x7f8f3a, 0x9aa04a, 0x6a7f34, 0xb8a858] }); forest(s, L, { n: 14, r0: 12, r1: 40, h: 2.2, colors: [0x5f7a38, 0x6f8a40] });
+    const L = { hf: (x, z, r) => 3.0 * cl((r - 4) / 20) * (0.5 + 0.5 * fbm(x * 0.07, z * 0.07, 14, 4)) + 0.3 * fbm(x * 0.4, z * 0.4, 5, 3), cf: (x, y, z) => new THREE.Color(0x4c6a2c).lerp(new THREE.Color(0x7d9444), 0.5 + 0.5 * fbm(x * 0.6, z * 0.6, 3, 2)), flat: 4 }; land(s, L); meadow(s, L, { n: 11000, h: 0.42, wind: 0.22, colors: [0x6f8f3a, 0x88a04a, 0x587f34, 0xa8a858] }); forest(s, L, { n: 14, r0: 12, r1: 40, h: 2.2, colors: [0x5f7a38, 0x6f8a40] });
     const far = Array.from({ length: 9 }, (_, i) => { const x = [-3.4, 3.2, -6, 5.5, 0.9, -1.8, 8, -9, 2.4][i], z = [-5, -6, -9, -11, -14, -10, -15, -16, -20][i], P2 = Array.from({ length: 5 }, () => { const m = new THREE.Sprite(puffMat(0x9a7a56, 0)); s.add(m); return m; }), cl2 = burst(s, 16, 300 + i, new THREE.MeshStandardMaterial({ color: 0x5d3f2a, roughness: 1 }), 0.09); return { x, z, y: heightAt(L, x, z), t0: 0.35 + i * 0.17, P2, cl2 }; }); motes(s, { n: 120, c: 0xe0c890, add: false, box: [4, 5, 4], size: 0.05, v: [0.5, 0.05, 0], a: 0.6 });
     const RAD = 2.05, spots = [[-0.9, 0.2], [0.15, -0.55], [1.0, 0.35], [-0.35, 0.95], [0.65, 1.15], [-1.25, -0.6]].map(([x, z], i) => ({ x, z, t0: 0.45 + i * 0.2, r: RNG(40 + i) }));
     const geo = disc(RAD, 110, 330), P = geo.attributes.position, base = [];
@@ -111,7 +111,7 @@ export const BUILD = {
     const bi = (x, z) => { let k = 0; for (const o of spots) k = Math.max(k, Math.exp(-((x - o.x) ** 2 + (z - o.z) ** 2) / 0.05)); return k; };
     const rock = new THREE.IcosahedronGeometry(1, 1); { const p = rock.attributes.position; for (let i = 0; i < p.count; i++) { V.fromBufferAttribute(p, i); V.multiplyScalar(1 + 0.3 * SN.noise3d(V.x * 1.5, V.y * 1.5, V.z * 1.5)); p.setXYZ(i, V.x, V.y, V.z); } rock.computeVertexNormals(); }
     const soilM = new THREE.MeshStandardMaterial({ color: 0x5d3f2a, roughness: 0.95, flatShading: true });
-    spots.forEach((o, i) => { o.cl = burst(s, 26, 60 + i, soilM, 1); o.cl.children.forEach(m => { m.geometry = rock; m.scale.setScalar(0.015 + 0.035 * o.r() ** 2); }); o.dust = []; for (let k = 0; k < 7; k++) { const d = glowSprite(1, 0); d.material.blending = THREE.NormalBlending; d.material.color.set(0x8a6a4c); o.dust.push(d); s.add(d); } });
+    spots.forEach((o, i) => { o.cl = burst(s, 44, 60 + i, soilM, 1); o.cl.children.forEach(m => { m.geometry = rock; m.scale.setScalar(0.018 + 0.070 * o.r() ** 2.4); m.userData.v.x *= 0.62; m.userData.v.z *= 0.62; m.userData.v.y *= 1.25; }); o.dust = []; for (let k = 0; k < 11; k++) { const d = new THREE.Sprite(puffMat(k % 3 ? 0x7a5a3e : 0xa08058, 0)); o.dust.push(d); s.add(d); } });
     let last = -1;
     return { s, upd(t) {
       if (Math.abs(t - last) > 1e-4) { last = t;
@@ -124,7 +124,7 @@ export const BUILD = {
           E.set(b.tl + 0.06 * Math.sin(t * 2 + b.x * 3), b.ry, b.tl + 0.06 * Math.sin(t * 1.7 + b.z * 3)); Q.setFromEuler(E); Sc.setScalar(gone ? 0.0001 : b.s); V.set(b.x, yy, b.z); M.compose(V, Q, Sc); grass.setMatrixAt(i, M); });
         grass.instanceMatrix.needsUpdate = true; }
       far.forEach(o => { const lt = t - o.t0; updBurst(o.cl2, new THREE.Vector3(o.x, o.y, o.z), lt, -5, 3.4); o.cl2.children.forEach(m => { if (m.position.y < o.y - 0.1) m.visible = false; }); o.P2.forEach((m, k) => { const q = Math.max(0, lt - k * 0.06); m.position.set(o.x + 0.3 * q + 0.1 * Math.sin(k * 2), o.y + 0.3 + q * (0.9 + 0.35 * k), o.z); const w = 0.7 + 1.9 * q; m.scale.set(w, w, 1); m.material.opacity = lt > 0 ? 0.62 * Math.exp(-q * 0.8) * Math.min(1, q * 6) : 0; }); });
-      spots.forEach(o => { const lt = t - o.t0; updBurst(o.cl, new THREE.Vector3(o.x, 0.25, o.z), lt, 0.2, 4); o.dust.forEach((d, k) => { const q = Math.max(0, lt - k * 0.05), a = k * 0.9; d.position.set(o.x + Math.cos(a) * q * 0.25, 0.25 + q * (0.35 + 0.05 * k), o.z + Math.sin(a) * q * 0.25); d.scale.setScalar(0.2 + q * 0.9); d.material.opacity = lt > 0 ? 0.55 * Math.exp(-q * 1.3) * Math.min(1, q * 8) : 0; }); });
+      spots.forEach(o => { const lt = t - o.t0; updBurst(o.cl, new THREE.Vector3(o.x, 0.25, o.z), lt, 0.2, 4); o.dust.forEach((d, k) => { const q = Math.max(0, lt - k * 0.05), a = k * 0.9; const up = (0.35 + 0.13 * k) * (1 - Math.exp(-3.2 * q)) * 1.25; d.position.set(o.x + Math.cos(a) * q * 0.22, 0.20 + up, o.z + Math.sin(a) * q * 0.22); d.scale.setScalar(0.32 + 0.05 * k + q * 0.75); d.material.opacity = lt > 0 ? 0.85 * Math.exp(-q * 1.25) * Math.min(1, q * 10) : 0; }); });
       cut(t, [[0, u => shot([1.9 - 0.4 * u, 2.4, 8.4], [0, 0.9, 0.1])], [1.2, u => shot([-2.2 + 0.4 * u, 1.35, 8.0], [0, 0.95, 0])]]);
     } };
   },

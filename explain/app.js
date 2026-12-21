@@ -146,7 +146,7 @@ function verse(line, t, a) {
   words.forEach((w, i) => { if (acc + ws[i] > lim && cur.length) { rowW.push(cur); cur = []; acc = 0; } cur.push(i); acc += ws[i] + sp; }); rowW.push(cur);
   rowW.forEach((row, ri) => { const rw = row.reduce((p, i) => p + ws[i] + sp, -sp); let x = 540 + rw / 2; const yy = y + (ri - (rowW.length - 1) / 2) * 92 + 4;
     for (const i of row) { const w = words[i], on = t >= w.start - 0.05; g.textAlign = 'right'; g.fillStyle = on ? DARK : 'rgba(31,51,38,0.32)'; g.font = `${size}px Q`; g.fillText(w.w, x, yy); x -= ws[i] + sp; } });
-  if (line.vn) { g.textAlign = 'center'; g.font = '30px A'; onPic(0.85); g.fillText(`[سورة الانشقاق: ${AR(line.vn)}]`, 540, y + bh / 2 + 34); }
+  if (line.vn) { g.textAlign = 'center'; g.font = '30px A'; onPic(0.95); for (let i = 0; i < 3; i++) g.fillText(`[سورة الانشقاق: ${AR(line.vn)}]`, 540, y + bh / 2 + 34); }
   g.restore();
 }
 function tafsir(vn, a, u = 0) {
@@ -171,7 +171,7 @@ function card(c, a, idx, n) { // word card: the word big in green, its meaning f
   g.fillStyle = GREEN; g.font = '64px Q'; g.fillText(c.w, x + w / 2, y + (c.m ? 82 : 115)); g.fillStyle = DARK; g.font = '36px A';
   if (c.m) wrap(c.m, '36px A', w - 50).slice(0, 2).forEach((l, i) => g.fillText(l, x + w / 2, y + 140 + i * 40)); g.restore();
 }
-function brand(a = 0.9) { g.save(); g.globalAlpha = a; g.textAlign = 'center'; onPic(0.85); g.direction = 'rtl'; g.font = '30px AB'; g.fillText('نور الهداية', 662, 1868); g.direction = 'ltr'; g.font = '26px A'; g.fillText('@nuuralhidayaa', 452, 1867); g.fillRect(566, 1846, 2, 26); g.restore(); }
+function brand(a = 0.9) { g.save(); g.globalAlpha = a; g.textAlign = 'center'; onPic(0.85); g.direction = 'rtl'; g.font = '30px AB'; for (let i = 0; i < 2; i++) g.fillText('نور الهداية', 662, 1868); g.direction = 'ltr'; g.font = '26px A'; for (let i = 0; i < 2; i++) g.fillText('@nuuralhidayaa', 452, 1867); g.fillRect(566, 1846, 2, 26); g.restore(); }
 
 function bigBrand(t, outro) { const a = seg(t, 0.1, 0.7); g.save(); g.direction = 'rtl'; g.textAlign = 'center';
   frost(230, 150 + 30 * (1 - a), 620, 200, 44, a); g.globalAlpha = a; g.fillStyle = GREEN; g.font = '112px AB'; g.fillText('نور الهداية', 540, 284 + 30 * (1 - a));
@@ -179,20 +179,29 @@ function bigBrand(t, outro) { const a = seg(t, 0.1, 0.7); g.save(); g.direction 
   g.font = '40px A'; g.direction = 'ltr'; onPic(0.9); g.globalAlpha = seg(t, 0.8, 1.4); g.fillText('@nuuralhidayaa', 540, 1440); g.restore(); }
 // ---------------------------------------------------------------- frame
 const CACHE = {};
-const ORDER = [-1, ...LINES.map(l => l.n), 99], TR = 0.5, PREV = document.createElement('canvas'); PREV.width = W; PREV.height = H; const pg = PREV.getContext('2d');
+const ORDER = [-1, ...LINES.map(l => l.n), 99], TR = 0.62, PREV = document.createElement('canvas'); PREV.width = W; PREV.height = H; const pg = PREV.getContext('2d');
 function span(k) { const line = LINES.find(l => l.n === k); return [line ? line.start - LEAD : (k === 99 ? OUT : 0), line ? (LINES.find(l => l.n === k + 1)?.start ?? OUT) - LEAD : (k === 99 ? 1e9 : LINES[0].start - 0.4)]; }
 const DUR = 104.04;
 function draw3D(k, t) { const key = BUILD[k] ? k : 'idle'; const o = CACHE[key] || (CACHE[key] = (BUILD[key] || BUILD.idle)()); const [t0, t1] = span(k);
   MOVE.T = t; MOVE.k = Math.abs(k); studioTick(o.s, t, t - t0); o.upd(t - t0, (t - t0) / (t1 - t0), t); NIGHTUI = o.s.userData.dark; P_R.scene = P_AO.scene = P_DOF.scene = o.s; P_DOF.uniforms.focus.value = FOCUS.d; P_G.uniforms.uT.value = t % 7; CMP.render(); }
+// the gold line that ties verse to verse: it opens each new scene in a shape that belongs to it
+const OPEN = { 0: 'star8', 1: 'crack', 2: 'circle', 3: 'horizon', 4: 'crack', 5: 'circle', 6: 'arch', 7: 'star12', 8: 'curtain', 9: 'arch', 10: 'curtain', 11: 'horizon', 12: 'crack', 13: 'star8', 14: 'circle', 15: 'gem', 16: 'horizon', 17: 'star12', 18: 'circle', 19: 'star8', 20: 'arch', 21: 'star12', 22: 'gem', 23: 'horizon', 24: 'crack', 25: 'arch', 99: 'star8' };
+function outline(kind, e, k) { const P = [], cx = 540, cy = 960, star = (n, A, B, rot) => { for (let i = 0; i < n * 2; i++) { const a0 = i * Math.PI / n - Math.PI / 2 + rot, a1 = (i + 1) * Math.PI / n - Math.PI / 2 + rot, r0 = i % 2 ? B : A, r1 = i % 2 ? A : B; for (let q = 0; q < 10; q++) { const u = q / 10; P.push([cx + lerp(r0 * Math.cos(a0), r1 * Math.cos(a1), u), cy + lerp(r0 * Math.sin(a0), r1 * Math.sin(a1), u)]); } } }, R = 30 + 1500 * e;
+  if (kind === 'star8') star(8, R * 1.16, R * 0.86, 0.5 * e); else if (kind === 'star12') star(12, R * 1.10, R * 0.88, -0.4 * e); else if (kind === 'gem') star(2, R * 1.75, R * 1.05, 0);
+  else if (kind === 'circle') for (let i = 0; i < 160; i++) { const a = i / 160 * Math.PI * 2; P.push([cx + R * Math.cos(a), cy + R * Math.sin(a)]); }
+  else if (kind === 'arch') { const h = 20 + 760 * e, top = 1560 - 2700 * e, sh = top + h * 1.25; P.push([cx - h, 2040]); for (let i = 0; i <= 40; i++) { const u = i / 40; P.push([(1 - u) * (1 - u) * (cx - h) + 2 * u * (1 - u) * (cx - h) + u * u * cx, (1 - u) * (1 - u) * sh + 2 * u * (1 - u) * (top + h * 0.42) + u * u * top]); } for (let i = 1; i <= 40; i++) { const u = i / 40; P.push([(1 - u) * (1 - u) * cx + 2 * u * (1 - u) * (cx + h) + u * u * (cx + h), (1 - u) * (1 - u) * top + 2 * u * (1 - u) * (top + h * 0.42) + u * u * sh]); } P.push([cx + h, 2040]); }
+  else { const hz = kind === 'horizon', n = 90, L = hz ? 1080 : 1920, half = e * (hz ? 1150 : 660), J = i => { const f = Math.sin(i * 127.1 + k * 31.7) * 43758.5; return f - Math.floor(f) - 0.5; }, off = i => kind === 'crack' ? 90 * J(Math.floor(i / 6)) * (1 - i % 6 / 6) + 90 * J(Math.floor(i / 6) + 1) * (i % 6 / 6) + 26 * J(i + 50) : 26 * Math.sin(i * 0.11 + 5 * e) * (1 - e), pt = (i, sd) => { const a = -60 + (L + 120) * i / n, b = (hz ? 930 : cx) + off(i) + sd * half * (hz ? 1 - 0.10 * ((i / n - 0.5) * 2) ** 2 : 1); return hz ? [a, b] : [b, a]; }; for (let i = 0; i <= n; i++) P.push(pt(i, -1)); for (let i = n; i >= 0; i--) P.push(pt(i, 1)); }
+  return P; }
+function wipe(kind, e, t, k) { const P = outline(kind, e, k), tr = () => { g.moveTo(P[0][0], P[0][1]); for (let i = 1; i < P.length; i++) g.lineTo(P[i][0], P[i][1]); g.closePath(); }, z = 1 + 0.07 * e;
+  g.save(); g.beginPath(); g.rect(0, 0, W, H); tr(); g.clip('evenodd'); g.drawImage(PREV, 540 - 540 * z, 960 - 960 * z, W * z, H * z); g.fillStyle = `rgba(20,14,4,${0.35 * e})`; g.fillRect(0, 0, W, H); g.restore();
+  g.save(); g.globalAlpha = Math.min(1, 1.25 - e); g.lineJoin = 'round'; g.shadowColor = 'rgba(255,205,110,0.95)'; g.shadowBlur = 46; g.strokeStyle = '#e8b955'; g.lineWidth = 13; g.beginPath(); tr(); g.stroke(); g.shadowBlur = 0; g.strokeStyle = '#fff0c4'; g.lineWidth = 4; g.beginPath(); tr(); g.stroke();
+  g.fillStyle = '#ffdf98'; g.shadowColor = 'rgba(255,200,100,0.9)'; g.shadowBlur = 14; for (let i = 0; i < 70; i++) { const q = Math.sin(i * 91.7 + k * 13.3) * 43758.5, h = q - Math.floor(q), q2 = Math.sin(i * 37.1 + k * 7.7) * 24634.6, h2 = q2 - Math.floor(q2), p = P[Math.floor(h * P.length)], d = 20 + 90 * h2 * (0.4 + e); g.globalAlpha = (1 - e) * (0.4 + 0.6 * h2); g.beginPath(); g.arc(p[0] + d * Math.cos(i * 2.4 + t), p[1] + d * Math.sin(i * 2.4 + t) + 60 * e * h, 2 + 5 * h * (1 - e), 0, 7); g.fill(); } g.restore(); }
 window.renderAt = (t) => {
   const k = segAt(t), line = LINES.find(l => l.n === k); const [t0, t1] = span(k);
   const pk = ORDER[ORDER.indexOf(k) - 1], p = (t - t0) / TR;
   if (pk !== undefined && p < 1) { draw3D(pk, t); pg.drawImage(R.domElement, 0, 0); }
   draw3D(k, t); g.clearRect(0, 0, W, H); g.drawImage(R.domElement, 0, 0);
-  if (pk !== undefined && p < 1) { const e = eIO(cl(p)), rad = 40 + e * 1450, cx = 540, cy = 1000;
-    g.save(); g.beginPath(); g.rect(0, 0, W, H); g.arc(cx, cy, rad, 0, Math.PI * 2, true); g.clip('evenodd'); g.drawImage(PREV, 0, 0); g.restore();
-    g.save(); g.globalAlpha = 1 - 0.6 * e; g.strokeStyle = '#f3d58e'; g.shadowColor = 'rgba(255,225,150,0.95)'; g.shadowBlur = 40; g.lineWidth = 10; g.beginPath(); g.arc(cx, cy, rad, 0, Math.PI * 2); g.stroke();
-    g.lineWidth = 3; g.strokeStyle = 'rgba(255,255,255,0.9)'; g.beginPath(); g.arc(cx, cy, rad + 18, 0, Math.PI * 2); g.stroke(); g.restore(); }
+  if (pk !== undefined && p < 1) wipe(OPEN[k] || 'circle', eIO(cl(p)), t, k);
   const fin = seg(t - t0, 0.05, 0.45), fout = 1 - seg(t, t1 - 0.25, t1);
   const ti = TITLES[k]; if (ti) title(ti[0], fin * fout, ti[1]); CARDY = ti ? (ti[1] ? 246 : 202) : 120;
   const cs = CARDS[k] || []; cs.forEach((c, i) => { const a = seg(t - t0, c.at, c.at + 0.4) * (c.until ? 1 - seg(t - t0, c.until, c.until + 0.3) : 1) * fout; if (a > 0) card(c, a, i, cs[0].until ? 1 : cs.length); }); // cards that follow one another stand centred

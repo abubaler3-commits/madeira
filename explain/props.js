@@ -10,12 +10,12 @@ export function limb(a, b, r0, r1, mat, seg = 10) {
 }
 
 // a leafy clump: small leaf cards on a ball, normals pointing outward so it shades like foliage
-let LB = null; export function LEAFBALL() { if (LB) return LB; const r = RNG(8), P = [], N = [], I = []; for (let i = 0; i < 120; i++) { const y = 1 - 2 * (i + 0.5) / 120, a = i * 2.39996, q = Math.sqrt(1 - y * y), n = new THREE.Vector3(q * Math.cos(a), y, q * Math.sin(a)), c = n.clone().multiplyScalar(0.62 + 0.42 * r()); const u = new THREE.Vector3(r() - 0.5, r() - 0.5, r() - 0.5).cross(n).normalize(), v = n.clone().cross(u).addScaledVector(n, 0.7 * (r() - 0.3)).normalize(), L = 0.34 + 0.2 * r(), w = L * 0.42, k = P.length / 3; for (const [s1, s2] of [[-1, 0], [0, w / L], [1, 0], [0, -w / L]]) { const p = c.clone().addScaledVector(u, s1 * L).addScaledVector(v, s2 * L); P.push(p.x, p.y, p.z); N.push(n.x, n.y, n.z); } I.push(k, k + 1, k + 2, k, k + 2, k + 3); }
-  LB = new THREE.BufferGeometry(); LB.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); LB.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); LB.setIndex(I); return LB; }
+const LBS = {}; export function LEAFBALL(fine) { if (LBS[+!!fine]) return LBS[+!!fine]; let LB; const NN = fine ? 190 : 120, SZ = fine ? 0.62 : 1; const r = RNG(8), P = [], N = [], I = []; for (let i = 0; i < NN; i++) { const y = 1 - 2 * (i + 0.5) / NN, a = i * 2.39996, q = Math.sqrt(1 - y * y), n = new THREE.Vector3(q * Math.cos(a), y, q * Math.sin(a)), c = n.clone().multiplyScalar(0.62 + 0.42 * r()); const u = new THREE.Vector3(r() - 0.5, r() - 0.5, r() - 0.5).cross(n).normalize(), v = n.clone().cross(u).addScaledVector(n, 0.7 * (r() - 0.3)).normalize(), L = (0.34 + 0.2 * r()) * SZ, w = L * (fine ? 0.55 : 0.42), k = P.length / 3; for (const [s1, s2] of [[-1, 0], [0, w / L], [1, 0], [0, -w / L]]) { const p = c.clone().addScaledVector(u, s1 * L).addScaledVector(v, s2 * L); P.push(p.x, p.y, p.z); N.push(n.x, n.y, n.z); } I.push(k, k + 1, k + 2, k, k + 2, k + 3); }
+  LB = new THREE.BufferGeometry(); LB.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); LB.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); LB.setIndex(I); return LBS[+!!fine] = LB; }
 // ---- tree: recursive branches + leaf clusters; grow(g 0..1) reveals by depth
 export function tree(seed, o = {}) {
   const r = RNG(seed), grp = new THREE.Group(), parts = [], bark = MAT.clay(o.bark || 0x6e4c35, 0.85), depthMax = o.depth || 5;
-  const leafM = new THREE.MeshStandardMaterial({ color: o.leaf || 0x5f9a4a, roughness: 0.75, side: THREE.DoubleSide }); leafM.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n normal=normalize(vNormal); nonPerturbedNormal=normal;'); };
+  const leafM = new THREE.MeshStandardMaterial({ color: o.leaf || 0x5f9a4a, roughness: 0.75, side: THREE.DoubleSide }); leafM.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n normal=normalize(vNormal); nonPerturbedNormal=normal;').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance+=diffuseColor.rgb*.12;'); };
   const leafG = LEAFBALL();
   function br(a, dir, len, rad, d) {
     const b = a.clone().addScaledVector(dir, len); const m = limb(a, b, rad, rad * 0.7, bark, 8); m.userData = { d, a, s: m.scale.clone() }; grp.add(m); parts.push(m);
@@ -29,7 +29,7 @@ export function tree(seed, o = {}) {
 }
 
 // a turned gold stand, height h
-export function stand(h, foot = 0.4) { const m = new THREE.Mesh(new THREE.LatheGeometry([[0, 0], [foot, 0], [foot * 0.95, 0.05], [foot * 0.36, 0.11], [0.055, 0.24], [0.045, h * 0.5], [0.075, h * 0.54], [0.045, h * 0.58], [0.04, h - 0.04], [0.07, h]].map(([x, y]) => new THREE.Vector2(x, y)), 48), MAT.goldSoft()); m.castShadow = m.receiveShadow = true; return m; }
+export function stand(h, foot = 0.4) { if (h < 0.5) { const m = stand(0.6, foot * 0.6 / h); m.scale.setScalar(h / 0.6); return m; } const m = new THREE.Mesh(new THREE.LatheGeometry([[0, 0], [foot, 0], [foot * 0.95, 0.05], [foot * 0.36, 0.11], [0.055, 0.24], [0.045, h * 0.5], [0.075, h * 0.54], [0.045, h * 0.58], [0.04, h - 0.04], [0.07, h]].map(([x, y]) => new THREE.Vector2(x, y)), 48), MAT.goldSoft()); m.castShadow = m.receiveShadow = true; return m; }
 // ---- palm: curved segmented trunk + arched fronds
 export function palm(seed, h = 1.6) {
   const r = RNG(seed), grp = new THREE.Group(), bark = MAT.clay(0x8a6a48, 0.9), lean = (r() - 0.5) * 0.5;
