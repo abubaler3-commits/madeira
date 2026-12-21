@@ -19,7 +19,7 @@ export const A = {
   // ---- intro: a gold eight-point star rises out of the plinth and turns in the light
   [-1]() {
     const s = studio(); const st = star8(0.9, 0.62, 0.12, MAT.gold()); s.add(st); const inner = star8(0.5, 0.36, 0.16, MAT.gloss(0x1f5a3c)); st.add(inner); inner.position.z = 0.03;
-    const halo = glowSprite(4, 0); halo.position.set(0, 1.5, -0.4); s.add(halo);
+    const halo = glowSprite(4, 0); halo.position.set(0, 1.5, -0.4); s.add(halo); const _st = new THREE.Mesh(new THREE.LatheGeometry([[0, 0], [0.4, 0], [0.38, 0.05], [0.12, 0.12], [0.05, 0.3], [0.04, 0.62]].map(([x, y]) => new THREE.Vector2(x, y)), 48), MAT.gold()); _st.castShadow = true; s.add(_st); _st.scale.y = 1;
     return { s, upd(t) { const r = eOut(seg(t, 0, 1.6)); st.position.y = lerp(0.2, 1.5, r) + 0.04 * Math.sin(t * 2); st.rotation.y = 2.4 * (1 - r) + 0.25 * Math.sin(t * 0.8); st.rotation.x = -0.15; halo.material.opacity = 0.6 * r;
       cut(t, [[0, u => shot([0.3, 1.8, 9.5 - 0.6 * u], [0, 1.2, 0])]]); } };
   },
@@ -46,7 +46,7 @@ export const A = {
     for (let i = 0; i < 7; i++) { const R = 0.45 + i * 0.22, m = new THREE.Mesh(new THREE.TorusGeometry(R, 0.016 + 0.004 * (i % 2), 12, 200), i % 2 ? MAT.gold() : MAT.gloss(0x22336e)); m.castShadow = true;
       const b = new THREE.Mesh(new THREE.SphereGeometry(0.05 + 0.02 * r(), 24, 16), i % 3 ? MAT.gold() : MAT.glow(0xfff0c0, 3)); b.position.x = R; m.add(b);
       m.userData = { ax: (r() - 0.5) * 2.4, az: (r() - 0.5) * 2.4, ph: r() * 6, sp: 0.4 + r() }; s.add(m); rings.push(m); }
-    const core = new THREE.Mesh(new THREE.SphereGeometry(0.22, 48, 32), MAT.glow(0xfff1cc, 3)); core.position.y = 1.4; s.add(core); const halo = glowSprite(2.5, 0.5); halo.position.y = 1.4; s.add(halo);
+    const core = new THREE.Mesh(new THREE.SphereGeometry(0.22, 48, 32), MAT.glow(0xfff1cc, 3)); core.position.y = 1.4; s.add(core); const _st = new THREE.Mesh(new THREE.LatheGeometry([[0, 0], [0.4, 0], [0.38, 0.05], [0.12, 0.12], [0.05, 0.3], [0.04, 1.2]].map(([x, y]) => new THREE.Vector2(x, y)), 48), MAT.gold()); _st.castShadow = true; s.add(_st); const halo = glowSprite(2.5, 0.5); halo.position.y = 1.4; s.add(halo);
     const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 1.9, 5, 48, 1, true), new THREE.MeshBasicMaterial({ color: 0xfff6dd, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })); beam.position.y = 3.6; s.add(beam);
     return { s, upd(t) { const al = eIO(seg(t, 0.4, 2.2));
       rings.forEach((m, i) => { const d = m.userData; m.position.y = 1.4; m.rotation.set(Math.PI / 2 + d.ax * (1 - al), 0, d.az * (1 - al)); m.children[0].position.set(Math.cos(d.ph + t * d.sp * (1 - 0.7 * al)) * (0.45 + i * 0.22), Math.sin(d.ph + t * d.sp * (1 - 0.7 * al)) * (0.45 + i * 0.22), 0); });
@@ -90,11 +90,11 @@ export const A = {
     const col = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.32, 2.0, 32), MAT.clay(0x2f6b55, 0.4)); col.position.y = 1.0; col.castShadow = true; s.add(col);
     for (let i = 0; i < 26; i++) { const u = i / 26, p = curve.getPointAt(u); const post = limb(p, p.clone().add(new THREE.Vector3(0, -p.y + 0.02, 0)), 0.03, 0.03, MAT.gold(), 8); s.add(post); }
     const ball = new THREE.Mesh(new THREE.SphereGeometry(0.13, 48, 32), MAT.gold()); ball.castShadow = true; s.add(ball);
-    const orb = new THREE.Mesh(new THREE.SphereGeometry(0.3, 48, 32), MAT.glow(0xfff0c8, 3)); orb.position.y = 2.45; s.add(orb); const halo = glowSprite(2.4, 0); halo.position.y = 2.45; s.add(halo);
+    const orb = new THREE.Mesh(new THREE.SphereGeometry(0.3, 48, 32), MAT.glow(0xfff0c8, 3)); orb.position.y = 2.28; s.add(orb); const halo = glowSprite(2.4, 0); halo.position.y = 2.28; s.add(halo);
     const total = trail.geometry.index.count;
     return { s, upd(t, u) { const p = eIO(seg(t, 0.3, 6.6)), q = curve.getPointAt(p); ball.position.copy(q).add(new THREE.Vector3(0, 0.2, 0)); ball.rotation.z = -t * 3;
       trail.geometry.setDrawRange(0, Math.floor(p * total / 3) * 3); const g = eOut(seg(t, 6.6, 7.6)); orb.scale.setScalar(Math.max(1e-3, g)); halo.material.opacity = 0.7 * g;
-      cut(t, [[0, u => shot([0.6, 2.2, 9.0 - 0.6 * u], [0, 1.0, 0])], [2.6, u => { const b = ball.position; shot([b.x * 2.2 + 0.8, b.y + 0.9, b.z * 2.2 + 2.2], [b.x * 0.6, b.y, b.z * 0.6], 1.15); }], [5.2, u => shot([0.8 - 0.6 * u, 4.6, 4.2], [0, 1.6, 0])]]); } };
+      cut(t, [[0, u => shot([0.6, 2.2, 9.6 - 0.6 * u], [0, 1.1, 0], 1.95)], [2.6, u => { const b = ball.position; shot([b.x * 2.2 + 0.8, b.y + 0.9, b.z * 2.2 + 2.2], [b.x * 0.6, b.y, b.z * 0.6], 1.15); }], [5.2, u => shot([0.8 - 0.6 * u, 4.6, 6.2], [0, 1.4, 0], 1.95)]]); } };
   },
 
   // ---- v7: the record given in the right hand: a green-and-gold book glides in from the right into warm light and opens
@@ -102,7 +102,7 @@ export const A = {
     const s = studio(); const bk = book({ cover: 0x1f5a3c, w: 1.2, h: 1.6 }); s.add(bk); const halo = glowSprite(2.6, 0); halo.position.set(0, 1.1, -0.6); s.add(halo);
     const pl = new THREE.PointLight(0xffd08a, 0, 6, 1.5); pl.position.set(0, 1.3, 0.3); s.add(pl);
     const motes = burst(s, 40, 71, MAT.glow(0xffe6a8, 4), 0.014);
-    const rest = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.65, 0.5, 64), MAT.clay(0x7a5a3e, 0.45)); rest.position.y = 0.25; rest.visible = false; rest.castShadow = rest.receiveShadow = true; s.add(rest);
+    const rest = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.65, 0.5, 64), MAT.clay(0x7a5a3e, 0.45)); rest.position.y = 0.25; rest.visible = false; const _st = new THREE.Mesh(new THREE.LatheGeometry([[0, 0], [0.4, 0], [0.38, 0.05], [0.12, 0.12], [0.05, 0.3], [0.04, 0.95]].map(([x, y]) => new THREE.Vector2(x, y)), 48), MAT.gold()); _st.castShadow = true; s.add(_st); _st.scale.setScalar(1); rest.castShadow = rest.receiveShadow = true; s.add(rest);
     return { s, upd(t) { const a = eIO(seg(t, 0.1, 1.6)), o = eOut(seg(t, 1.6, 2.6));
       bk.position.set(lerp(3.4, 0, a), lerp(2.4, 1.05, a) + 0.04 * Math.sin(t * 1.6), lerp(-0.2, 0, a)); bk.rotation.set(0.6 * o, lerp(-0.9, 0, a), lerp(-0.4, 0, a)); bk.userData.open(o * 0.92);
       halo.material.opacity = 0.35 * o; pl.intensity = 3 * o; updBurst(motes, new THREE.Vector3(0, 0.9, 0), (t - 1.9) * 0.4, -5, 0.05);
@@ -112,12 +112,13 @@ export const A = {
   // ---- v8: the "presentation" (al-'ard): the deeds pass by on a ring of light tiles, shown and moved on, none held back for scrutiny
   8() {
     const s = studio(); const tiles = [], r = RNG(81); const ring = new THREE.Mesh(new THREE.TorusGeometry(1.5, 0.01, 8, 200), MAT.glow(0xfff1d0, 1.6)); ring.rotation.x = Math.PI / 2; ring.position.y = 1.0; s.add(ring);
+    for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2 + 0.2; s.add(limb(new THREE.Vector3(Math.cos(a) * 1.5, 0, Math.sin(a) * 1.5), new THREE.Vector3(Math.cos(a) * 1.5, 0.99, Math.sin(a) * 1.5), 0.02, 0.016, MAT.gold(), 8)); }
     for (let i = 0; i < 18; i++) { const m = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.46, 0.03), new THREE.MeshPhysicalMaterial({ color: 0xe8d9b5, roughness: 0.3, clearcoat: 1, emissive: 0xffe2a0, emissiveIntensity: 0 })); m.castShadow = true;
       const line = new THREE.Mesh(new THREE.PlaneGeometry(0.22, 0.02), new THREE.MeshBasicMaterial({ color: 0xbfa36a })); for (let k = 0; k < 5; k++) { const l = line.clone(); l.position.set(0, 0.14 - k * 0.07, 0.017); l.scale.x = 0.5 + 0.5 * r(); m.add(l); } s.add(m); tiles.push(m); }
     const lamp = new THREE.Mesh(new THREE.ConeGeometry(0.55, 1.0, 48, 1, true), new THREE.MeshBasicMaterial({ color: 0xfff3d6, transparent: true, opacity: 0.12, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })); lamp.position.set(0, 1.5, 1.5); s.add(lamp);
     return { s, upd(t) { tiles.forEach((m, i) => { const a = i / 18 * Math.PI * 2 - t * 0.9, x = Math.sin(a) * 1.5, z = Math.cos(a) * 1.5; m.position.set(x, 1.0 + 0.06 * Math.sin(t * 2 + i), z); m.lookAt(0, 1.0, 0); m.rotateY(Math.PI);
         const front = Math.max(0, Math.cos(a)); m.material.emissiveIntensity = 0.9 * Math.pow(front, 8); m.scale.setScalar(Math.max(1e-3, eOut(seg(t, 0.1 + i * 0.05, 0.6 + i * 0.05))) * (1 + 0.25 * Math.pow(front, 8))); });
-      cut(t, [[0, u => shot([0, 2.2, 9.4 - 0.5 * u], [0, 1.0, 0])], [2.0, u => shot([2.2 - 0.6 * u, 1.6, 5.4], [0, 1.0, 0.6], 1.3)]]); } };
+      cut(t, [[0, u => shot([0, 2.2, 9.4 - 0.5 * u], [0, 1.0, 0], 1.95)], [2.0, u => shot([2.2 - 0.6 * u, 1.6, 5.4], [0, 1.0, 0.6], 1.3)]]); } };
   },
 
   // ---- v9: he returns to his people in the Garden, glad: palms, fruit trees, a running fountain, a lit domed house
@@ -132,6 +133,6 @@ export const A = {
     const sm = streamMat(0xbfe8ff, 1.3), jet = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.05, 0.6, 16, 8, true), sm); jet.position.set(0.05, 0.48, 0.15); s.add(jet);
     const spl = burst(s, 30, 91, new THREE.MeshPhysicalMaterial({ color: 0xd8f2ff, roughness: 0.05, transmission: 0.5, transparent: true }), 0.018);
     return { s, upd(t) { items.forEach(([o, d]) => { o.userData.grow(eOut(seg(t, d, d + 1.4)), t); if (o.userData.fr) o.userData.fr.visible = t > d + 1.3; }); sm.uniforms.uT.value = t; updBurst(spl, new THREE.Vector3(0.05, 0.75, 0.15), (t % 0.9) * 0.6, 0.18, 6);
-      cut(t, [[0, u => shot([0.4, 2.6, 9.0 - 0.4 * u], [0, 0.8, 0])], [2.0, u => shot([-2.0 + 0.5 * u, 1.3, 4.6], [0, 0.7, 0], 1.3)]]); } };
+      cut(t, [[0, u => shot([0.4, 2.6, 9.0 - 0.4 * u], [0, 1.0, 0], 2.0)], [2.0, u => shot([-2.0 + 0.5 * u, 1.3, 4.6], [0, 0.7, 0], 1.3)]]); } };
   },
 };

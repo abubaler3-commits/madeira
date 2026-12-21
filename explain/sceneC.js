@@ -3,8 +3,8 @@ import * as THREE from 'three';
 import { studio, MAT, shot, cut, seg, eOut, eIO, lerp, RNG, glowSprite, burst, updBurst, fbm, cl } from './app.js';
 import { tree, book, house, limb, rockGeo, arch, streamMat, flame } from './props.js';
 
-const STORM = { top: '#59626b', mid: '#3a4148', bot: '#1f2428', floor: 0x2a3035, fog: 0x3a4148, key: 0.7, keyC: 0xc8d4e6, hemi: 0.3, env: 0.45, beams: 0.15, rim: 0.8 };
-const HALL = { top: '#e3dccb', mid: '#c4b89c', bot: '#8d7f63', floor: 0x9c8e70, fog: 0xc4b89c, keyC: 0xfff0d6, beams: 1.2, beamC: 0xfff1d0 };
+const STORM = { wall: 0x464c54, top: '#59626b', mid: '#3a4148', bot: '#1f2428', floor: 0x2a3035, fog: 0x3a4148, key: 0.7, keyC: 0xc8d4e6, hemi: 0.3, env: 0.45, beams: 0.15, rim: 0.8 };
+const HALL = { wall: 0xeadfca, top: '#e3dccb', mid: '#c4b89c', bot: '#8d7f63', floor: 0x9c8e70, fog: 0xc4b89c, keyC: 0xfff0d6, beams: 1.2, beamC: 0xfff1d0 };
 
 export const C = {
   // ---- v19: stage after stage (tabaqan 'an tabaq = state after state): tiers rise one on another, each carrying the next state of a tree
@@ -47,7 +47,7 @@ export const C = {
 
   // ---- v22: their way is denial and obstinacy: beams of light come to a black faceted block that throws every one aside
   22() {
-    const s = studio(STORM); const blk = new THREE.Mesh(new THREE.DodecahedronGeometry(0.75, 0), new THREE.MeshPhysicalMaterial({ color: 0x15171b, roughness: 0.45, clearcoat: 0.3, clearcoatRoughness: 0.5, flatShading: true })); blk.position.y = 0.95; blk.castShadow = true; s.add(blk);
+    const s = studio(STORM); const blk = new THREE.Mesh(new THREE.DodecahedronGeometry(0.75, 0), new THREE.MeshPhysicalMaterial({ color: 0x15171b, roughness: 0.45, clearcoat: 0.3, clearcoatRoughness: 0.5, flatShading: true })); blk.position.y = 0.62; blk.castShadow = true; s.add(blk);
     const beams = [], r = RNG(221); for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2 + 0.3, from = new THREE.Vector3(Math.cos(a) * 3.2, 1.0 + (r() - 0.5) * 1.0, Math.sin(a) * 3.2), hit = from.clone().sub(blk.position).setLength(0.75).add(blk.position), out = hit.clone().add(new THREE.Vector3(Math.cos(a + 1.4), 0.4 * (r() - 0.3), Math.sin(a + 1.4)).multiplyScalar(2.6));
       const inB = limb(from, hit, 0.018, 0.018, MAT.glow(0xfff0c8, 4), 8), outB = limb(hit, out, 0.012, 0.005, MAT.glow(0xffd8a0, 2.4), 8), spark = glowSprite(0.5, 0); spark.position.copy(hit); s.add(inB, outB, spark); beams.push({ inB, outB, spark, t0: 0.2 + i * 0.3 }); }
     return { s, upd(t) { blk.rotation.set(0.3, t * 0.3, 0.1); beams.forEach(b => { const k = seg(t, b.t0, b.t0 + 0.35), q = seg(t, b.t0 + 0.35, b.t0 + 0.7); b.inB.scale.y = Math.max(1e-3, k); b.outB.scale.y = Math.max(1e-3, q); b.inB.visible = k > 0; b.outB.visible = q > 0; b.spark.material.opacity = q > 0 ? 0.8 : 0; });
@@ -71,7 +71,7 @@ export const C = {
   // ---- v24: a painful punishment: a dark storm closes over the plinth, rain and lightning
   24() {
     const s = studio(STORM); const cloud = new THREE.Group(), r = RNG(241), cm = new THREE.MeshStandardMaterial({ color: 0x3a3f47, roughness: 1 }), rg = rockGeo(5, 2);
-    for (let i = 0; i < 26; i++) { const m = new THREE.Mesh(rg, cm); m.position.set((r() - 0.5) * 3.2, (r() - 0.5) * 0.4, (r() - 0.5) * 1.6); m.scale.setScalar(0.35 + 0.35 * r()); m.castShadow = true; cloud.add(m); } cloud.position.y = 2.6; s.add(cloud);
+    for (let i = 0; i < 26; i++) { const m = new THREE.Mesh(rg, cm); m.position.set((r() - 0.5) * 2.4, (r() - 0.5) * 0.4, (r() - 0.5) * 1.4); m.scale.setScalar(0.35 + 0.35 * r()); m.castShadow = true; cloud.add(m); } cloud.position.y = 2.6; s.add(cloud);
     const rain = new THREE.Group(), rm = new THREE.MeshBasicMaterial({ color: 0xaab8cc, transparent: true, opacity: 0.45 }); for (let i = 0; i < 160; i++) { const d = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.18, 4), rm); d.userData = { x: (r() - 0.5) * 3.4, z: (r() - 0.5) * 1.8, o: r() }; rain.add(d); } s.add(rain);
     const bolts = [0.9, 2.1, 2.9].map((t0, i) => { const pts = [new THREE.Vector3((i - 1) * 0.8, 2.4, 0)]; for (let k = 1; k <= 8; k++) pts.push(new THREE.Vector3(pts[k - 1].x + (r() - 0.5) * 0.35, 2.4 - k * 0.3, (r() - 0.5) * 0.2)); const m = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, false, 'catmullrom', 0), 64, 0.02, 6), MAT.glow(0xdfe8ff, 10)); s.add(m); return { m, t0 }; });
     const flash = new THREE.PointLight(0xdfe8ff, 0, 12, 1.2); flash.position.set(0, 2, 1); s.add(flash);
@@ -101,7 +101,7 @@ export const C = {
   // ---- outro: a gold twelve-point rosette turns slowly over the plinth
   99() {
     const s = studio(); const sh = new THREE.Shape(); for (let k = 0; k < 24; k++) { const rr = k % 2 ? 0.62 : 0.92, a = k / 24 * Math.PI * 2; k ? sh.lineTo(rr * Math.cos(a), rr * Math.sin(a)) : sh.moveTo(rr * Math.cos(a), rr * Math.sin(a)); } sh.closePath(); const hole = new THREE.Path(); hole.absarc(0, 0, 0.34, 0, Math.PI * 2, true); sh.holes.push(hole);
-    const ros = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: 0.1, bevelEnabled: true, bevelSize: 0.02, bevelThickness: 0.02, bevelSegments: 3 }), MAT.gold()); ros.geometry.center(); ros.castShadow = true; s.add(ros);
+    const ros = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: 0.1, bevelEnabled: true, bevelSize: 0.02, bevelThickness: 0.02, bevelSegments: 3 }), MAT.gold()); ros.geometry.center(); ros.castShadow = true; s.add(ros); const _st = new THREE.Mesh(new THREE.LatheGeometry([[0, 0], [0.4, 0], [0.38, 0.05], [0.12, 0.12], [0.05, 0.3], [0.04, 0.55]].map(([x, y]) => new THREE.Vector2(x, y)), 48), MAT.gold()); _st.castShadow = true; s.add(_st);
     const core = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.05, 16, 96), MAT.gloss(0x1f5a3c)); ros.add(core);
     return { s, upd(t) { const r = eOut(seg(t, 0, 1.4)); ros.position.y = lerp(0.3, 1.45, r) + 0.04 * Math.sin(t * 1.5); ros.rotation.y = 0.35 * Math.sin(t * 0.6) + 2 * (1 - r); ros.rotation.z = t * 0.12;
       cut(t, [[0, u => shot([0.2, 1.8, 9.8 - 0.3 * u], [0, 1.2, 0])]]); } };

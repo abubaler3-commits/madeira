@@ -4,10 +4,10 @@ import { studio, MAT, shot, cut, seg, eOut, eIO, lerp, RNG, glowSprite, burst, u
 import { tree, book, flame, flameMat, house, limb, rockGeo, arch } from './props.js';
 import { terrain } from './sceneA.js';
 
-const DUSK = { top: '#a9b3b8', mid: '#7f8c93', bot: '#56626a', floor: 0x5e6a70, fog: 0x7f8c93, key: 1.4, keyC: 0xd8e2f0, hemi: 0.45, beams: 0.5 };
-const EMBER = { top: '#6b4a3c', mid: '#3d2a24', bot: '#1d1412', floor: 0x2a1d18, fog: 0x3d2a24, key: 0.6, keyC: 0xffb070, hemi: 0.25, skyC: 0x996655, gndC: 0x221111, env: 0.35, beams: 0.15, beamC: 0xff9a60, sparkC: 0xffa060, rim: 0.6, rimC: 0xff8040 };
-const SUNSET = { top: '#f0b48c', mid: '#cf6f55', bot: '#6c3a3e', floor: 0x6a3d3a, fog: 0xb3604f, key: 1.6, keyC: 0xffb27a, hemi: 0.5, skyC: 0xffc2a0, gndC: 0x553040, beams: 0.35, beamC: 0xffc8a0, rimC: 0xff9a70 };
-const NIGHT = { top: '#1d2a4a', mid: '#121b33', bot: '#0a0f1e', floor: 0x10172a, fog: 0x121b33, key: 0.7, keyC: 0xaac4ff, hemi: 0.25, skyC: 0x4a5f9a, gndC: 0x0a0f1e, env: 0.3, beams: 0.25, beamC: 0x9fb8ff, rim: 0.8, rimC: 0x88aaff };
+const DUSK = { wall: 0x8f9aa1, top: '#a9b3b8', mid: '#7f8c93', bot: '#56626a', floor: 0x5e6a70, fog: 0x7f8c93, key: 1.4, keyC: 0xd8e2f0, hemi: 0.45, beams: 0.5 };
+const EMBER = { wall: 0x3e2c27, top: '#6b4a3c', mid: '#3d2a24', bot: '#1d1412', floor: 0x2a1d18, fog: 0x3d2a24, key: 0.6, keyC: 0xffb070, hemi: 0.25, skyC: 0x996655, gndC: 0x221111, env: 0.35, beams: 0.15, beamC: 0xff9a60, sparkC: 0xffa060, rim: 0.6, rimC: 0xff8040 };
+const SUNSET = { wall: 0xb87a6a, top: '#f0b48c', mid: '#cf6f55', bot: '#6c3a3e', floor: 0x6a3d3a, fog: 0xb3604f, key: 1.6, keyC: 0xffb27a, hemi: 0.5, skyC: 0xffc2a0, gndC: 0x553040, beams: 0.35, beamC: 0xffc8a0, rimC: 0xff9a70 };
+const NIGHT = { wall: 0x26304a, top: '#1d2a4a', mid: '#121b33', bot: '#0a0f1e', floor: 0x10172a, fog: 0x121b33, key: 0.7, keyC: 0xaac4ff, hemi: 0.25, skyC: 0x4a5f9a, gndC: 0x0a0f1e, env: 0.3, beams: 0.25, beamC: 0x9fb8ff, rim: 0.8, rimC: 0x88aaff };
 
 export const B = {
   // ---- v10: the record given behind the back: a dark book is carried round behind a basalt stela as the light cools
@@ -28,7 +28,7 @@ export const B = {
       const p0 = new THREE.Vector3(Math.cos(a) * 0.32, 0.13 + y * 0.27, Math.sin(a) * 0.32); m.position.copy(p0); m.rotation.y = -a; s.add(m);
       blocks.push({ m, p0, v: new THREE.Vector3(Math.cos(a) * (0.6 + r()), 0.3 + r() * 0.8, Math.sin(a) * (0.6 + r())), w: new THREE.Vector3(r() * 4, r() * 4, r() * 4), t0: 0.6 + (8 - y) * 0.08 + r() * 0.1, ry: -a }); }
     const dust = burst(s, 50, 112, MAT.clay(0x9a9184, 0.9), 0.03);
-    return { s, upd(t) { blocks.forEach(b => { const k = Math.max(0, t - b.t0); const y = Math.max(0.13, b.p0.y + b.v.y * k - 4.9 * k * k); b.m.position.set(b.p0.x + b.v.x * k * (y > 0.14 ? 1 : 0.9), y, b.p0.z + b.v.z * k); b.m.rotation.set(b.w.x * k * (y > 0.14 ? 1 : 0), b.ry + b.w.y * k * 0.3, b.w.z * k * (y > 0.14 ? 1 : 0)); });
+    return { s, upd(t) { blocks.forEach(b => { const k = Math.max(0, t - b.t0); const fx = b.p0.x + b.v.x * k, fz = b.p0.z + b.v.z * k, y = Math.max(Math.hypot(fx, fz) > 2.15 ? -0.49 : 0.13, b.p0.y + b.v.y * k - 4.9 * k * k); b.m.position.set(b.p0.x + b.v.x * k * (y > 0.14 ? 1 : 0.9), y, b.p0.z + b.v.z * k); b.m.rotation.set(b.w.x * k * (y > 0.14 ? 1 : 0), b.ry + b.w.y * k * 0.3, b.w.z * k * (y > 0.14 ? 1 : 0)); });
       updBurst(dust, new THREE.Vector3(0, 0.3, 0), t - 1.2, 0.03, 2);
       cut(t, [[0, u => shot([1.4, 2.4, 9.8 - 0.4 * u], [0, 1.3, 0])], [1.5, u => shot([-2.4, 1.4, 7.6], [0, 0.8, 0])]]); } };
   },
@@ -75,7 +75,7 @@ export const B = {
 
   // ---- v15: "He was ever seeing of him" = knowing, well-informed: one clear beam through a crystal fans out and lights every small thing on the board
   15() {
-    const s = studio(); const prism = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.9, 3), new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.02, transmission: 1, thickness: 0.8, ior: 1.5, dispersion: 5, clearcoat: 1 })); prism.position.set(-0.75, 1.0, 0.0); prism.rotation.set(0, 0.3, 0); prism.castShadow = true; s.add(prism);
+    const s = studio(); const prism = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.9, 3), new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.02, transmission: 1, thickness: 0.8, ior: 1.5, dispersion: 5, clearcoat: 1 })); prism.position.set(-0.75, 1.0, 0.0); { const ped = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.4, 0.55, 48), MAT.clay(0xe6dcc8, 0.4)); ped.position.set(-0.75, 0.275, 0); ped.castShadow = ped.receiveShadow = true; s.add(ped); } prism.rotation.set(0, 0.3, 0); prism.castShadow = true; s.add(prism);
     const inBeam = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 3, 16), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false })); inBeam.rotation.z = Math.PI / 2; inBeam.position.set(-2.4, 1.0, 0); s.add(inBeam);
     const fan = new THREE.Group(); s.add(fan); const cols = [0xff4040, 0xff9a30, 0xffe040, 0x40d060, 0x40a0ff, 0x6050ff, 0xb050ff];
     cols.forEach((c, i) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 0.06), new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })); m.geometry.translate(0.5, 0, 0); m.position.set(-0.75, 1.0, 0); m.rotation.z = -0.15 - i * 0.07; m.rotation.x = Math.PI / 2 * 0.0; fan.add(m); });

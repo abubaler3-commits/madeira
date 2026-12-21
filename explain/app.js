@@ -10,6 +10,7 @@ import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { BokehPass } from 'three/addons/postprocessing/BokehPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { SMAAPass } from 'three/addons/postprocessing/SMAAPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { SimplexNoise } from 'three/addons/math/SimplexNoise.js';
 import { BUILD, CARDS, TITLES } from './verses.js';
@@ -65,7 +66,25 @@ export const MAT = {
 };
 export function glowSprite(size = 4, op = 1) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: T_GLOW, transparent: true, opacity: op, blending: THREE.AdditiveBlending, depthWrite: false })); s.scale.setScalar(size); return s; }
 export function burst(par, n, seed, mat, size = 0.06) { const r = RNG(seed), grp = new THREE.Group(), geo = new THREE.IcosahedronGeometry(size, 0); for (let i = 0; i < n; i++) { const m = new THREE.Mesh(geo, mat); m.userData.v = new THREE.Vector3(r() - 0.5, r() * 0.9 + 0.4, r() - 0.5).normalize().multiplyScalar(1.5 + 2.5 * r()); m.userData.s = r() * 6; m.castShadow = true; grp.add(m); } par.add(grp); return grp; }
-export function updBurst(grp, o, t, floor = -0.02, grav = 4) { grp.children.forEach(m => { const k = Math.max(t, 0); m.position.set(o.x + m.userData.v.x * k, Math.max(o.y + m.userData.v.y * k - grav * k * k, floor), o.z + m.userData.v.z * k); m.rotation.set(k * m.userData.s, k * 2, 0); m.visible = t > 0; }); }
+export function updBurst(grp, o, t, floor = -0.02, grav = 4) { grp.children.forEach(m => { const k = Math.max(t, 0); const x = o.x + m.userData.v.x * k, z = o.z + m.userData.v.z * k; m.position.set(x, Math.max(o.y + m.userData.v.y * k - grav * k * k, Math.hypot(x, z) > 2.2 ? -0.6 : floor), z); m.rotation.set(k * m.userData.s, k * 2, 0); m.visible = t > 0; }); }
+
+// ---------------------------------------------------------------- surroundings: a ring of pointed arches behind the stage, a patterned floor
+const ARC = (() => { const bw = 3.4, h = 6.2, sh = new THREE.Shape(); sh.moveTo(-bw / 2, 0); sh.lineTo(bw / 2, 0); sh.lineTo(bw / 2, h); sh.lineTo(-bw / 2, h); sh.closePath();
+  const w = 1.15, ah = 4.4, hole = new THREE.Path(); hole.moveTo(-w, 0); hole.lineTo(-w, ah * 0.66); hole.quadraticCurveTo(-w, ah * 0.93, 0, ah); hole.quadraticCurveTo(w, ah * 0.93, w, ah * 0.66); hole.lineTo(w, 0); hole.closePath(); sh.holes.push(hole);
+  const g = new THREE.ExtrudeGeometry(sh, { depth: 0.35, bevelEnabled: true, bevelSize: 0.03, bevelThickness: 0.03, bevelSegments: 2, curveSegments: 20 }); g.translate(0, 0, -0.175);
+  const col = new THREE.CylinderGeometry(0.16, 0.18, 4.3, 24).translate(0, 2.15, 0), cap = new THREE.CylinderGeometry(0.28, 0.17, 0.25, 24).translate(0, 4.4, 0), base = new THREE.CylinderGeometry(0.26, 0.28, 0.25, 24).translate(0, 0.12, 0);
+  return { g, col, cap, base, bw }; })();
+function arcade(c) { const grp = new THREE.Group(), m = new THREE.MeshStandardMaterial({ color: c, roughness: 0.8 }), gm = new THREE.MeshStandardMaterial({ color: 0xc9a25a, roughness: 0.35, metalness: 0.8 }), Rr = 11, n = 11;
+  for (let i = 0; i < n; i++) { const a = Math.PI + 0.12 + (Math.PI - 0.24) * (i + 0.5) / n, x = Math.cos(a) * Rr, z = Math.sin(a) * Rr; const bay = new THREE.Mesh(ARC.g, m); bay.position.set(x, -0.62, z); bay.lookAt(0, -0.62, 0); bay.receiveShadow = true; grp.add(bay);
+    const a2 = Math.PI + 0.12 + (Math.PI - 0.24) * i / n; for (const [geo, mm] of [[ARC.col, m], [ARC.cap, gm], [ARC.base, m]]) { const k = new THREE.Mesh(geo, mm); k.position.set(Math.cos(a2) * (Rr - 0.5), -0.62, Math.sin(a2) * (Rr - 0.5)); grp.add(k); } }
+  return grp; }
+function floorTex(c) { const n = 2048, cv = document.createElement('canvas'); cv.width = cv.height = n; const g = cv.getContext('2d'), col = new THREE.Color(c), base = '#' + col.getHexString(), line = '#' + col.clone().multiplyScalar(0.86).getHexString(), gold = 'rgba(201,162,90,0.55)';
+  g.fillStyle = base; g.fillRect(0, 0, n, n); g.translate(n / 2, n / 2); const px = n / 2 / 40; // 40 world units = half texture
+  g.strokeStyle = line; g.lineWidth = 3; for (let r = 3; r < 40; r += 1.2) { g.beginPath(); g.arc(0, 0, r * px, 0, 7); g.stroke(); }
+  for (let i = 0; i < 48; i++) { const a = i / 48 * Math.PI * 2; g.beginPath(); g.moveTo(Math.cos(a) * 3 * px, Math.sin(a) * 3 * px); g.lineTo(Math.cos(a) * 40 * px, Math.sin(a) * 40 * px); g.stroke(); }
+  g.strokeStyle = gold; g.lineWidth = 4; for (const r of [2.7, 3.0, 6.6]) { g.beginPath(); g.arc(0, 0, r * px, 0, 7); g.stroke(); }
+  for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2, R0 = 4.8 * px; g.save(); g.translate(Math.cos(a) * R0, Math.sin(a) * R0); g.rotate(a); g.beginPath(); for (let k = 0; k < 16; k++) { const rr = (k % 2 ? 0.22 : 0.45) * px, b = k / 16 * Math.PI * 2; g.lineTo(rr * Math.cos(b), rr * Math.sin(b)); } g.closePath(); g.stroke(); g.restore(); }
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; }
 
 // ---------------------------------------------------------------- the studio (same for every verse)
 export function studio(opts = {}) {
@@ -83,13 +102,15 @@ export function studio(opts = {}) {
   s.add(ped); s.userData.ped = ped;
   // soft studio floor, fogged into the backdrop
   const floor = new THREE.Mesh(new THREE.CircleGeometry(40, 64), new THREE.MeshStandardMaterial({ color: opts.floor || 0x93a98e, roughness: 0.95 })); floor.rotation.x = -Math.PI / 2; floor.position.y = -0.62; floor.receiveShadow = true; s.add(floor);
+  floor.material.map = floorTex(opts.floor || 0x93a98e); floor.material.color.set(0xffffff);
+  s.add(arcade(opts.wall || 0xdfe6da));
   s.fog = new THREE.Fog(opts.fog || 0xb5c6b1, 22, 70);
   // light beams from above
   const beams = new THREE.Group(); [[0, 0, 1.6, 0.9], [-1.6, 0.3, 0.9, 0.45], [1.7, -0.2, 0.8, 0.4]].forEach(([x, z, r, o]) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.35, r * 1.5, 9, 48, 1, true), new THREE.MeshBasicMaterial({ map: T_BEAM, transparent: true, opacity: o * 0.35, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })); m.position.set(x, 4.3, z - 0.6); m.material.opacity *= 0.45 * (opts.beams ?? 1); m.material.color.set(opts.beamC || 0xffffff); beams.add(m); }); s.add(beams);
   // sparkles in the main beam and bubbles drifting
   const r = RNG(3), sp = new Float32Array(400 * 3); for (let i = 0; i < 400; i++) { sp[i * 3] = (r() - 0.5) * 2.6; sp[i * 3 + 1] = r() * 7; sp[i * 3 + 2] = (r() - 0.5) * 1.2 - 0.5; }
   const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.BufferAttribute(sp, 3)); const spark = new THREE.Points(sg, new THREE.PointsMaterial({ color: opts.sparkC || 0xffffff, size: 0.025, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false })); s.add(spark); s.userData.spark = spark;
-  const bubs = new THREE.Group(); for (let i = 0; i < 46; i++) { const b = new THREE.Sprite(new THREE.SpriteMaterial({ map: T_BUB, transparent: true, depthWrite: false })); b.userData = { x: (r() - 0.5) * 9, y: r() * 12 - 3, z: -1.5 - r() * 4, s: 0.12 + 0.35 * r(), v: 0.08 + 0.12 * r(), ph: r() * 6 }; bubs.add(b); } s.add(bubs); s.userData.bubs = bubs;
+  const bubs = new THREE.Group(); for (let i = 0; i < 0; i++) { const b = new THREE.Sprite(new THREE.SpriteMaterial({ map: T_BUB, transparent: true, depthWrite: false })); b.userData = { x: (r() - 0.5) * 9, y: r() * 12 - 3, z: -1.5 - r() * 4, s: 0.12 + 0.35 * r(), v: 0.08 + 0.12 * r(), ph: r() * 6 }; bubs.add(b); } s.add(bubs); s.userData.bubs = bubs;
   return s;
 }
 function studioTick(s, t) {
@@ -98,7 +119,7 @@ function studioTick(s, t) {
 }
 export const cam = new THREE.PerspectiveCamera(30, W / H, 0.1, 100);
 cam.setViewOffset(W, H, 0, H * 0.13, W, H);
-const MIND = 10.5;
+const MIND = 12;
 export function shot(pos, tgt, k = 1.75) { // k: pull back from the target so the pedestal sits mid-frame above the verse
   const T = new THREE.Vector3(...tgt), P = new THREE.Vector3(...pos).sub(T).multiplyScalar(k); if (P.length() < MIND) P.setLength(MIND); P.add(T); cam.position.copy(P); cam.lookAt(T); FOCUS.d = P.distanceTo(T); }
 // post: AO -> bloom -> depth of field -> output -> grain/vignette
@@ -110,7 +131,7 @@ const P_DOF = new BokehPass(new THREE.Scene(), cam, { focus: 8, aperture: 0.0012
 const P_G = new ShaderPass({ uniforms: { tDiffuse: { value: null }, uT: { value: 0 } }, vertexShader: 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
   fragmentShader: 'uniform sampler2D tDiffuse; uniform float uT; varying vec2 vUv; float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233))+uT)*43758.5453); } void main(){ vec4 c=texture2D(tDiffuse,vUv); vec2 d=vUv-vec2(.5,.47); c.rgb*=1.-0.28*smoothstep(.25,.85,length(d*vec2(1.,.75))); c.rgb+=(h(vUv*1000.)-.5)*0.025; gl_FragColor=c; }' });
 { const r0 = P_AO.render.bind(P_AO); P_AO.render = (...a) => { const hid = []; P_AO.scene.traverse(o => { if (o.visible && (o.isSprite || o.isPoints || (o.material && o.material.transparent && o.material.depthWrite === false))) { o.visible = false; hid.push(o); } }); r0(...a); hid.forEach(o => o.visible = true); }; }
-[P_R, P_AO, P_BL, P_DOF, new OutputPass(), P_G].forEach(p => CMP.addPass(p));
+[P_R, P_AO, P_BL, P_DOF, new OutputPass(), new SMAAPass(W, H), P_G].forEach(p => CMP.addPass(p));
 export const FOCUS = { d: 8 };
 export function cut(t, list) { let c = list[0]; for (const x of list) if (t >= x[0]) c = x; c[1](t - c[0]); }
 
@@ -171,12 +192,19 @@ function bigBrand(t, outro) { const a = seg(t, 0.1, 0.7); g.save(); g.direction 
   g.font = '40px A'; g.direction = 'ltr'; g.fillStyle = 'rgba(31,51,38,0.75)'; g.globalAlpha = seg(t, 0.8, 1.4); g.fillText('@nuuralhidayaa', 540, 1440); g.restore(); }
 // ---------------------------------------------------------------- frame
 const CACHE = {};
+const ORDER = [-1, ...LINES.map(l => l.n), 99], TR = 0.5, PREV = document.createElement('canvas'); PREV.width = W; PREV.height = H; const pg = PREV.getContext('2d');
+function span(k) { const line = LINES.find(l => l.n === k); return [line ? line.start - LEAD : (k === 99 ? OUT : 0), line ? (LINES.find(l => l.n === k + 1)?.start ?? OUT) - LEAD : (k === 99 ? 1e9 : LINES[0].start - 0.4)]; }
+function draw3D(k, t) { const key = BUILD[k] ? k : 'idle'; const o = CACHE[key] || (CACHE[key] = (BUILD[key] || BUILD.idle)()); const [t0, t1] = span(k);
+  studioTick(o.s, t); o.upd(t - t0, (t - t0) / (t1 - t0), t); P_R.scene = P_AO.scene = P_DOF.scene = o.s; P_DOF.uniforms.focus.value = FOCUS.d; P_G.uniforms.uT.value = t % 7; CMP.render(); }
 window.renderAt = (t) => {
-  const k = segAt(t), line = LINES.find(l => l.n === k);
-  const key = BUILD[k] ? k : 'idle'; const o = CACHE[key] || (CACHE[key] = (BUILD[key] || BUILD.idle)());
-  const t0 = line ? line.start - LEAD : (k === 99 ? OUT : 0), t1 = line ? (LINES.find(l => l.n === k + 1)?.start ?? OUT) - LEAD : (k === 99 ? 1e9 : LINES[0].start - 0.4);
-  studioTick(o.s, t); o.upd(t - t0, (t - t0) / (t1 - t0), t);
-  P_R.scene = P_AO.scene = P_DOF.scene = o.s; P_DOF.uniforms.focus.value = FOCUS.d; P_G.uniforms.uT.value = t % 7; CMP.render(); g.clearRect(0, 0, W, H); g.drawImage(R.domElement, 0, 0);
+  const k = segAt(t), line = LINES.find(l => l.n === k); const [t0, t1] = span(k);
+  const pk = ORDER[ORDER.indexOf(k) - 1], p = (t - t0) / TR;
+  if (pk !== undefined && p < 1) { draw3D(pk, t); pg.drawImage(R.domElement, 0, 0); }
+  draw3D(k, t); g.clearRect(0, 0, W, H); g.drawImage(R.domElement, 0, 0);
+  if (pk !== undefined && p < 1) { const e = eIO(cl(p)), rad = 40 + e * 1450, cx = 540, cy = 1000;
+    g.save(); g.beginPath(); g.rect(0, 0, W, H); g.arc(cx, cy, rad, 0, Math.PI * 2, true); g.clip('evenodd'); g.drawImage(PREV, 0, 0); g.restore();
+    g.save(); g.globalAlpha = 1 - 0.6 * e; g.strokeStyle = '#f3d58e'; g.shadowColor = 'rgba(255,225,150,0.95)'; g.shadowBlur = 40; g.lineWidth = 10; g.beginPath(); g.arc(cx, cy, rad, 0, Math.PI * 2); g.stroke();
+    g.lineWidth = 3; g.strokeStyle = 'rgba(255,255,255,0.9)'; g.beginPath(); g.arc(cx, cy, rad + 18, 0, Math.PI * 2); g.stroke(); g.restore(); }
   const fin = seg(t - t0, 0.05, 0.45), fout = 1 - seg(t, t1 - 0.25, t1);
   const ti = TITLES[k]; if (ti) title(ti[0], fin * fout, ti[1]); CARDY = ti ? (ti[1] ? 250 : 215) : 120;
   const cs = CARDS[k] || []; cs.forEach((c, i) => { const a = seg(t - t0, c.at, c.at + 0.4) * (c.until ? 1 - seg(t - t0, c.until, c.until + 0.3) : 1) * fout; if (a > 0) card(c, a, i, cs.length); });
