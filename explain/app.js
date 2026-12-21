@@ -15,6 +15,7 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { SimplexNoise } from 'three/addons/math/SimplexNoise.js';
 import { BUILD, CARDS, TITLES } from './verses.js';
 import { sky } from './world.js';
+import { STORY } from './story.js';
 
 const W = 1080, H = 1920;
 const R = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true, alpha: false });
@@ -87,6 +88,7 @@ export function studio(opts = {}) {
   s.environmentIntensity = opts.env ?? 0.75; const hemi = new THREE.HemisphereLight(opts.skyC || 0xfffdf6, opts.gndC || 0x7f9a80, opts.hemi ?? 0.6); s.add(hemi); s.userData.hemi = hemi;
   const rimL = new THREE.DirectionalLight(opts.rimC || 0xe8f2ff, opts.rim ?? 1.2); rimL.position.set(...(opts.rimP || [-4, 4, -6])); s.add(rimL); s.userData.rim = rimL;
   // plinth (lathe profile, bevelled) with a gold-inlaid star top and a thin gold lip
+  if (opts.bare) { if (opts.sky) sky(s, opts.sky); return s; }
   const tint = opts.ped || 0xffffff, ped = new THREE.Group(), prof = [[0, -0.72], [2.05, -0.72], [2.12, -0.58], [2.12, -0.5], [2.0, -0.46], [2.0, -0.12], [2.18, -0.08], [2.24, -0.03], [2.24, 0]].map(([x, y]) => new THREE.Vector2(x, y));
   const body = new THREE.Mesh(new THREE.LatheGeometry(prof, 160), new THREE.MeshPhysicalMaterial({ color: new THREE.Color(0xeeebe2).multiply(new THREE.Color(tint)), roughness: 0.5, clearcoat: 0.2, clearcoatRoughness: 0.45, map: MARBLE.side })); body.castShadow = body.receiveShadow = true; ped.add(body);
   const topm = new THREE.Mesh(new THREE.CircleGeometry(2.24, 160), new THREE.MeshPhysicalMaterial({ color: tint, map: MARBLE.col, roughnessMap: MARBLE.mr, metalnessMap: MARBLE.mr, metalness: 1, roughness: 1, clearcoat: 0.15, clearcoatRoughness: 0.5 }));
@@ -172,6 +174,16 @@ function card(c, a, idx, n) { // word card: the word big in green, its meaning f
   g.fillStyle = GREEN; g.font = '64px Q'; g.fillText(c.w, x + w / 2, y + (c.m ? 82 : 115)); g.fillStyle = DARK; g.font = '36px A';
   if (c.m) wrap(c.m, '36px A', w - 50).slice(0, 2).forEach((l, i) => g.fillText(l, x + w / 2, y + 140 + i * 40)); g.restore();
 }
+// ---- words that point: a word of the verse and its meaning, tied by a gold line to the very thing in the picture
+const PV = new THREE.Vector3(); function px(p) { PV.copy(p).project(cam); return [(PV.x * 0.5 + 0.5) * W, (0.5 - PV.y * 0.5) * H]; }
+function gline(P, w, a) { g.save(); g.globalAlpha = a; g.lineCap = g.lineJoin = 'round'; for (const [c, lw] of [['rgba(20,26,18,0.42)', w + 7], ['#fff6da', w + 2.5], ['#d79a2b', w]]) { g.strokeStyle = c; g.lineWidth = lw; g.beginPath(); P.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); g.stroke(); } g.restore(); }
+function tag(o, lt, fout) { const a = seg(lt, o.at, o.at + 0.42) * fout * (o.until ? 1 - seg(lt, o.until, o.until + 0.25) : 1); if (a <= 0) return;
+  g.save(); g.direction = 'rtl'; g.textAlign = 'center'; const fs = o.fs || 58; g.font = `${fs}px Q`; const w1 = g.measureText(o.w).width; g.font = '35px A'; const ls = o.m ? wrap(o.m, '35px A', o.mw || 460) : [], w2 = Math.max(0, ...ls.map(l => g.measureText(l).width)), w = Math.max(w1, w2) + 64, h = fs * 1.75 + ls.length * 44 + (ls.length ? 6 : 0), x = Math.min(W - 40 - w / 2, Math.max(40 + w / 2, o.x)), y = o.y;
+  if (o.p) { const [tx, ty] = px(o.p(lt)), dx = tx - x, dy = ty - y, k = Math.min(Math.abs(w / 2 / (dx || 1e-3)), Math.abs(h / 2 / (dy || 1e-3))), bx = x + dx * k, by = y + dy * k, u = eOut(seg(lt, o.at, o.at + 0.35)); if (k < 1) { gline([[tx, ty], [lerp(tx, bx, u), lerp(ty, by, u)]], 5, a); }
+    g.save(); g.globalAlpha = a; const pr = 1 + 0.5 * Math.exp(-4 * Math.max(0, lt - o.at)) + 0.08 * Math.sin(lt * 5); for (const [c, r, f] of [['rgba(20,26,18,0.42)', 21, 1], ['#fff6da', 17, 1], ['#d79a2b', 12, 1]]) { g.fillStyle = c; g.beginPath(); g.arc(tx, ty, r * pr, 0, 7); g.fill(); } g.restore(); }
+  frost(x - w / 2, y - h / 2, w, h, 28, a); g.globalAlpha = a; g.fillStyle = GREEN; g.font = `${fs}px Q`; g.textBaseline = 'alphabetic'; g.fillText(o.w, x, y - h / 2 + fs * 1.22); g.fillStyle = DARK; g.font = '35px A'; ls.forEach((l, i) => g.fillText(l, x, y - h / 2 + fs * 1.75 + 30 + i * 44)); g.restore(); }
+function arrow(o, lt, fout) { const e = eIO(seg(lt, o.at, o.at + (o.dur || 0.6))), a = Math.min(1, e * 6) * fout * (o.until ? 1 - seg(lt, o.until, o.until + 0.25) : 1); if (a <= 0) return; const c = new THREE.CatmullRomCurve3(o.pts(lt)), n = 60, P = []; for (let i = 0; i <= n; i++) P.push(px(c.getPoint(i / n * e))); if (P.length < 3) return;
+  const q = P[n], b = P[Math.max(0, n - 5)], an = Math.atan2(q[1] - b[1], q[0] - b[0]), s = o.s || 34; gline(P.slice(0, n - 1), o.w || 11, a); g.save(); g.globalAlpha = a; g.translate(q[0], q[1]); g.rotate(an); for (const [col, k] of [['rgba(20,26,18,0.42)', 1.24], ['#fff6da', 1.1], ['#d79a2b', 0.86]]) { g.fillStyle = col; g.beginPath(); g.moveTo(s * k, 0); g.lineTo(-s * 0.7 * k, -s * 0.85 * k); g.lineTo(-s * 0.35 * k, 0); g.lineTo(-s * 0.7 * k, s * 0.85 * k); g.closePath(); g.fill(); } g.restore(); }
 function brand(a = 0.9) { g.save(); g.globalAlpha = a; g.textAlign = 'center'; plate(558, 1860, 420, 50); onPic(0.95); g.direction = 'rtl'; g.font = '30px AB'; for (let i = 0; i < 2; i++) g.fillText('نور الهداية', 662, 1868); g.direction = 'ltr'; g.font = '26px A'; for (let i = 0; i < 2; i++) g.fillText('@nuuralhidayaa', 452, 1867); g.fillRect(566, 1846, 2, 26); g.restore(); }
 
 function bigBrand(t, outro) { const a = seg(t, 0.1, 0.7); g.save(); g.direction = 'rtl'; g.textAlign = 'center';
@@ -179,7 +191,7 @@ function bigBrand(t, outro) { const a = seg(t, 0.1, 0.7); g.save(); g.direction 
   const b = seg(t, 0.5, 1.1); g.globalAlpha = b; g.shadowBlur = 0; frost(290, 1230, 500, 130, 34, b); g.fillStyle = DARK; g.font = '64px Q'; g.fillText(outro ? 'تابعونا' : 'سورة الانشقاق', 540, 1315);
   g.font = '40px A'; g.direction = 'ltr'; onPic(0.9); g.globalAlpha = seg(t, 0.8, 1.4); g.fillText('@nuuralhidayaa', 540, 1440); g.restore(); }
 // ---------------------------------------------------------------- frame
-const CACHE = {};
+const CACHE = {}; Object.assign(BUILD, STORY);
 const ORDER = [-1, ...LINES.map(l => l.n), 99], TR = 0.62, PREV = document.createElement('canvas'); PREV.width = W; PREV.height = H; const pg = PREV.getContext('2d');
 function span(k) { const line = LINES.find(l => l.n === k); return [line ? line.start - LEAD : (k === 99 ? OUT : 0), line ? (LINES.find(l => l.n === k + 1)?.start ?? OUT) - LEAD : (k === 99 ? 1e9 : LINES[0].start - 0.4)]; }
 const DUR = 104.04;
@@ -204,8 +216,9 @@ window.renderAt = (t) => {
   draw3D(k, t); g.clearRect(0, 0, W, H); g.drawImage(R.domElement, 0, 0);
   if (pk !== undefined && p < 1) wipe(OPEN[k] || 'circle', eIO(cl(p)), t, k);
   const fin = seg(t - t0, 0.05, 0.45), fout = 1 - seg(t, t1 - 0.25, t1);
-  const ti = TITLES[k]; if (ti) title(ti[0], fin * fout, ti[1]); CARDY = ti ? (ti[1] ? 246 : 202) : 120;
-  const cs = CARDS[k] || []; cs.forEach((c, i) => { const a = seg(t - t0, c.at, c.at + 0.4) * (c.until ? 1 - seg(t - t0, c.until, c.until + 0.3) : 1) * fout; if (a > 0) card(c, a, i, cs[0].until ? 1 : cs.length); }); // cards that follow one another stand centred
+  const sc = CACHE[k]; if (sc && sc.arrows) sc.arrows.forEach(o => arrow(o, t - t0, fout)); if (sc && sc.tags) sc.tags.forEach(o => tag(o, t - t0, fout));
+  const ti = sc && sc.tags ? null : TITLES[k]; if (ti) title(ti[0], fin * fout, ti[1]); CARDY = ti ? (ti[1] ? 246 : 202) : 120;
+  const cs = sc && sc.tags ? [] : CARDS[k] || []; cs.forEach((c, i) => { const a = seg(t - t0, c.at, c.at + 0.4) * (c.until ? 1 - seg(t - t0, c.until, c.until + 0.3) : 1) * fout; if (a > 0) card(c, a, i, cs[0].until ? 1 : cs.length); }); // cards that follow one another stand centred
   if (line) verse(line, t, cl(fin * 1.5) * fout);
   if (line && line.vn) tafsir(line.vn, fin * fout, (t - t0) / (t1 - t0));
   if (k === -1 || k === 99) bigBrand(t - t0, k === 99);

@@ -1,0 +1,64 @@
+// The thread that carries the surah: footprints are the human being, the book is what they did, the road is their life.
+// No person is ever shown. Open ground without a plinth, roads, footprints, lanterns (good) and black thorn (evil).
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { RNG, MAT, shot, cl, eOut, eBack, glowSprite, fbm } from './app.js';
+import { earthMat, scatter, TUFT, windy } from './world.js';
+import { rockGeo } from './props.js';
+
+export const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
+// camera at exactly this place (shot() adds the slow drift and the hand-held sway)
+export const at = (pos, tgt) => shot(pos, tgt, 1 / 0.736, V3(...pos).distanceTo(V3(...tgt)));
+
+// ---- open ground: log-spaced polar height field centred where the action is; hf(x,z) height, cf(x,y,z,ny) colour
+export function ground(s, o) {
+  const nr = o.nr || 210, na = o.na || 380, r0 = 0.15, R = o.R || 110, [cx, cz] = o.c || [0, 0], pos = [cx, o.hf(cx, cz), cz], idx = [], col = [];
+  for (let i = 0; i <= nr; i++) for (let k = 0; k < na; k++) { const r = r0 * Math.pow(R / r0, i / nr), a = k / na * Math.PI * 2, x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r; pos.push(x, o.hf(x, z), z); }
+  const id = (i, k) => 1 + i * na + (k % na); for (let k = 0; k < na; k++) { idx.push(0, id(0, k + 1), id(0, k)); for (let i = 0; i < nr; i++) idx.push(id(i, k), id(i, k + 1), id(i + 1, k), id(i, k + 1), id(i + 1, k + 1), id(i + 1, k)); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); const N = g.attributes.normal;
+  for (let i = 0; i < pos.length; i += 3) { const c = new THREE.Color(o.cf(pos[i], pos[i + 1], pos[i + 2], N.getY(i / 3))); col.push(c.r, c.g, c.b); } g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  const m = new THREE.Mesh(g, earthMat(o, s.userData.ticks)); m.receiveShadow = true; m.castShadow = !!o.cast; s.add(m); return m;
+}
+
+// ---- footprints: a bare right foot, pressed into the ground (dark hollow, lit rim)
+function footShape(g) { g.beginPath(); g.moveTo(128, 486); g.bezierCurveTo(78, 486, 74, 420, 86, 370); g.bezierCurveTo(97, 322, 88, 290, 66, 236); g.bezierCurveTo(46, 180, 62, 132, 112, 124); g.bezierCurveTo(166, 116, 206, 152, 200, 216); g.bezierCurveTo(195, 270, 178, 312, 177, 372); g.bezierCurveTo(177, 430, 176, 486, 128, 486); g.closePath(); for (const [x, y, a, b, r] of [[80, 84, 27, 35, -0.10], [126, 64, 18, 25, 0], [158, 72, 16, 22, 0.12], [184, 92, 14, 19, 0.25], [205, 118, 12, 16, 0.4]]) { g.moveTo(x + a, y); g.ellipse(x, y, a, b, r, 0, 7); } }
+function footTex(kind) { const c = document.createElement('canvas'); c.width = 256; c.height = 512; const g = c.getContext('2d');
+  if (kind === 'glow') { g.shadowColor = 'rgba(255,200,90,1)'; g.shadowBlur = 26; g.fillStyle = 'rgba(255,226,150,1)'; footShape(g); g.fill(); g.fill(); }
+  else { g.save(); g.shadowColor = 'rgba(255,246,224,0.95)'; g.shadowBlur = 10; g.shadowOffsetX = 7; g.shadowOffsetY = 9; g.fillStyle = 'rgba(70,44,20,1)'; footShape(g); g.fill(); g.restore(); // lit far rim
+    g.save(); footShape(g); g.clip(); const gr = g.createLinearGradient(60, 60, 220, 470); gr.addColorStop(0, '#2b190b'); gr.addColorStop(0.5, '#5d3d20'); gr.addColorStop(1, '#7d5832'); g.fillStyle = gr; g.fillRect(0, 0, 256, 512); g.shadowColor = 'rgba(16,8,2,1)'; g.shadowBlur = 26; g.lineWidth = 12; g.strokeStyle = 'rgba(24,13,5,0.9)'; g.translate(-5, -6); footShape(g); g.stroke(); g.restore(); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 16; return t; }
+const FT = {}; const footMat = (kind, o = {}) => { FT[kind] = FT[kind] || footTex(kind); return kind === 'glow' ? new THREE.MeshBasicMaterial({ map: FT[kind], color: new THREE.Color(o.c || 0xffc860).multiplyScalar(o.k || 1.6), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 })
+  : new THREE.MeshStandardMaterial({ map: FT[kind], color: o.c || 0xffffff, transparent: true, opacity: o.a ?? 0.92, depthWrite: false, roughness: 1, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }); };
+const PLANE = new THREE.PlaneGeometry(0.5, 1).rotateX(-Math.PI / 2); // toes toward -z
+export function print1(x, z, yaw, len, right, y = () => 0, mat) { const e = 0.08, n = V3(y(x - e, z) - y(x + e, z), 2 * e, y(x, z - e) - y(x, z + e)).normalize(), f = V3(-Math.sin(yaw), 0, -Math.cos(yaw)); f.addScaledVector(n, -f.dot(n)).normalize(); const r = f.clone().cross(n).normalize();
+  const m = new THREE.Mesh(PLANE, mat); m.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(r, n, f.clone().negate())); m.scale.set((right ? 1 : -1) * len, 1, len); m.position.set(x, y(x, z), z).addScaledVector(n, 0.006); m.receiveShadow = true; m.userData.s = len; m.userData.r = right; m.renderOrder = 2; return m; }
+// a walk along a path of [x,z]; set(k): k prints are down (k is fractional: the newest one is being pressed)
+export function walk(s, P, o = {}) { const cv = new THREE.CatmullRomCurve3(P.map(p => V3(p[0], 0, p[1])), !!o.closed, 'catmullrom', 0.5); cv.arcLengthDivisions = 600; const L = cv.getLength(), st = o.stride || 0.5, n = Math.floor(L / st), len = o.len || 0.42, w = o.w ?? len * 0.36, y = o.y || (() => 0), mats = [0, 1].map(() => { const m = footMat(o.kind || 'sand', o); m.side = THREE.DoubleSide; return m; }), M = [], G = new THREE.Group();
+  for (let i = 0; i < n; i++) { const u = (i + 0.5) / n, p = cv.getPointAt(u), d = cv.getTangentAt(u), right = i % 2 === 1, sd = right ? 1 : -1, x = p.x - d.z * w * sd, z = p.z + d.x * w * sd, m = print1(x, z, Math.atan2(-d.x, -d.z), len, right, y, mats[0]); G.add(m); M.push(m); }
+  s.add(G); return { G, M, n, cv, mats, set(k) { M.forEach((m, i) => { const a = cl(k - i); m.visible = a > 0; const q = m.userData.s * (0.86 + 0.14 * eOut(a)); m.scale.set((m.userData.r ? 1 : -1) * q, 1, q); }); }, at(k) { const m = M[Math.max(0, Math.min(n - 1, Math.ceil(k) - 1))]; return m.position; } }; }
+// two feet standing side by side, toes toward -z
+export function standing(s, x, z, len, o = {}) { const mat = footMat(o.kind || 'sand', o); mat.side = THREE.DoubleSide; const g = new THREE.Group(); for (const r of [0, 1]) g.add(print1(x + (r ? 1 : -1) * len * 0.27, z, (r ? -1 : 1) * 0.10 + (o.yaw || 0), len, !!r, o.y, mat)); s.add(g); return g; }
+// many others standing in rows
+export function crowd(s, n, place, o = {}) { const mat = footMat('sand', { a: o.a ?? 0.8 }); mat.side = THREE.DoubleSide; const im = new THREE.InstancedMesh(PLANE, mat, n * 2), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), r = RNG(o.seed || 5); for (let i = 0; i < n; i++) { const p = place(r, i); for (const k of [0, 1]) { Q.setFromAxisAngle(V3(0, 1, 0), (p.yaw || 0) + (k ? -0.1 : 0.1)); M.compose(V3(p.x + (k ? 1 : -1) * p.s * 0.27, p.y + 0.006, p.z), Q, V3((k ? 1 : -1) * p.s, 1, p.s)); im.setMatrixAt(i * 2 + k, M); } } im.frustumCulled = false; im.receiveShadow = true; s.add(im); return im; }
+
+// ---- a road: ribbon along a path, darker wheel-worn middle, edge stones
+export function road(s, P, o = {}) { const cv = new THREE.CatmullRomCurve3(P.map(p => V3(p[0], 0, p[1])), !!o.closed, 'catmullrom', 0.5); cv.arcLengthDivisions = 600; const L = cv.getLength(), n = Math.round(L / 0.08), w = o.w || 1.1, y = o.y || (() => 0), pos = [], col = [], idx = [], A = new THREE.Color(o.c || 0xd9bd8c), B = new THREE.Color(o.c2 || 0xb8935e), K = 8;
+  for (let i = 0; i <= n; i++) { const u = i / n, p = cv.getPointAt(u), d = cv.getTangentAt(u); for (let k = 0; k <= K; k++) { const q = (k / K - 0.5) * 2, x = p.x - d.z * q * w / 2 * (1 + 0.06 * fbm(p.x * 3, p.z * 3, k)), z = p.z + d.x * q * w / 2; pos.push(x, y(x, z) + 0.022 * (1 - q * q) + 0.004, z); const c = A.clone().lerp(B, 0.75 * Math.abs(q) ** 2); col.push(c.r, c.g, c.b); } }
+  for (let i = 0; i < n; i++) for (let k = 0; k < K; k++) { const a = i * (K + 1) + k, b = a + K + 1; idx.push(a, a + 1, b, a + 1, b + 1, b); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals(); { const N = g.attributes.normal; if (N.getY(0) < 0) for (let i = 0; i < N.count; i++) N.setXYZ(i, -N.getX(i), -N.getY(i), -N.getZ(i)); }
+  const m = new THREE.Mesh(g, earthMat({ bump: 0.35, scale: 3 }, s.userData.ticks)); m.receiveShadow = true; s.add(m);
+  const ns = Math.round(L / (o.gap || 0.2)) * 2, cs = o.stones || [0xcfc0a4, 0xb7a587, 0xe2d6bd]; scatter(s, rockGeo(3, 1), new THREE.MeshStandardMaterial({ roughness: 0.9 }), ns, 9, (r, k) => { const u = (Math.floor(k / 2) + 0.5) / (ns / 2), p = cv.getPointAt(u), d = cv.getTangentAt(u), sd = k % 2 ? 1 : -1, q = w / 2 + 0.05 + 0.05 * r(), x = p.x - d.z * q * sd, z = p.z + d.x * q * sd; const e = 0.045 + 0.045 * r(); return { x, z, y: y(x, z) + e * 0.3, s: [e * 1.3, e * 0.9, e], c: cs[Math.floor(r() * cs.length)] }; });
+  return { m, cv, L }; }
+
+// ---- a good deed: a small standing lantern; an evil one: a black thorn
+const LG = {}; export function lantern(h = 0.5, k = 1.25) { const g = new THREE.Group(), q = h / 0.5; if (!LG.b) { const L = a => new THREE.LatheGeometry(a.map(([x, y]) => new THREE.Vector2(x, y)), 8); LG.b = L([[0, 0], [0.12, 0], [0.12, 0.03], [0.09, 0.05], [0.09, 0.07], [0, 0.07]]); LG.g = L([[0.075, 0.07], [0.095, 0.17], [0.075, 0.28]]); LG.c = L([[0.105, 0.28], [0.10, 0.31], [0.05, 0.38], [0.02, 0.42], [0.012, 0.46], [0, 0.46]]); }
+  const br = MAT.goldSoft(), gl = new THREE.MeshStandardMaterial({ color: 0x3a2408, emissive: 0xffb850, emissiveIntensity: k, flatShading: true, roughness: 0.4 }); for (const [a, m] of [[LG.b, br], [LG.g, gl], [LG.c, br]]) { const z = new THREE.Mesh(a, m); z.castShadow = true; g.add(z); } for (let i = 0; i < 8; i++) { const a = (i + 0) / 8 * 6.2832, z = new THREE.Mesh(new THREE.BoxGeometry(0.008, 0.22, 0.008), br); z.position.set(Math.sin(a) * 0.09, 0.175, Math.cos(a) * 0.09); g.add(z); }
+  const rg = new THREE.Mesh(new THREE.TorusGeometry(0.03, 0.006, 6, 16), br); rg.position.y = 0.485; g.add(rg); const h2 = glowSprite(0.95, 0.5); h2.position.y = 0.18; h2.material.color.set(0xffc070); g.add(h2); g.scale.setScalar(q); g.userData = { q, gl, h2, on(v) { gl.emissiveIntensity = k * v; h2.material.opacity = 0.5 * v; } }; return g; }
+export function thorn(seed, h = 0.5) { const r = RNG(seed), P = []; for (let i = 0; i < 9; i++) { const a = i / 9 * 6.28 + r(), l = 0.6 + 0.5 * r(), p = [V3(0, 0, 0)]; for (let k = 1; k < 6; k++) { const u = k / 5; p.push(V3(Math.cos(a + u * (r() - 0.5) * 1.6) * u * l * 0.62, l * Math.sin(u * 2.2) * (0.7 + 0.4 * r()), Math.sin(a + u * (r() - 0.5) * 1.6) * u * l * 0.62)); } const c = new THREE.CatmullRomCurve3(p); P.push(new THREE.TubeGeometry(c, 14, 0.022, 5).toNonIndexed()); for (let k = 0; k < 9; k++) { const u = 0.15 + 0.85 * (k + r()) / 9, q = c.getPointAt(Math.min(1, u)), d = V3(r() - 0.5, r() - 0.2, r() - 0.5).normalize(), g = new THREE.ConeGeometry(0.018, 0.16 + 0.08 * r(), 4).translate(0, 0.08, 0).toNonIndexed(); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(V3(0, 1, 0), d)); g.translate(q.x, q.y, q.z); P.push(g); } }
+  const m = new THREE.Mesh(mergeGeometries(P), new THREE.MeshStandardMaterial({ color: 0x1b1114, roughness: 0.6, emissive: 0x5a0a06, emissiveIntensity: 0.35 })); m.castShadow = true; const g = new THREE.Group(); g.add(m); g.scale.setScalar(h); g.userData.q = h; return g; }
+export const pop = (g, a) => { g.visible = a > 0; g.scale.setScalar(Math.max(1e-4, g.userData.q * eBack(cl(a)))); };
+
+// ---- grass and low flowers on open ground; place(r) -> [x,z,size] or null
+export function meadow(s, hf, n, place, cs = [0x6f9a3e, 0x86ad4a, 0x557f35, 0xa8b85a], h = 0.3, seed = 31) { return scatter(s, TUFT, windy(new THREE.MeshStandardMaterial({ roughness: 0.85, side: THREE.DoubleSide }), 0.09, 1, s.userData.ticks), n, seed, r => { const p = place(r); if (!p) return null; const [x, z, k = 1] = p; return { x, z, y: hf(x, z) - 0.02, s: h * k * (0.6 + 0.8 * r()), c: cs[Math.floor(r() * cs.length)] }; }, { cast: false }); }
+const PETAL = (() => { const P = []; for (let i = 0; i < 6; i++) { const g = new THREE.CircleGeometry(0.5, 7).toNonIndexed(); g.scale(1, 0.55, 1); g.translate(0.55, 0, 0); g.rotateX(-1.25); g.rotateY(i / 6 * 6.2832); P.push(g); } return mergeGeometries(P); })();
+export function blooms(s, hf, n, place, cs, seed = 77, k = 0.05) { return scatter(s, PETAL, new THREE.MeshStandardMaterial({ roughness: 0.6, side: THREE.DoubleSide }), n, seed, r => { const p = place(r); if (!p) return null; return { x: p[0], z: p[1], y: hf(p[0], p[1]) + 0.13 + 0.12 * r(), s: k * (0.7 + 0.7 * r()), c: cs[Math.floor(r() * cs.length)] }; }, { cast: false }); }
