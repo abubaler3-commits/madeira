@@ -16,6 +16,8 @@ import { SimplexNoise } from 'three/addons/math/SimplexNoise.js';
 import { BUILD, CARDS, TITLES } from './verses.js';
 import { sky } from './world.js';
 import { STORY } from './story.js';
+import { STORY2 } from './story2.js';
+import { STORY3 } from './story3.js';
 
 const W = 1080, H = 1920;
 const R = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true, alpha: false });
@@ -191,7 +193,7 @@ function bigBrand(t, outro) { const a = seg(t, 0.1, 0.7); g.save(); g.direction 
   const b = seg(t, 0.5, 1.1); g.globalAlpha = b; g.shadowBlur = 0; frost(290, 1230, 500, 130, 34, b); g.fillStyle = DARK; g.font = '64px Q'; g.fillText(outro ? 'تابعونا' : 'سورة الانشقاق', 540, 1315);
   g.font = '40px A'; g.direction = 'ltr'; onPic(0.9); g.globalAlpha = seg(t, 0.8, 1.4); g.fillText('@nuuralhidayaa', 540, 1440); g.restore(); }
 // ---------------------------------------------------------------- frame
-const CACHE = {}; Object.assign(BUILD, STORY);
+const CACHE = {}; Object.assign(BUILD, STORY, STORY2, STORY3);
 const ORDER = [-1, ...LINES.map(l => l.n), 99], TR = 0.62, PREV = document.createElement('canvas'); PREV.width = W; PREV.height = H; const pg = PREV.getContext('2d');
 function span(k) { const line = LINES.find(l => l.n === k); return [line ? line.start - LEAD : (k === 99 ? OUT : 0), line ? (LINES.find(l => l.n === k + 1)?.start ?? OUT) - LEAD : (k === 99 ? 1e9 : LINES[0].start - 0.4)]; }
 const DUR = 104.04;
