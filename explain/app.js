@@ -191,7 +191,7 @@ function brand(a = 0.9) { g.save(); g.globalAlpha = a; g.textAlign = 'center'; p
 function bigBrand(t, outro) { const a = seg(t, 0.1, 0.7); g.save(); g.direction = 'rtl'; g.textAlign = 'center';
   frost(230, 150 + 30 * (1 - a), 620, 200, 44, a); g.globalAlpha = a; g.fillStyle = GREEN; g.font = '112px AB'; g.fillText('نور الهداية', 540, 284 + 30 * (1 - a));
   const b = seg(t, 0.5, 1.1); g.globalAlpha = b; g.shadowBlur = 0; frost(290, 1230, 500, 130, 34, b); g.fillStyle = DARK; g.font = '64px Q'; g.fillText(outro ? 'تابعونا' : 'سورة الانشقاق', 540, 1315);
-  g.font = '40px A'; g.direction = 'ltr'; onPic(0.9); g.globalAlpha = seg(t, 0.8, 1.4); g.fillText('@nuuralhidayaa', 540, 1440); g.restore(); }
+  { const c = seg(t, 0.8, 1.4); g.globalAlpha = c; frost(350, 1388, 380, 76, 26, c); g.fillStyle = DARK; g.font = '40px A'; g.direction = 'ltr'; g.fillText('@nuuralhidayaa', 540, 1439); } g.restore(); }
 // ---------------------------------------------------------------- frame
 const CACHE = {}; Object.assign(BUILD, STORY, STORY2, STORY3);
 const ORDER = [-1, ...LINES.map(l => l.n), 99], TR = 0.62, PREV = document.createElement('canvas'); PREV.width = W; PREV.height = H; const pg = PREV.getContext('2d');
