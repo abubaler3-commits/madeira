@@ -1,4 +1,4 @@
-// node render.js OUTDIR FROM TO [fps] | node render.js OUTDIR --t 7.2,15.1
+// node render.js OUTDIR FROM TO [fps] [every nth frame] | node render.js OUTDIR --t 7.2,15.1
 const { chromium } = require('playwright'); const fs = require('fs'); const path = require('path');
 const ROOT = path.join(__dirname, '..'), THREE = path.join(ROOT, 'app-reel/node_modules/three');
 const types = { '.js': 'text/javascript', '.html': 'text/html', '.json': 'application/json', '.woff2': 'font/woff2' };
@@ -6,7 +6,7 @@ const types = { '.js': 'text/javascript', '.html': 'text/html', '.json': 'applic
   const out = process.argv[2]; fs.mkdirSync(out, { recursive: true });
   let ts, named = false;
   if (process.argv[3] === '--t') { ts = process.argv[4].split(',').map(Number); named = true; }
-  else { const a = +process.argv[3], b = +process.argv[4], fps = +(process.argv[5] || 30); ts = []; for (let n = Math.round(a * fps); n < Math.round(b * fps); n++) ts.push([n, n / fps]); }
+  else { const a = +process.argv[3], b = +process.argv[4], fps = +(process.argv[5] || 30), step = +(process.argv[6] || 1); ts = []; for (let n = Math.round(a * fps); n < Math.round(b * fps); n++) if (n % step === 0) ts.push([n, n / fps]); }
   const br = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
   const p = await br.newPage({ viewport: { width: 540, height: 960 } });
   p.on('pageerror', e => console.log('PAGEERR', e.message)); p.on('console', m => { if (m.type() === 'error') console.log('PAGE', m.text()); });

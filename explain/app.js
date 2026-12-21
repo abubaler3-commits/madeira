@@ -114,7 +114,7 @@ const P_BL = new UnrealBloomPass(new THREE.Vector2(W / 2, H / 2), 0.22, 0.35, 2.
 const P_DOF = new BokehPass(new THREE.Scene(), cam, { focus: 8, aperture: 0.0012, maxblur: 0.006 });
 const P_G = new ShaderPass({ uniforms: { tDiffuse: { value: null }, uT: { value: 0 } }, vertexShader: 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
   fragmentShader: 'uniform sampler2D tDiffuse; uniform float uT; varying vec2 vUv; float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233))+uT)*43758.5453); } void main(){ vec4 c=texture2D(tDiffuse,vUv); vec2 d=vUv-vec2(.5,.47); c.rgb*=1.-0.28*smoothstep(.25,.85,length(d*vec2(1.,.75))); float l=dot(c.rgb,vec3(.299,.587,.114)); c.rgb=clamp(mix(vec3(l),c.rgb,1.30),0.,1.); c.rgb=mix(c.rgb,c.rgb*c.rgb*(3.-2.*c.rgb),.42); c.rgb+=(h(vUv*1000.)-.5)*0.025; gl_FragColor=c; }' });
-{ const r0 = P_AO.render.bind(P_AO); P_AO.render = (...a) => { const hid = []; P_AO.scene.traverse(o => { if (o.visible && (o.isSprite || o.isPoints || (o.material && o.material.transparent && o.material.depthWrite === false))) { o.visible = false; hid.push(o); } }); r0(...a); hid.forEach(o => o.visible = true); }; }
+{ const r0 = P_AO.render.bind(P_AO); P_AO.render = (...a) => { const hid = []; P_AO.scene.traverse(o => { if (o.visible && (o.userData.noAO || o.isSprite || o.isPoints || (o.material && o.material.transparent && o.material.depthWrite === false))) { o.visible = false; hid.push(o); } }); r0(...a); hid.forEach(o => o.visible = true); }; }
 [P_R, P_AO, P_BL, P_DOF, new OutputPass(), new SMAAPass(W, H), P_G].forEach(p => CMP.addPass(p));
 export const FOCUS = { d: 8 };
 export function cut(t, list) { let n = 0; list.forEach((x, i) => { if (t >= x[0]) n = i; }); MOVE.u = t - list[n][0]; MOVE.lt = t; MOVE.dir = (n + MOVE.k) % 2 ? -1 : 1; list[n][1](MOVE.u); }
@@ -123,6 +123,7 @@ export function cut(t, list) { let n = 0; list.forEach((x, i) => { if (t >= x[0]
 const GREEN = '#2f6b3d', DARK = '#1f3326';
 let NIGHTUI = false; // dark studio: text that stands directly on the picture turns light
 function onPic(a) { g.shadowColor = NIGHTUI ? 'rgba(0,0,0,0.7)' : 'rgba(255,255,255,0.75)'; g.shadowBlur = 12; g.shadowOffsetY = 0; g.fillStyle = NIGHTUI ? `rgba(250,243,225,${a})` : `rgba(31,51,38,${a})`; }
+function plate(cx, cy, w, h) { g.save(); g.shadowColor = 'transparent'; g.fillStyle = NIGHTUI ? 'rgba(14,20,24,0.42)' : 'rgba(255,255,255,0.40)'; rr(cx - w / 2, cy - h / 2, w, h, h / 2); g.fill(); g.restore(); }
 function rr(x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
 function frost(x, y, w, h, r = 28, a = 1) {
   g.save(); g.globalAlpha = a; g.shadowColor = 'rgba(40,60,40,0.25)'; g.shadowBlur = 30; g.shadowOffsetY = 8;
@@ -146,7 +147,7 @@ function verse(line, t, a) {
   words.forEach((w, i) => { if (acc + ws[i] > lim && cur.length) { rowW.push(cur); cur = []; acc = 0; } cur.push(i); acc += ws[i] + sp; }); rowW.push(cur);
   rowW.forEach((row, ri) => { const rw = row.reduce((p, i) => p + ws[i] + sp, -sp); let x = 540 + rw / 2; const yy = y + (ri - (rowW.length - 1) / 2) * 92 + 4;
     for (const i of row) { const w = words[i], on = t >= w.start - 0.05; g.textAlign = 'right'; g.fillStyle = on ? DARK : 'rgba(31,51,38,0.32)'; g.font = `${size}px Q`; g.fillText(w.w, x, yy); x -= ws[i] + sp; } });
-  if (line.vn) { g.textAlign = 'center'; g.font = '30px A'; onPic(0.95); for (let i = 0; i < 3; i++) g.fillText(`[سورة الانشقاق: ${AR(line.vn)}]`, 540, y + bh / 2 + 34); }
+  if (line.vn) { g.textAlign = 'center'; g.font = '30px A'; plate(540, y + bh / 2 + 34, g.measureText(`[سورة الانشقاق: ${AR(line.vn)}]`).width + 44, 46); onPic(0.95); for (let i = 0; i < 2; i++) g.fillText(`[سورة الانشقاق: ${AR(line.vn)}]`, 540, y + bh / 2 + 34); }
   g.restore();
 }
 function tafsir(vn, a, u = 0) {
@@ -171,7 +172,7 @@ function card(c, a, idx, n) { // word card: the word big in green, its meaning f
   g.fillStyle = GREEN; g.font = '64px Q'; g.fillText(c.w, x + w / 2, y + (c.m ? 82 : 115)); g.fillStyle = DARK; g.font = '36px A';
   if (c.m) wrap(c.m, '36px A', w - 50).slice(0, 2).forEach((l, i) => g.fillText(l, x + w / 2, y + 140 + i * 40)); g.restore();
 }
-function brand(a = 0.9) { g.save(); g.globalAlpha = a; g.textAlign = 'center'; onPic(0.85); g.direction = 'rtl'; g.font = '30px AB'; for (let i = 0; i < 2; i++) g.fillText('نور الهداية', 662, 1868); g.direction = 'ltr'; g.font = '26px A'; for (let i = 0; i < 2; i++) g.fillText('@nuuralhidayaa', 452, 1867); g.fillRect(566, 1846, 2, 26); g.restore(); }
+function brand(a = 0.9) { g.save(); g.globalAlpha = a; g.textAlign = 'center'; plate(558, 1860, 420, 50); onPic(0.95); g.direction = 'rtl'; g.font = '30px AB'; for (let i = 0; i < 2; i++) g.fillText('نور الهداية', 662, 1868); g.direction = 'ltr'; g.font = '26px A'; for (let i = 0; i < 2; i++) g.fillText('@nuuralhidayaa', 452, 1867); g.fillRect(566, 1846, 2, 26); g.restore(); }
 
 function bigBrand(t, outro) { const a = seg(t, 0.1, 0.7); g.save(); g.direction = 'rtl'; g.textAlign = 'center';
   frost(230, 150 + 30 * (1 - a), 620, 200, 44, a); g.globalAlpha = a; g.fillStyle = GREEN; g.font = '112px AB'; g.fillText('نور الهداية', 540, 284 + 30 * (1 - a));

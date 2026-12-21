@@ -19,7 +19,7 @@ export function tree(seed, o = {}) {
   const leafG = LEAFBALL();
   function br(a, dir, len, rad, d) {
     const b = a.clone().addScaledVector(dir, len); const m = limb(a, b, rad, rad * 0.7, bark, 8); m.userData = { d, a, s: m.scale.clone() }; grp.add(m); parts.push(m);
-    if (d >= depthMax) { for (let i = 0; i < 2; i++) { const l = new THREE.Mesh(leafG, leafM); l.position.copy(b).add(new THREE.Vector3(r() - 0.5, r() * 0.5, r() - 0.5).multiplyScalar(len * 0.8)); l.userData = { d: d + 1, k: (o.leafSize || 0.16) * (0.7 + 0.6 * r()), leaf: true }; l.userData.x0 = l.position.x; l.rotation.set(r() * 3, r() * 3, 0); l.castShadow = l.receiveShadow = true; grp.add(l); parts.push(l); } return; }
+    if (d >= depthMax) { for (let i = 0; i < 2; i++) { const l = new THREE.Mesh(leafG, leafM); l.position.copy(b).add(new THREE.Vector3(r() - 0.5, r() * 0.5, r() - 0.5).multiplyScalar(len * 0.8)); l.userData = { d: d + 1, k: (o.leafSize || 0.16) * (0.7 + 0.6 * r()), leaf: true }; l.userData.x0 = l.position.x; l.rotation.set(r() * 3, r() * 3, 0); l.castShadow = l.receiveShadow = true; l.userData.noAO = true; grp.add(l); parts.push(l); } return; }
     const n = d === 0 ? 3 : 2 + (r() < 0.4 ? 1 : 0);
     for (let i = 0; i < n; i++) { const nd = dir.clone().applyAxisAngle(new THREE.Vector3(r() - 0.5, 0, r() - 0.5).normalize(), 0.35 + 0.45 * r()).applyAxisAngle(UP, r() * 6); nd.y = Math.max(nd.y, 0.25); nd.normalize(); br(b, nd, len * (0.68 + 0.12 * r()), rad * 0.66, d + 1); }
   }

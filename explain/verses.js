@@ -82,7 +82,7 @@ export const BUILD = {
     const pl = new THREE.PointLight(0xffd690, 0, 12, 1.4); pl.position.set(0, Y, 0.5); pl.castShadow = true; s.add(pl);
     const shards = burst(s, 36, 11, new THREE.MeshPhysicalMaterial({ color: 0x1b2656, roughness: 0.2, clearcoat: 1 }), 0.045), sparks = burst(s, 60, 12, MAT.glow(0xffe2a0, 6), 0.018);
     return { s, upd(t) {
-      const open = eIO(seg(t, 1.7, 2.8)), sh = t > 1.55 && t < 2.6 ? Math.exp(-2.4 * (t - 1.55)) : 0; U.draw.value = seg(t, 0.35, 1.5); U.crack.value = 1 - seg(t, 1.9, 2.4); S.uCrack.value = eIO(seg(t, 1.45, 3.1)) * (1 + 0.03 * Math.sin(t * 9)); gl.intensity = 260 * open;
+      const open = eIO(seg(t, 1.7, 2.8)), sh = t > 1.55 && t < 2.6 ? Math.exp(-2.4 * (t - 1.55)) : 0; U.draw.value = seg(t, 0.35, 1.5); U.crack.value = 1 - seg(t, 1.9, 2.4); S.uCrack.value = eIO(seg(t, 1.45, 3.1)) * (1 + 0.03 * Math.sin(t * 9)); gl.intensity = 80 * open;
       halves[0].position.x = 0.62 * open + 0.02 * sh * Math.sin(t * 70); halves[0].rotation.z = -0.30 * open; halves[1].position.x = -0.62 * open - 0.02 * sh * Math.sin(t * 63); halves[1].rotation.z = 0.30 * open;
       halves.forEach((h, i) => { h.position.y = Y + 0.05 * open; h.rotation.y = 0.35 * Math.sin(t * 0.6) * (1 - open); });
       arm.children.forEach((c, i) => { c.rotation.y = [0.0, 0.25, -0.35][i] * open * 1.6; c.position.y = [0, 0.10, -0.14][i] * open; }); arm.rotation.y = t * 0.16; arm.scale.setScalar(1 + 0.10 * open);
