@@ -8,7 +8,7 @@ import { V3, at, ground, road, meadow, blooms } from './trail.js';
 import { pool } from './story.js';
 import { T2L } from './story2.js';
 import { sheep, orchard } from './story3.js';
-export const SS = THREE.MathUtils.smoothstep;
+export const SS = (x, a, b) => a <= b ? THREE.MathUtils.smoothstep(x, a, b) : 1 - THREE.MathUtils.smoothstep(x, b, a); // edges may come in either order
 export const mesh = (s, g, m, x = 0, y = 0, z = 0, sh = true) => { const q = new THREE.Mesh(g, m); q.position.set(x, y, z); q.castShadow = sh; q.receiveShadow = true; s.add(q); return q; };
 // one unbroken camera move through keys [time, position, target]; smooth in speed, no stops in between
 export function fly(t, K) { let i = 0; while (i < K.length - 2 && t > K[i + 1][0]) i++; const a = K[i], b = K[i + 1], h = b[0] - a[0], u = cl((t - a[0]) / h), sl = (j, c, k) => { const p = K[Math.max(0, j - 1)], n = K[Math.min(K.length - 1, j + 1)]; return j === 0 || j === K.length - 1 ? (n[c][k] - p[c][k]) / (n[0] - p[0]) * 0.6 : (n[c][k] - p[c][k]) / (n[0] - p[0]); };

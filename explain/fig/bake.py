@@ -135,7 +135,8 @@ SUJ = dict(pel=V(0, .50, -.20), lean=1.95, hp=-.30, RF=V(-.10, .06, -.42), LF=V(
 SITX = dict(pel=V(0, .20, 0), lean=.06, RF=V(.16, .07, .30), LF=V(-.16, .07, .26), kR=V(-1, .15, .5), kL=V(1, .15, .5), RH=V(-.18, .52, .34), LH=V(.24, .34, .26), sit=2, hp=.05); SITEAT = {**SITX, 'RH': V(-.06, .62, .40), 'lean': .14}; SITLAUGH = {**SITX, 'RH': V(-.34, .80, .28), 'LH': V(.34, .62, .28), 'hp': -.28, 'lean': -.06}
 ARMX = dict(RH=V(.10, 1.17, .20), LH=V(-.10, 1.13, .21), eR=V(-1, -.5, .2), eL=V(1, -.5, .2), hp=-.10, lean=-.06); STOP = dict(RH=V(-.20, 1.42, .40), LH=V(.20, .92, .05), hy=-.75, hp=-.08, lean=-.07, eR=V(-.8, -.6, 0)); HEART = dict(RH=V(.02, 1.20, .19), eR=V(-1, -.4, .3), hp=.30)
 CARRY = dict(RH=V(-.15, 1.02, .30), LH=V(.15, 1.02, .30), eR=V(-1, -.5, 0), eL=V(1, -.5, 0), hp=.32); BENT = dict(pel=V(0, .87, -.04), lean=.34, hp=-.12, RH=V(-.30, .98, .42), LH=V(.17, .92, .06), RF=V(-.10, .075, .07), LF=V(.11, .075, -.05)); RISE0 = dict(pel=V(0, .50, -.05), lean=.75, hp=.35, RF=V(-.11, .075, .02), LF=V(.11, .075, .02), RH=V(-.24, .30, .34), LH=V(.24, .30, .34), hem=.0)
-N = 24
+N = 24; KN0 = dict(pel=V(0, .42, -.16), lean=.10, hp=.10, RF=V(-.10, .06, -.42), LF=V(.10, .06, -.42), kR=V(0, -.3, 1), kL=V(0, -.3, 1), RH=V(-.14, .60, .22), LH=V(.14, .60, .22), eR=V(-.35, -.2, -1), eL=V(.35, -.2, -1), sit=1, toeD=V(0, -.3, -1))
+BOWS = [mix(STAND, KN0, eio(i / 8)) for i in range(9)] + [mix(KN0, SUJ, eio((i + 1) / 7)) for i in range(7)]
 CLIPS = {  # name: (style, poses, voxel)
     'walk': (MAN, [walk(i, N) for i in range(N)], .023), 'toil': ({**SIMPLE, 'load': 1}, [{**walk(i, N, s=.22, lean=.42, lift=.12), 'hp': .05, 'RH': V(-.13, 1.18, .34), 'LH': V(.13, 1.18, .34), 'eR': V(-1, -.6, 0), 'eL': V(1, -.6, 0)} for i in range(N)], .024),
     'recv': (MAN, [mix(STAND, RECV, eio(i / 17)) for i in range(18)], .021), 'show': (MAN, [mix(RECV, SHOW, eio(i / 11)) for i in range(12)], .021), 'behind': (MAN, [mix(STAND, BACKH, eio(i / 17)) for i in range(18)], .021),
@@ -147,6 +148,8 @@ CLIPS = {  # name: (style, poses, voxel)
     'armx': (MAN, [ARMX], .016), 'refuse': (SIMPLE, [STOP], .016), 'heart': (MAN, [mix(STAND, HEART, eio(i / 11)) for i in range(12)], .021),
     'greet': (MAN, [mix(STAND, OPENARM, eio(i / 13)) for i in range(14)], .021), 'give': ({**MAN, 'loaf': 1}, [dict(RH=V(-.14, 1.12, .50), eR=V(-.5, -1, 0), lean=.10, hp=.16)], .016), 'take': (OLD, [dict(RH=V(-.28, 1.02, .30), LH=V(.10, 1.10, .46), eL=V(.6, -1, 0), lean=.22, hp=.0)], .016), 'plantk': (SIMPLE, [{**KNEEL, 'lean': .75, 'hp': .15, 'RH': V(-.12, .22, .52), 'LH': V(.12, .22, .52), 'eR': V(-1, 0, 0), 'eL': V(1, 0, 0)}], .016),
     'jar': ({**WOM, 'jar': 1}, [{**walk(i, N, s=.22), 'RH': V(-.16, 1.90, .02), 'eR': V(-1, .1, .2)} for i in range(N)], .023), 'hoe': ({**SIMPLE, 'hoe': 1}, [(lambda u: dict(lean=.18 + .30 * u, hp=.15, RF=V(-.14, .075, .16), LF=V(.13, .075, -.14), RH=lerp(V(-.02, 1.58, .42), V(-.03, .80, .62), u), LH=lerp(V(.09, 1.34, .24), V(.09, .92, .36), u), eR=V(-1, -.4, 0), eL=V(1, -.4, 0)))(.5 - .5 * np.cos(2 * np.pi * i / 16)) for i in range(16)], .023),
+    'risem': (MAN, [mix(RISE0, UP, eio(i / 15)) for i in range(16)], .020), 'bow': (SIMPLE, BOWS, .026), 'bowm': (MAN, BOWS, .026),
+    'sitlaughm': (MAN, [SITLAUGH], .016), 'c_sujud': (SIMPLE, [SUJ], .024), 'c_rise': (SIMPLE, [UP], .030),
     'c_stand': (MAN, [STAND], .030), 'c_stand2': (SIMPLE, [STAND], .030), 'c_woman': (WOM, [STAND], .030), 'c_up': (SIMPLE, [UP], .030)}
 if __name__ == '__main__':
     os.makedirs(OUT, exist_ok=True); names = sys.argv[1:] or list(CLIPS); ip = os.path.join(OUT, 'index.json'); IX = json.load(open(ip)) if os.path.exists(ip) else {}
