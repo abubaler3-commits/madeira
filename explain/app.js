@@ -18,6 +18,7 @@ import { sky } from './world.js';
 import { STORY } from './story.js';
 import { STORY2 } from './story2.js';
 import { STORY3 } from './story3.js';
+import { ACTS, CHAP } from './acts.js';
 
 const W = 1080, H = 1920;
 const R = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true, alpha: false });
@@ -193,11 +194,14 @@ function bigBrand(t, outro) { const a = seg(t, 0.1, 0.7); g.save(); g.direction 
   const b = seg(t, 0.5, 1.1); g.globalAlpha = b; g.shadowBlur = 0; frost(290, 1230, 500, 130, 34, b); g.fillStyle = DARK; g.font = '64px Q'; g.fillText(outro ? 'تابعونا' : 'سورة الانشقاق', 540, 1315);
   { const c = seg(t, 0.8, 1.4); g.globalAlpha = c; frost(350, 1388, 380, 76, 26, c); g.fillStyle = DARK; g.font = '40px A'; g.direction = 'ltr'; g.fillText('@nuuralhidayaa', 540, 1439); } g.restore(); }
 // ---------------------------------------------------------------- frame
-const CACHE = {}; Object.assign(BUILD, STORY, STORY2, STORY3);
+const CACHE = {}; Object.assign(BUILD, STORY, STORY2, STORY3, ACTS);
+const actOf = k => CHAP[k] ?? k; // several verses may share one long scene; it is built once and runs on one clock
 const ORDER = [-1, ...LINES.map(l => l.n), 99], TR = 0.62, PREV = document.createElement('canvas'); PREV.width = W; PREV.height = H; const pg = PREV.getContext('2d');
 function span(k) { const line = LINES.find(l => l.n === k); return [line ? line.start - LEAD : (k === 99 ? OUT : 0), line ? (LINES.find(l => l.n === k + 1)?.start ?? OUT) - LEAD : (k === 99 ? 1e9 : LINES[0].start - 0.4)]; }
+const LAST = k => LINES.map(l => l.n).filter(n => actOf(n) === actOf(k)).at(-1) ?? k, FIRST = k => LINES.map(l => l.n).find(n => actOf(n) === actOf(k)) ?? k;
+const aspan = k => [span(FIRST(k))[0], span(LAST(k))[1]];
 const DUR = 104.04;
-function draw3D(k, t) { const key = BUILD[k] ? k : 'idle'; const o = CACHE[key] || (CACHE[key] = (BUILD[key] || BUILD.idle)()); const [t0, t1] = span(k);
+function draw3D(k, t) { const a = actOf(k), key = BUILD[a] ? a : 'idle'; const o = CACHE[key] || (CACHE[key] = (BUILD[key] || BUILD.idle)()); const [t0, t1] = aspan(k);
   MOVE.T = t; MOVE.k = Math.abs(k); studioTick(o.s, t, t - t0); o.upd(t - t0, (t - t0) / (t1 - t0), t); NIGHTUI = o.s.userData.dark; P_R.scene = P_AO.scene = P_DOF.scene = o.s; P_DOF.uniforms.focus.value = FOCUS.d; P_G.uniforms.uT.value = t % 7; CMP.render(); }
 // the gold line that ties verse to verse: it opens each new scene in a shape that belongs to it
 const OPEN = { 0: 'star8', 1: 'crack', 2: 'circle', 3: 'horizon', 4: 'crack', 5: 'circle', 6: 'arch', 7: 'star12', 8: 'curtain', 9: 'arch', 10: 'curtain', 11: 'horizon', 12: 'crack', 13: 'star8', 14: 'circle', 15: 'gem', 16: 'horizon', 17: 'star12', 18: 'circle', 19: 'star8', 20: 'arch', 21: 'star12', 22: 'gem', 23: 'horizon', 24: 'crack', 25: 'arch', 99: 'star8' };
@@ -212,15 +216,13 @@ function wipe(kind, e, t, k) { const P = outline(kind, e, k), tr = () => { g.mov
   g.save(); g.globalAlpha = Math.min(1, 1.25 - e); g.lineJoin = 'round'; g.shadowColor = 'rgba(255,205,110,0.95)'; g.shadowBlur = 46; g.strokeStyle = '#e8b955'; g.lineWidth = 13; g.beginPath(); tr(); g.stroke(); g.shadowBlur = 0; g.strokeStyle = '#fff0c4'; g.lineWidth = 4; g.beginPath(); tr(); g.stroke();
   g.fillStyle = '#ffdf98'; g.shadowColor = 'rgba(255,200,100,0.9)'; g.shadowBlur = 14; for (let i = 0; i < 70; i++) { const q = Math.sin(i * 91.7 + k * 13.3) * 43758.5, h = q - Math.floor(q), q2 = Math.sin(i * 37.1 + k * 7.7) * 24634.6, h2 = q2 - Math.floor(q2), p = P[Math.floor(h * P.length)], d = 20 + 90 * h2 * (0.4 + e); g.globalAlpha = (1 - e) * (0.4 + 0.6 * h2); g.beginPath(); g.arc(p[0] + d * Math.cos(i * 2.4 + t), p[1] + d * Math.sin(i * 2.4 + t) + 60 * e * h, 2 + 5 * h * (1 - e), 0, 7); g.fill(); } g.restore(); }
 window.renderAt = (t) => {
-  const k = segAt(t), line = LINES.find(l => l.n === k); const [t0, t1] = span(k);
-  const pk = ORDER[ORDER.indexOf(k) - 1], p = (t - t0) / TR;
+  const k = segAt(t), line = LINES.find(l => l.n === k); const [t0, t1] = span(k), [a0, a1] = aspan(k);
+  const pk = ORDER[ORDER.indexOf(FIRST(k)) - 1], p = (t - a0) / TR;
   if (pk !== undefined && p < 1) { draw3D(pk, t); pg.drawImage(R.domElement, 0, 0); }
   draw3D(k, t); g.clearRect(0, 0, W, H); g.drawImage(R.domElement, 0, 0);
   if (pk !== undefined && p < 1) wipe(OPEN[k] || 'circle', eIO(cl(p)), t, k);
-  const fin = seg(t - t0, 0.05, 0.45), fout = 1 - seg(t, t1 - 0.25, t1);
-  const sc = CACHE[k]; if (sc && sc.arrows) sc.arrows.forEach(o => arrow(o, t - t0, fout)); if (sc && sc.tags) sc.tags.forEach(o => tag(o, t - t0, fout));
-  const ti = sc && sc.tags ? null : TITLES[k]; if (ti) title(ti[0], fin * fout, ti[1]); CARDY = ti ? (ti[1] ? 246 : 202) : 120;
-  const cs = sc && sc.tags ? [] : CARDS[k] || []; cs.forEach((c, i) => { const a = seg(t - t0, c.at, c.at + 0.4) * (c.until ? 1 - seg(t - t0, c.until, c.until + 0.3) : 1) * fout; if (a > 0) card(c, a, i, cs[0].until ? 1 : cs.length); }); // cards that follow one another stand centred
+  const fin = seg(t - t0, 0.05, 0.40), fout = 1 - seg(t, t1 - 0.22, t1), aout = 1 - seg(t, a1 - 0.25, a1);
+  const sc = CACHE[actOf(k)]; if (sc && sc.arrows) sc.arrows.forEach(o => arrow(o, t - a0, aout)); if (sc && sc.tags) sc.tags.forEach(o => tag(o, t - a0, aout));
   if (line) verse(line, t, cl(fin * 1.5) * fout);
   if (line && line.vn) tafsir(line.vn, fin * fout, (t - t0) / (t1 - t0));
   if (k === -1 || k === 99) bigBrand(t - t0, k === 99);
@@ -228,4 +230,5 @@ window.renderAt = (t) => {
   const end = seg(t, DUR - 0.9, DUR - 0.1); if (end > 0) { g.save(); g.globalAlpha = eIO(end); g.fillStyle = '#14251b'; g.fillRect(0, 0, W, H); g.restore(); }
   return out.toDataURL('image/png');
 };
+window.renderAct = (name, lt) => { const o = CACHE[name] || (CACHE[name] = ACTS[name]()); MOVE.T = lt; MOVE.k = 0; studioTick(o.s, lt, lt); o.upd(lt, 0, lt); P_R.scene = P_AO.scene = P_DOF.scene = o.s; P_DOF.uniforms.focus.value = FOCUS.d; CMP.render(); g.drawImage(R.domElement, 0, 0); (o.tags || []).forEach(q => tag(q, lt, 1)); return out.toDataURL('image/png'); }; // one scene on its own clock, for checking
 window.ready = true;
