@@ -8,19 +8,23 @@ def noise(h, w, cells, seed, oct=4):
     r = np.random.RandomState(seed); o = np.zeros((h, w), np.float32); a = 1; s = 0
     for k in range(oct): c = cells*2**k; o += a*cv2.resize(r.rand(int(c*h/w)+3, c+3).astype(np.float32), (w, h), interpolation=cv2.INTER_CUBIC); s += a; a *= .5
     return o/s
-@functools.lru_cache(1)
-def bleed_noise():
-    n = noise(H//2, W//2, 5, 5, 5); n = (n-n.min())/(n.max()-n.min()); y, x = np.mgrid[0:H//2, 0:W//2]; r = np.hypot((x-W/4)/W*2, (y-H/4*.8)/H*2)
-    m = .62*n + .38*np.clip(r/.95, 0, 1); m = (m-m.min())/(m.max()-m.min()); q = np.argsort(np.argsort(m[::4, ::4].ravel())); return m # ink spreads from the middle, in tongues
+# One unbroken take: a single camera that always travels forward. ln(zoom) grows without a stop and quickens where one painting opens into the next.
+def dolly(t): return SH.RATE*t + sum(SH.RUSH*float(eio((t-(q['a']-.12))/(q['bl']+.3))) for q in SH.SHOTS if not q.get('join'))
+def cam(q, t): # how far in, and the point flown towards
+    i = q['i0']; r = SH.SHOTS[i]; lz = dolly(t) - dolly(r['a']+r['bl']+.2) + SH.RATE*.3 if i else dolly(t); lz = dolly(t)-dolly(q['a']) if q.get('rel') else lz; lo = -.24 if q['k'] == 'film' else -.62; lz = max(lz, lo*1.0) if lz > lo else lo + (lz-lo)*.2
+    f1 = q.get('fp', (540, 560)); f0 = SH.SHOTS[i-1].get('fp', (540, 560)) if i else f1; m = float(eio((lz+.12)/.3)); return lz, (f0[0]+(f1[0]-f0[0])*m, f0[1]+(f1[1]-f0[1])*m)
+@functools.lru_cache(4)
+def bleed_mask(cx, cy):
+    n = noise(H//2, W//2, 5, 5, 5); n = (n-n.min())/(n.max()-n.min()); y, x = np.mgrid[0:H//2, 0:W//2].astype(np.float32); r = np.hypot((x*2-cx)/W, (y*2-cy)/H*1.3); m = .42*n + .58*np.clip(r/.95, 0, 1); return (m-m.min())/(m.max()-m.min()) # ink opening outward from the point flown towards
 @functools.lru_cache(1)
 def wash_maps():
     x = noise(8, W, 6, 9, 6)[3]; e = 1238 + (x-.5)*150; y = np.arange(H)[:, None]; n = noise(H, W, 26, 12, 4)-.5
     a = np.clip((y - e[None] + n*70)/62, 0, 1); a = a*a*(3-2*a); rim = np.exp(-((y - e[None] + n*70 - 20)/13)**2)
     g = noise(H, W, 240, 3, 2)-.5 + .55*(noise(H, W, 9, 4, 4)-.5); return a[..., None].astype(np.float32), rim[..., None].astype(np.float32), g[..., None].astype(np.float32)
 WASH = dict(paper=(np.array([205, 224, 237], np.float32), 22), ink=(np.array([27, 23, 21], np.float32), 13))
-def wash(im, tone, k=.93):
-    a, rim, g = wash_maps(); y0 = 1120; c, gr = WASH[tone]; low = cv2.resize(cv2.GaussianBlur(cv2.resize(im[y0:], (68, 50), interpolation=cv2.INTER_AREA), (0,0), 3), (W, H-y0), interpolation=cv2.INTER_CUBIC)
-    col = c + g[y0:]*gr; col = col*k + low*(1-k); im = im.copy(); o = im[y0:]*(1-a[y0:]) + col*a[y0:]; o -= rim[y0:]*(16 if tone == 'paper' else 5); im[y0:] = o; return im
+def wash(im, w, k=.9):
+    a, rim, g = wash_maps(); y0 = 1120; (c0, g0), (c1, g1) = WASH['paper'], WASH['ink']; c = c0+(c1-c0)*w; gr = g0+(g1-g0)*w; low = cv2.resize(cv2.GaussianBlur(cv2.resize(im[y0:], (68, 50), interpolation=cv2.INTER_AREA), (0,0), 3), (W, H-y0), interpolation=cv2.INTER_CUBIC)
+    col = c + g[y0:]*gr; col = col*k + low*(1-k); im = im.copy(); o = im[y0:]*(1-a[y0:]) + col*a[y0:]; o -= rim[y0:]*(16-11*w); im[y0:] = o; return im
 class Parts: # dust, embers, snow, ash, petals, birds...
     def __init__(s, kind, n, seed=1, **k): r = np.random.RandomState(seed); s.k = kind; s.r = r.rand(n, 7); s.o = k
     def draw(s, im, t, a=1):
@@ -57,10 +61,10 @@ def stars(i, y1): im, _ = load(i); L = im.max(2).astype(np.float32); t = np.clip
 gx, gy = np.meshgrid((np.arange(W//4)+.5)*4, (np.arange(H//4)+.5)*4); gx = gx.astype(np.float32); gy = gy.astype(np.float32)
 up = lambda m: cv2.resize(m, (W, H), interpolation=cv2.INTER_LINEAR)
 def plate(p, t, a, b):
-    i = p['id']; im, d = load(i); u = np.clip((t-a)/(b-a), -.15, 1.2); e = .5*u + .5*eio(u); z = p['z'][0] + (p['z'][1]-p['z'][0])*e; c0, c1 = p.get('c', ((.5, .5), (.5, .5))); cx = c0[0]+(c1[0]-c0[0])*e; cy = c0[1]+(c1[1]-c0[1])*e; k = 1290/W/z
-    cx = np.clip(cx, W/2*k/PW+.004, 1-W/2*k/PW-.004); cy = np.clip(cy, H/2*k/PH, 1-H/2*k/PH) if H*k < PH else .5
-    U = cx*PW + (gx-W/2)*k; V = cy*PH + (gy-H/2)*k; sm = lambda A: cv2.remap(A, (U*d.shape[1]/PW).astype(np.float32)-.5, (V*d.shape[0]/PH).astype(np.float32)-.5, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
-    D = sm(d)-.45; par = p.get('par', (26, 0, 30)); U = U + D*par[0]*(e-.5)*2 - D*par[2]*e*(gx-W/2)/(W/2); V = V + D*par[1]*(e-.5)*2 - D*par[2]*e*(gy-H*.4)/(W/2)
+    i = p['id']; im, d = load(i); lz, c = cam(p, t); k = 1300/W; ox, oy = p.get('off', (0, 0))
+    def uv(l): g = np.exp(-l); return PW/2 + ox + (c[0] + (gx-c[0])*g - W/2)*k, PH/2 + oy + (c[1] + (gy-c[1])*g - H/2)*k
+    U, V = uv(lz); sm = lambda A: cv2.remap(A, (U*d.shape[1]/PW).astype(np.float32)-.5, (V*d.shape[0]/PH).astype(np.float32)-.5, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT)
+    D = sm(d); U, V = uv(lz*(1 + p.get('par', .55)*(D-.25))); D = D-.45 # what is near comes faster: true depth
     if p.get('sway'): U = U + p['sway']*np.clip(D+.1, 0, 1)*np.sin(t*1.1 + V*.006)
     fs = p.get('flow'); g = lambda dU, dV, src=im: cv2.remap(src, up((U+dU).astype(np.float32)), up((V+dV).astype(np.float32)), cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT)
     if fs:
@@ -76,8 +80,8 @@ def fsrc(id, n): return cv2.imread(f'{S}/pf/{id}/{n:05d}.jpg')
 def fflow(id, n):
     a, b = (cv2.cvtColor(cv2.resize(fsrc(id, k), None, fx=.25, fy=.25, interpolation=cv2.INTER_AREA), cv2.COLOR_BGR2GRAY) for k in (n, n+1)); q = cv2.DISOpticalFlow_create(cv2.DISOPTICAL_FLOW_PRESET_MEDIUM); return q.calc(a, b, None), q.calc(b, a, None)
 def film(p, t, a, b): # painted film: any speed, forwards or backwards, with the frames in between calculated
-    s, x, z, yb = SH.fstate(p, t); lo, hi, x0 = SH.frange(p); f = np.clip(s*24, lo, hi-1.001); n = int(f); u = f-n; A = fsrc(p['id'], n); K = A.shape[1]/SH.FW; sc = 1250/SH.YB*z; k = K/sc
-    U = (x - x0)*K + (gx-W/2)*k*(-1 if p.get('flip') else 1); V = yb*K + (gy-1250)*k; U = np.clip(U, 1, A.shape[1]-2)
+    s, x, z, yb = SH.fstate(p, t); lo, hi, x0 = SH.frange(p); f = np.clip(s*24, lo, hi-1.001); n = int(f); u = f-n; A = fsrc(p['id'], n); K = A.shape[1]/SH.FW; sc = 1250/SH.YB*z; k = K/sc; lz, c = cam(p, t); g = np.exp(-lz)
+    U = A.shape[1]/2 + (x - x0)*K + (c[0]+(gx-c[0])*g-W/2)*k*(-1 if p.get('flip') else 1); V = yb*K + (c[1]+(gy-c[1])*g-1250)*k; U = np.abs(U); U = A.shape[1]-1-np.abs(A.shape[1]-1-U); V = np.abs(V)
     if u < .02: return cv2.remap(A, up(U.astype(np.float32)), up(V.astype(np.float32)), cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE).astype(np.float32)
     F, G = fflow(p['id'], n); m = lambda Q: cv2.remap(Q, (U/4).astype(np.float32), (V/4).astype(np.float32), cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)*4
     F, G = m(F), m(G); r = lambda I, Q, w: cv2.remap(I, up((U+Q[..., 0]*w).astype(np.float32)), up((V+Q[..., 1]*w).astype(np.float32)), cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE).astype(np.float32)
@@ -95,15 +99,16 @@ def layer(q, t):
         s = dict(s); key = (q['id'], q['a'], j); _P.setdefault(key, Parts(s.pop('kind'), s.pop('n'), 3+j*7, **s)); o = _P[key].draw(o, t, eio(seg(t, a+s.get('on', -9), a+s.get('on', -9)+.8)))
     if q.get('fx'): o = q['fx'](o, t, a, b)
     y = np.linspace(0, 1, H, dtype=np.float32)[:, None]; x = np.linspace(-1, 1, W, dtype=np.float32)[None]; vg = 1 - q.get('vig', .16)*np.clip(x*x*.6 + (np.clip(.28-y, 0, 1)/.28)**2*.8, 0, 1); o = np.clip(o*vg[..., None], 0, 255)
-    return wash(o, q['tone'], q.get('wk', .9)) if q.get('foot', 1) else o
+    return o
 def compose(t):
-    out = None
+    out = None; w = 0.
     for q in SH.SHOTS:
-        s = q['a']; bl = q.get('bleed', .55)
-        if not (s <= t < q['end']): continue
-        L = layer(q, t); u = min(1, (t-s)/bl)
-        if out is None or u >= 1: out = L; continue
-        m = bleed_noise(); v = eio(u)*1.24-.12; A = np.clip((v-m)/.10+.5, 0, 1); rim = np.exp(-((v-m)/.035)**2)*np.sin(np.pi*u); A = cv2.resize(A, (W, H))[..., None]; rim = cv2.resize(rim, (W, H))[..., None]; out = (out*(1-A) + L*A)*(1-.20*rim)
+        if not (q['a'] <= t < q['end']): continue
+        L = layer(q, t); u = min(1, (t-q['a'])/q['bl']); tw = float(q['tone'] == 'ink')
+        if out is None or u >= 1: out = L; w = tw; continue
+        w += (tw-w)*float(eio(u*1.3-.1)); m = bleed_mask(*(SH.SHOTS[q['i']-1].get('fp', (540, 560)) if not q.get('join') else q.get('from', (540, 500)))); s = q.get('soft', .12); v = u*(1+2*s)-s; A = np.clip((v-m)/s*.5+.5, 0, 1); A = A*A*(3-2*A); rim = np.exp(-((v-m)/.03)**2)*np.sin(np.pi*u)
+        A = cv2.resize(A, (W, H))[..., None]; rim = cv2.resize(rim, (W, H))[..., None]; out = (out*(1-A) + L*A)*(1-q.get('rim', .16)*rim)
+    out = wash(out, w)
     n, a, tone = SH.verse_at(t)
     if n is not None and a > 0:
         r = T.verse(out, n, t, a, tone)

@@ -19,7 +19,7 @@ J = {
  'v7':  (G, ONE, 'one man in a plain white robe seen from behind and slightly from the side, raising an open book that shines with golden light in his right hand, green garden at sunrise, wide shot', 71),
  'v9':  (G, BAD+', crowd, face, portrait, deformed', 'one man in a white robe seen from behind walking through an arched garden gate covered in roses toward a stone house with an open door and warm light, a small child running to meet him, fruit trees, stream', 91),
  'v11': (K, ONE, 'one lone man on his knees seen from behind, bent over with his head in his hands, tiny in an immense dark empty void, black ink clouds', 111),
- 'v12': (O, NO, 'a raging sea of fire, towering flames and flying sparks, black smoke, molten red and orange glow, terrifying', 121),
+ 'v12': (O, 'ship, boat, water, sea, ocean, building, house, tree, ' + NO, 'an immense wall of roaring flames filling the whole picture, blazing red and orange fire, flying sparks, black smoke above, cracked burning black ground below', 125),
  'v13': (S, ONE, 'a rich lamp-lit room with a low table full of food and fruit, golden lamps, carpets and cushions, one man in a fine robe reclining at the table seen from behind, through the large window a black storm with lightning approaches', 131),
  'v14': (K, NO, 'one withered dead plant in cracked dry earth in front of an old leaning gravestone, desolate desert, dark sky, blowing dust', 141),
  'v15': (K.replace('one accent of dark red','one accent of fresh green'), NO, 'one fresh green sprout with new leaves in cracked dry earth in front of an old leaning gravestone, desert, rays of white light breaking through the dark sky', 141),
