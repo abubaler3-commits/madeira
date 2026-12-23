@@ -1,0 +1,123 @@
+# Puts the film together: every frame is a pure function of time. film.py still OUT.jpg t...   |   film.py part OUT.mp4 from to
+import sys, os, subprocess, functools, numpy as np, cv2
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import text as T, shots as SH
+S = os.environ['MAL_DATA']; W, H, FPS, DUR = 1080, 1920, 30, 104.04
+eio = lambda u: (lambda v: v*v*(3-2*v))(np.clip(u, 0, 1)); seg = lambda t, a, b: np.clip((t-a)/(b-a), 0, 1)
+def noise(h, w, cells, seed, oct=4):
+    r = np.random.RandomState(seed); o = np.zeros((h, w), np.float32); a = 1; s = 0
+    for k in range(oct): c = cells*2**k; o += a*cv2.resize(r.rand(int(c*h/w)+3, c+3).astype(np.float32), (w, h), interpolation=cv2.INTER_CUBIC); s += a; a *= .5
+    return o/s
+@functools.lru_cache(1)
+def bleed_noise():
+    n = noise(H//2, W//2, 5, 5, 5); n = (n-n.min())/(n.max()-n.min()); y, x = np.mgrid[0:H//2, 0:W//2]; r = np.hypot((x-W/4)/W*2, (y-H/4*.8)/H*2)
+    m = .62*n + .38*np.clip(r/.95, 0, 1); m = (m-m.min())/(m.max()-m.min()); q = np.argsort(np.argsort(m[::4, ::4].ravel())); return m # ink spreads from the middle, in tongues
+@functools.lru_cache(1)
+def wash_maps():
+    x = noise(8, W, 6, 9, 6)[3]; e = 1238 + (x-.5)*150; y = np.arange(H)[:, None]; n = noise(H, W, 26, 12, 4)-.5
+    a = np.clip((y - e[None] + n*70)/62, 0, 1); a = a*a*(3-2*a); rim = np.exp(-((y - e[None] + n*70 - 20)/13)**2)
+    g = noise(H, W, 240, 3, 2)-.5 + .55*(noise(H, W, 9, 4, 4)-.5); return a[..., None].astype(np.float32), rim[..., None].astype(np.float32), g[..., None].astype(np.float32)
+WASH = dict(paper=(np.array([205, 224, 237], np.float32), 22), ink=(np.array([27, 23, 21], np.float32), 13))
+def wash(im, tone, k=.93):
+    a, rim, g = wash_maps(); y0 = 1120; c, gr = WASH[tone]; low = cv2.resize(cv2.GaussianBlur(cv2.resize(im[y0:], (68, 50), interpolation=cv2.INTER_AREA), (0,0), 3), (W, H-y0), interpolation=cv2.INTER_CUBIC)
+    col = c + g[y0:]*gr; col = col*k + low*(1-k); im = im.copy(); o = im[y0:]*(1-a[y0:]) + col*a[y0:]; o -= rim[y0:]*(16 if tone == 'paper' else 5); im[y0:] = o; return im
+class Parts: # dust, embers, snow, ash, petals, birds...
+    def __init__(s, kind, n, seed=1, **k): r = np.random.RandomState(seed); s.k = kind; s.r = r.rand(n, 7); s.o = k
+    def draw(s, im, t, a=1):
+        r, o = s.r, s.o; vx, vy = o.get('v', (0, -40)); w = o.get('wig', 18); y1 = o.get('y1', 1300); sp = .55+.9*r[:, 2]
+        x = (r[:, 0]*(W+200) + vx*sp*t + w*np.sin(t*(.6+r[:, 3]) + r[:, 4]*6.28)*2) % (W+200) - 100; y = (r[:, 1]*(y1+160) + vy*sp*t + w*np.cos(t*(.5+r[:, 4]) + r[:, 3]*6.28)) % (y1+160) - 80
+        rad = o.get('r', 3)*(.35+1.3*r[:, 5]**2); m = np.zeros((H//2, W//2), np.uint8); fl = .55+.45*np.sin(t*(2+5*r[:, 6])+r[:, 6]*40)
+        for i in range(len(r)):
+            c = int(255*(.35+.65*r[i, 6])*(fl[i] if o.get('flick') else 1)); p = (int(x[i]*8), int(y[i]*8))
+            if s.k == 'streak': cv2.line(m, p, (int((x[i]-vx*.03)*8), int((y[i]-vy*.03)*8)), c, max(1, int(rad[i]/2)), cv2.LINE_AA, 4)
+            else: cv2.circle(m, p, max(8, int(rad[i]*8)), c, -1, cv2.LINE_AA, 4)
+        m = cv2.GaussianBlur(m, (0,0), o.get('soft', .8)); g = 0
+        if o.get('glow'): g = cv2.resize(cv2.GaussianBlur(cv2.resize(m, (W//8, H//8), interpolation=cv2.INTER_AREA), (0,0), 3), (W, H)).astype(np.float32)/255*o['glow']
+        m = cv2.resize(m, (W, H)).astype(np.float32)/255; c = np.array(o.get('col', (255, 255, 255))[::-1], np.float32)
+        if o.get('add'): return im + ((m*o.get('a', 1) + g)*a)[..., None]*c
+        m = (m*o.get('a', 1)*a)[..., None]; return im*(1-m) + c*m
+PW, PH = 1350, 2363
+@functools.lru_cache(8)
+def load(i): return cv2.imread(f'{S}/pp/{i}.png'), np.load(f'{S}/pp/{i}.npy')
+@functools.lru_cache(8)
+def flowfield(i, spec):
+    im, d = load(i); h, w = d.shape; V = np.zeros((h, w, 2), np.float32); y, x = np.mgrid[0:h, 0:w].astype(np.float32); y /= h; x /= w; lo = cv2.resize(im, (w, h), interpolation=cv2.INTER_AREA).astype(np.float32); lum = lo.mean(2)/255; hot = np.clip((lo[..., 2]-lo[..., 0])/120, 0, 1)*np.clip(lum*2.2, 0, 1)
+    q = cv2.resize(im, (w*2, h*2), interpolation=cv2.INTER_AREA).astype(np.float32).mean(2); e = np.hypot(cv2.Sobel(q, cv2.CV_32F, 1, 0), cv2.Sobel(q, cv2.CV_32F, 0, 1)); de = np.hypot(cv2.Sobel(d, cv2.CV_32F, 1, 0), cv2.Sobel(d, cv2.CV_32F, 0, 1))
+    hold = lambda k: 1-np.clip(cv2.GaussianBlur(cv2.dilate(np.maximum(cv2.resize(np.clip((e-k)/k, 0, 1), (w, h), interpolation=cv2.INTER_AREA)*1.6, np.clip(de*9-.25, 0, 1)), np.ones((9, 9))), (0,0), 4)*1.3, 0, 1) # what has a hard edge stands still
+    for s in spec:
+        s = dict(s); m = np.ones((h, w), np.float32); y0, y1 = s.get('y', (0, 1)); f = s.get('f', .04); m *= np.clip((y-y0)/f+.5, 0, 1) if y0 > 0 else 1; m *= np.clip((y1-y)/f+.5, 0, 1) if y1 < 1 else 1
+        if 'x' in s: m *= np.clip((x-s['x'][0])/f+.5, 0, 1)*np.clip((s['x'][1]-x)/f+.5, 0, 1)
+        if 'far' in s: m *= np.clip((s['far']-d)/.12+.5, 0, 1)
+        if s.get('hot'): m *= hot
+        m = cv2.GaussianBlur(m, (0,0), 3)*(1 if s.get('free') else hold(s.get('edge', 70))); n1 = noise(h, w, s.get('cells', 5), 31, 3); gx = cv2.Sobel(n1, cv2.CV_32F, 1, 0, ksize=5); gy = cv2.Sobel(n1, cv2.CV_32F, 0, 1, ksize=5); q = max(np.abs(gx).max(), np.abs(gy).max()); c = s.get('curl', 0)
+        V[..., 0] += m*(s['v'][0] + c*gy/q); V[..., 1] += m*(s['v'][1] - c*gx/q)
+    return V
+@functools.lru_cache(8)
+def stars(i, y1): im, _ = load(i); L = im.max(2).astype(np.float32); t = np.clip(L - cv2.GaussianBlur(L, (0,0), 5) - 26, 0, 120); t[int(y1*PH):] = 0; return cv2.GaussianBlur(t, (0,0), 1.2)
+gx, gy = np.meshgrid((np.arange(W//4)+.5)*4, (np.arange(H//4)+.5)*4); gx = gx.astype(np.float32); gy = gy.astype(np.float32)
+up = lambda m: cv2.resize(m, (W, H), interpolation=cv2.INTER_LINEAR)
+def plate(p, t, a, b):
+    i = p['id']; im, d = load(i); u = np.clip((t-a)/(b-a), -.15, 1.2); e = .5*u + .5*eio(u); z = p['z'][0] + (p['z'][1]-p['z'][0])*e; c0, c1 = p.get('c', ((.5, .5), (.5, .5))); cx = c0[0]+(c1[0]-c0[0])*e; cy = c0[1]+(c1[1]-c0[1])*e; k = 1290/W/z
+    cx = np.clip(cx, W/2*k/PW+.004, 1-W/2*k/PW-.004); cy = np.clip(cy, H/2*k/PH, 1-H/2*k/PH) if H*k < PH else .5
+    U = cx*PW + (gx-W/2)*k; V = cy*PH + (gy-H/2)*k; sm = lambda A: cv2.remap(A, (U*d.shape[1]/PW).astype(np.float32)-.5, (V*d.shape[0]/PH).astype(np.float32)-.5, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
+    D = sm(d)-.45; par = p.get('par', (26, 0, 30)); U = U + D*par[0]*(e-.5)*2 - D*par[2]*e*(gx-W/2)/(W/2); V = V + D*par[1]*(e-.5)*2 - D*par[2]*e*(gy-H*.4)/(W/2)
+    if p.get('sway'): U = U + p['sway']*np.clip(D+.1, 0, 1)*np.sin(t*1.1 + V*.006)
+    fs = p.get('flow'); g = lambda dU, dV, src=im: cv2.remap(src, up((U+dU).astype(np.float32)), up((V+dV).astype(np.float32)), cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT)
+    if fs:
+        F = sm(flowfield(i, tuple(tuple(sorted(f.items())) for f in fs))); P = p.get('per', 3.2); q1 = (t/P) % 1; q2 = (q1+.5) % 1; w1 = 1-abs(1-2*q1)
+        A = g(-F[..., 0]*(q1-.5)*P, -F[..., 1]*(q1-.5)*P); B = g(-F[..., 0]*(q2-.5)*P, -F[..., 1]*(q2-.5)*P); o = cv2.addWeighted(A, w1, B, 1-w1, 0).astype(np.float32)
+    else: o = g(0, 0).astype(np.float32)
+    if p.get('stars'): st = g(0, 0, stars(i, p['stars'])); tw = np.sin(t*2.3 + up(cv2.resize(noise(48, 27, 24, 7, 1), (W//4, H//4), interpolation=cv2.INTER_NEAREST))*60); o += (st*(.25+.75*tw))[..., None]
+    if p.get('flicker'): hot = np.clip((o[..., 2]-o[..., 0])/150, 0, 1)*np.clip(o.max(2)/200, 0, 1); f = p['flicker']*(np.sin(t*7.1)+.6*np.sin(t*11.7+1)+.5*np.sin(t*17.3+2))/2; o *= (1+hot*f)[..., None]
+    return o
+@functools.lru_cache(12)
+def fsrc(id, n): return cv2.imread(f'{S}/pf/{id}/{n:05d}.jpg')
+@functools.lru_cache(4)
+def fflow(id, n):
+    a, b = (cv2.cvtColor(cv2.resize(fsrc(id, k), None, fx=.25, fy=.25, interpolation=cv2.INTER_AREA), cv2.COLOR_BGR2GRAY) for k in (n, n+1)); q = cv2.DISOpticalFlow_create(cv2.DISOPTICAL_FLOW_PRESET_MEDIUM); return q.calc(a, b, None), q.calc(b, a, None)
+def film(p, t, a, b): # painted film: any speed, forwards or backwards, with the frames in between calculated
+    s, x, z, yb = SH.fstate(p, t); lo, hi, x0 = SH.frange(p); f = np.clip(s*24, lo, hi-1.001); n = int(f); u = f-n; A = fsrc(p['id'], n); K = A.shape[1]/SH.FW; sc = 1250/SH.YB*z; k = K/sc
+    U = (x - x0)*K + (gx-W/2)*k*(-1 if p.get('flip') else 1); V = yb*K + (gy-1250)*k; U = np.clip(U, 1, A.shape[1]-2)
+    if u < .02: return cv2.remap(A, up(U.astype(np.float32)), up(V.astype(np.float32)), cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE).astype(np.float32)
+    F, G = fflow(p['id'], n); m = lambda Q: cv2.remap(Q, (U/4).astype(np.float32), (V/4).astype(np.float32), cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)*4
+    F, G = m(F), m(G); r = lambda I, Q, w: cv2.remap(I, up((U+Q[..., 0]*w).astype(np.float32)), up((V+Q[..., 1]*w).astype(np.float32)), cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE).astype(np.float32)
+    A2 = r(A, F, -u) ; B2 = r(fsrc(p['id'], n+1), G, -(1-u)); w = u*u*(3-2*u); return A2*(1-w) + B2*w
+def grade(o, g):
+    if 'sat' in g: m = o @ np.array([.114, .587, .299], np.float32); o = m[..., None]*(1-g['sat']) + o*g['sat']
+    if 'mul' in g: o = o*np.array(g['mul'][::-1], np.float32)
+    if 'con' in g: o = (o-118)*g['con'] + 118 + g.get('lift', 0)
+    return o
+_P = {}
+def layer(q, t):
+    a, b = q['a'], q['b']; o = plate(q, t, a, b) if q['k'] == 'plate' else film(q, t, a, b)
+    if 'grade' in q: o = grade(o, q['grade'])
+    for j, s in enumerate(q.get('parts', ())):
+        s = dict(s); key = (q['id'], q['a'], j); _P.setdefault(key, Parts(s.pop('kind'), s.pop('n'), 3+j*7, **s)); o = _P[key].draw(o, t, eio(seg(t, a+s.get('on', -9), a+s.get('on', -9)+.8)))
+    if q.get('fx'): o = q['fx'](o, t, a, b)
+    y = np.linspace(0, 1, H, dtype=np.float32)[:, None]; x = np.linspace(-1, 1, W, dtype=np.float32)[None]; vg = 1 - q.get('vig', .16)*np.clip(x*x*.6 + (np.clip(.28-y, 0, 1)/.28)**2*.8, 0, 1); o = np.clip(o*vg[..., None], 0, 255)
+    return wash(o, q['tone'], q.get('wk', .9)) if q.get('foot', 1) else o
+def compose(t):
+    out = None
+    for q in SH.SHOTS:
+        s = q['a']; bl = q.get('bleed', .55)
+        if not (s <= t < q['end']): continue
+        L = layer(q, t); u = min(1, (t-s)/bl)
+        if out is None or u >= 1: out = L; continue
+        m = bleed_noise(); v = eio(u)*1.24-.12; A = np.clip((v-m)/.10+.5, 0, 1); rim = np.exp(-((v-m)/.035)**2)*np.sin(np.pi*u); A = cv2.resize(A, (W, H))[..., None]; rim = cv2.resize(rim, (W, H))[..., None]; out = (out*(1-A) + L*A)*(1-.20*rim)
+    n, a, tone = SH.verse_at(t)
+    if n is not None and a > 0:
+        r = T.verse(out, n, t, a, tone)
+        if n: T.tafsir(out, n, a, tone, r)
+    if SH.INTRO <= t < SH.OUTRO: T.foot(out, 1, SH.tone_at(t))
+    SH.titles(out, t, T, seg, eio)
+    return np.clip(out, 0, 255).astype(np.uint8)
+if __name__ == '__main__':
+    cv2.setNumThreads(1)
+    if sys.argv[1] == 'still':
+        ts = [float(x) for x in sys.argv[3:]]; R = [cv2.resize(compose(t), (432, 768), interpolation=cv2.INTER_AREA) for t in ts]
+        if len(ts) == 1: cv2.imwrite(sys.argv[2], compose(ts[0]), [1, 92])
+        else: n = min(6, len(R)); R += [R[0]*0]*(-len(R) % n); cv2.imwrite(sys.argv[2], np.vstack([np.hstack(R[i:i+n]) for i in range(0, len(R), n)]), [1, 88])
+    else:
+        a, b = int(round(float(sys.argv[3])*FPS)), int(round(float(sys.argv[4])*FPS)); sc = os.environ.get('MAL_SCALE'); p = subprocess.Popen(['ffmpeg', '-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'bgr24', '-s', f'{W}x{H}', '-r', str(FPS), '-i', '-'] + (['-vf', f'scale={sc}'] if sc else []) + ['-c:v', 'libx264', '-preset', 'medium' if not sc else 'veryfast', '-crf', '15' if not sc else '22', '-pix_fmt', 'yuv420p', '-threads', '1', sys.argv[2]], stdin=subprocess.PIPE)
+        for f in range(a, b): p.stdin.write(compose(f/FPS).tobytes())
+        p.stdin.close(); p.wait()
