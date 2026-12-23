@@ -11,7 +11,7 @@ SHOTS = [
  dict(id='v2', k='plate', off=(0, 690), fp=(600, 700), a=9.70, b=12.5, tone='paper', stars=.8, flow=[dict(v=(0, 6), curl=14, y=(0, .8))]),
  # the earth is stretched flat, casts out what it held, and listens
  dict(id='f3', k='film', x0=640, a=12.45, b=13.95, tone='paper', fix=('unred', (565, 345, 690, 505)), K=[(12.2, 7.72, 640, 1, 469), (12.8, 7.95, 640, 1, 469), (13.5, 8.75, 640, 1, 469), (14.0, 9.55, 640, 1, 469), (14.7, 9.72, 640, 1, 469)]),
- dict(id='v4', k='plate', a=13.90, b=16.40, tone='paper', flow=[dict(v=(10, -16), curl=16, far=.45)], parts=[dict(W_, n=140, v=(14, -60), r=3)]),
+ dict(id='v4', k='plate', off=(0, 260), fp=(560, 620), a=13.90, b=16.40, tone='paper', flow=[dict(v=(10, -16), curl=16, far=.45)], parts=[dict(W_, n=140, v=(14, -60), r=3)]),
  dict(id='v5', k='plate', a=16.35, b=19.55, tone='paper', flow=[dict(y=(0, .45), v=(10, 0), curl=8)], parts=[W_]),
  # man: toiling with his load, on to what he has done
  dict(id='v6a', k='plate', a=19.50, b=23.45, tone='paper', flow=[dict(y=(0, .3), v=(9, 0), curl=8)], parts=[W_]),
@@ -27,7 +27,7 @@ SHOTS = [
  dict(id='v13', k='plate', off=(0, 0), fp=(620, 760), a=49.05, b=53.15, tone='ink', flicker=.10),
  # he thought nothing returns; «بلى»: what was dead stands green
  dict(id='v14', k='plate', off=(-40, 250), fp=(620, 560), a=53.10, b=55.80, tone='ink', flow=[dict(y=(0, .36), v=(14, 5), curl=14)], parts=[dict(W_, col=(214, 190, 160), kind='streak', n=60, v=(240, 20), a=.35)]),
- dict(id='v15', k='plate', off=(-40, 250), fp=(620, 560), join=1, bl=2.7, soft=.35, rim=0, **{'from': (620, 700)}, a=55.72, b=60.65, tone='ink', flow=[dict(y=(0, .36), v=(14, 5), curl=14)], parts=[dict(W_, col=(255, 240, 190), a=.6)]),
+ dict(id='v15', k='plate', off=(170, 400), fp=(620, 560), join=1, bl=2.7, soft=.35, rim=0, **{'from': (620, 700)}, a=55.72, b=60.65, tone='ink', sway=6, parts=[dict(W_, col=(255, 240, 190), a=.6)]),
  # the oaths: dusk, night and what it gathers, the moon grown full; then stage after stage
  dict(id='v16', k='plate', a=60.58, b=62.92, tone='ink', flow=[dict(y=(0, .5), v=(16, 0), curl=10)]),
  dict(id='v17', k='plate', a=62.86, b=65.08, tone='ink', stars=.5, flicker=.10),
@@ -38,7 +38,7 @@ SHOTS = [
  # what keeps them? the light stands at the door; the recitation is heard, the prayer rug stays empty
  dict(id='v20', k='plate', a=70.74, b=73.25, tone='ink', flicker=.06, parts=[dict(W_, col=(255, 214, 140), add=1, glow=.4, a=.6)]),
  dict(id='v21a', k='plate', a=73.20, b=75.72, tone='ink', parts=[dict(W_, col=(255, 224, 160), add=1, glow=.4, a=.6)]),
- dict(id='v21b', k='plate', fp=(500, 420), off=(0, 330), a=75.66, b=78.62, tone='ink', parts=[dict(W_, col=(255, 224, 160), add=1, glow=.3, a=.5)]),
+ dict(id='v21c', k='plate', off=(0, 130), fp=(560, 620), a=75.66, b=78.62, tone='ink', parts=[dict(W_, col=(255, 224, 160), add=1, glow=.3, a=.5)]),
  # he turns it away; what he hides in his chest; what is made ready
  dict(id='f22', k='film', x0=712, a=78.56, b=84.65, tone='ink', fix=('ghost', ((75.8, 798, 868, 285), (76.2, 796, 866, 280), (76.5, 790, 860, 298), (76.8, 799, 860, 315), (77.05, 809, 862, 325), (77.3, 822, 872, 330), (77.7, 850, 890, 340))), grade=dict(sat=.72, con=1.06), K=[(78.0, 75.95, 728, 1.45, 400), (79.5, 76.50, 722, 1.32, 420), (80.63, 77.02, 712, 1.12, 455), (81.7, 77.42, 695, .90, 469), (83.4, 78.62, 730, .82, 469), (84.7, 79.30, 712, .80, 469), (85.4, 79.42, 712, .80, 469)], fp=(560, 1000)),
  dict(id='v24', k='plate', off=(0, 620), fp=(560, 760), a=84.58, b=88.05, tone='ink', flow=[dict(v=(0, -36), curl=46, hot=1, edge=120), dict(y=(0, .5), v=(18, 0), curl=26)], per=2.2, flicker=.14, parts=[dict(EMB, n=90, v=(20, -110)), dict(W_, n=80, col=(120, 116, 112), a=.6, v=(10, 70))]),
@@ -71,6 +71,6 @@ def tone_at(t):
     return r
 def titles(o, t, T, seg, eio):
     a = eio(seg(t, .15, .8))*(1-eio(seg(t, 3.15, 3.55)))
-    if a > 0: T.big(o, [(430, 'نور الهداية', 'AmiriBold', 128, 'lit'), (1380, 'سورة الانشقاق', 'AmiriBold', 92, 'lit'), (1492, 'القارئ سعود الشريم', 'Amiri', 52, 'body'), (1580, 'تفسير ابن كثير', 'Amiri', 44, 'head')], float(a), 'paper')
+    if a > 0: T.big(o, [(215, 'نور الهداية', 'AmiriBold', 128, 'lit'), (1380, 'سورة الانشقاق', 'AmiriBold', 92, 'lit'), (1492, 'القارئ سعود الشريم', 'Amiri', 52, 'body'), (1580, 'تفسير ابن كثير', 'Amiri', 44, 'head')], float(a), 'paper')
     a = eio(seg(t, 97.0, 97.9))*(1-eio(seg(t, 103.5, 104.0)))
-    if a > 0: T.big(o, [(430, 'نور الهداية', 'AmiriBold', 128, 'lit'), (560, '@nuuralhidayaa', 'Amiri', 50, 'body'), (1400, 'سورة الانشقاق', 'AmiriBold', 80, 'lit'), (1500, 'القارئ سعود الشريم', 'Amiri', 48, 'body')], float(a), 'paper')
+    if a > 0: T.big(o, [(1375, 'نور الهداية', 'AmiriBold', 124, 'lit'), (1490, '@nuuralhidayaa', 'Amiri', 52, 'body'), (1625, 'سورة الانشقاق', 'AmiriBold', 66, 'head'), (1708, 'القارئ سعود الشريم', 'Amiri', 44, 'body')], float(a), 'paper')
