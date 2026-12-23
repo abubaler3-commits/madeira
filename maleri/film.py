@@ -11,7 +11,7 @@ def noise(h, w, cells, seed, oct=4):
 # One unbroken take: a single camera that always travels forward. ln(zoom) grows without a stop and quickens where one painting opens into the next.
 def dolly(t): return SH.RATE*t + sum(SH.RUSH*float(eio((t-(q['a']-.12))/(q['bl']+.3))) for q in SH.SHOTS if not q.get('join'))
 def cam(q, t): # how far in, and the point flown towards
-    i = q['i0']; r = SH.SHOTS[i]; lz = dolly(t) - dolly(r['a']+r['bl']+.2) + SH.RATE*.3 if i else dolly(t); lz = dolly(t)-dolly(q['a']) if q.get('rel') else lz; lo = -.24 if q['k'] == 'film' else -.62; lz = max(lz, lo*1.0) if lz > lo else lo + (lz-lo)*.2
+    i = q['i0']; r = SH.SHOTS[i]; lz = dolly(t) - dolly(r['a']+r['bl']*.66) if i else dolly(t); lz = dolly(t)-dolly(q['a']) if q.get('rel') else lz; lo = -.24 if q['k'] == 'film' else -.62; lz = max(lz, lo*1.0) if lz > lo else lo + (lz-lo)*.2
     f1 = q.get('fp', (540, 560)); f0 = SH.SHOTS[i-1].get('fp', (540, 560)) if i else f1; m = float(eio((lz+.12)/.3)); return lz, (f0[0]+(f1[0]-f0[0])*m, f0[1]+(f1[1]-f0[1])*m)
 @functools.lru_cache(4)
 def bleed_mask(cx, cy):
@@ -40,7 +40,7 @@ class Parts: # dust, embers, snow, ash, petals, birds...
         m = cv2.resize(m, (W, H)).astype(np.float32)/255; c = np.array(o.get('col', (255, 255, 255))[::-1], np.float32)
         if o.get('add'): return im + ((m*o.get('a', 1) + g)*a)[..., None]*c
         m = (m*o.get('a', 1)*a)[..., None]; return im*(1-m) + c*m
-PW, PH = 1350, 2363
+PW = 1350
 @functools.lru_cache(8)
 def load(i): return cv2.imread(f'{S}/pp/{i}.png'), np.load(f'{S}/pp/{i}.npy')
 @functools.lru_cache(8)
@@ -57,12 +57,12 @@ def flowfield(i, spec):
         V[..., 0] += m*(s['v'][0] + c*gy/q); V[..., 1] += m*(s['v'][1] - c*gx/q)
     return V
 @functools.lru_cache(8)
-def stars(i, y1): im, _ = load(i); L = im.max(2).astype(np.float32); t = np.clip(L - cv2.GaussianBlur(L, (0,0), 5) - 26, 0, 120); t[int(y1*PH):] = 0; return cv2.GaussianBlur(t, (0,0), 1.2)
+def stars(i, y1): im, _ = load(i); L = im.max(2).astype(np.float32); t = np.clip(L - cv2.GaussianBlur(L, (0,0), 5) - 26, 0, 120); t[int(y1*im.shape[0]):] = 0; return cv2.GaussianBlur(t, (0,0), 1.2)
 gx, gy = np.meshgrid((np.arange(W//4)+.5)*4, (np.arange(H//4)+.5)*4); gx = gx.astype(np.float32); gy = gy.astype(np.float32)
 up = lambda m: cv2.resize(m, (W, H), interpolation=cv2.INTER_LINEAR)
 def plate(p, t, a, b):
-    i = p['id']; im, d = load(i); lz, c = cam(p, t); k = 1300/W; ox, oy = p.get('off', (0, 0))
-    def uv(l): g = np.exp(-l); return PW/2 + ox + (c[0] + (gx-c[0])*g - W/2)*k, PH/2 + oy + (c[1] + (gy-c[1])*g - H/2)*k
+    i = p['id']; im, d = load(i); PH = im.shape[0]; lz, c = cam(p, t); k = 1300/W; ox, oy = p.get('off', (0, 0))
+    def uv(l): g = np.exp(-l); return PW/2 + ox + (c[0] + (gx-c[0])*g - W/2)*k, 26 + oy + (c[1] + (gy-c[1])*g)*k
     U, V = uv(lz); sm = lambda A: cv2.remap(A, (U*d.shape[1]/PW).astype(np.float32)-.5, (V*d.shape[0]/PH).astype(np.float32)-.5, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT)
     D = sm(d); U, V = uv(lz*(1 + p.get('par', .55)*(D-.25))); D = D-.45 # what is near comes faster: true depth
     if p.get('sway'): U = U + p['sway']*np.clip(D+.1, 0, 1)*np.sin(t*1.1 + V*.006)

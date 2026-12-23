@@ -15,10 +15,10 @@ J = {
  'v4': (W, NO, 'an ancient desert cemetery with every grave broken open, rows of deep rectangular black empty pits, stone slabs thrown aside, heaps of earth, dust rising from the holes, wide pale sky, high viewpoint', 44),
  'v5':  (W, NO, 'a perfectly flat endless empty plain under an immense pale sky, smooth silent earth to the horizon, a thin line of light on the horizon, minimal', 51),
  'v6a': (G, ONE, 'a poor porter in a beige robe and white turban, bent double under an enormous bundle of firewood on his back, much larger than himself, walking up a steep stony mountain path toward the light, seen from behind, wide shot', 64),
- 'v6b': (G, NO, 'a long straight road with a single trail of footprints leading to a bright horizon, the left half of the land green with flowers, the right half scorched black earth with burnt trees, symmetrical', 62),
+ 'v6b': (G, NO, 'a road that divides in two, the left road leads into a green blooming garden in sunlight, the right road leads into burnt black land with dead trees and dark smoke, footprints in the dust in the foreground', 64),
  'v7':  (G, ONE, 'one man in a plain white robe seen from behind and slightly from the side, raising an open book that shines with golden light in his right hand, green garden at sunrise, wide shot', 71),
  'v9':  (G, BAD+', crowd, face, portrait, deformed', 'one man in a white robe seen from behind walking through an arched garden gate covered in roses toward a stone house with an open door and warm light, a small child running to meet him, fruit trees, stream', 91),
- 'v11': (K, ONE, 'one lone man on his knees seen from behind, bent over with his head in his hands, tiny in an immense dark empty void, black ink clouds', 111),
+ 'v11': (K, ONE+', rope, squatting', 'one lone man fallen to his knees, seen from behind, his back bent and his head buried in his hands, small in an immense dark empty plain, heavy black ink clouds pressing down', 113),
  'v12': (O, 'ship, boat, water, sea, ocean, building, house, tree, ' + NO, 'an immense wall of roaring flames filling the whole picture, blazing red and orange fire, flying sparks, black smoke above, cracked burning black ground below', 125),
  'v13': (O, ONE+', window frame closeup', 'a rich warm room glowing with golden lamps, a low table full of food and fruit, carpets and silk cushions, one man in a fine robe sitting at the table seen from behind at ease, behind the open arch a huge black storm cloud with lightning rolls in over the desert', 133),
  'v14': (K, NO, 'one withered dead plant in cracked dry earth in front of an old leaning gravestone, desolate desert, dark sky, blowing dust', 141),
@@ -29,12 +29,12 @@ J = {
  'v19b': (O, ONE+', hood, bathrobe, belt, hat, old', 'one strong young man in a long plain white thobe and small white cap, seen from behind, walking upright on a long straight road between two rows of green trees, bright summer day', 195),
  'v19c': (O, ONE+', hood, hat, coat, young', 'one very old man in a long grey robe and white turban, bent back, leaning on a wooden staff, seen from behind, walking slowly on a long straight road between two rows of bare trees, snow, grey winter evening', 196),
  'v20': (S, NO, 'a pitch dark empty room, one tall closed door, blinding golden light from outside shining through the gap all around the door and under it, long rays of light on the dark floor, strong contrast', 203),
- 'v21a': (S, NO, 'a closed old leather book on a carved wooden folding stand in a quiet mosque with arches, a beam of light from a high window, dust in the light', 211),
+ 'v21a': (S, 'church, gothic, cross, window tracery, open book, pages, ' + NO, 'a closed green book with a golden arabesque cover lying on a carved wooden folding stand, in the prayer hall of an old mosque, rows of horseshoe arches, hanging lanterns, one beam of golden light falling on the book, dust in the light', 213),
  'v21b': (S, ONE, 'one empty prayer rug on the floor of a quiet mosque lit by a shaft of golden light, one man in a dark robe walking away into the shadow, his back turned', 212),
  'v24': (O, NO, 'an endless black volcanic valley with a river of fire far below, black storm clouds, red glow, ash falling, terrifying', 241),
  'v25a': (P, 'autumn, orange leaves, ' + NO, 'a paradise garden in fresh deep green, crystal clear river flowing beneath trees heavy with ripe red and golden fruit, small waterfalls, white and pink flowers, soft golden morning light, white birds', 253),
- 'v25b': (P, NO, 'an endless avenue of fruit trees along a shining river stretching to infinity, radiant light on the horizon, flowers', 252),
+ 'v25b': (P, 'autumn, orange leaves, yellow leaves, fallen fruit, sun disc, ' + NO, 'an endless avenue of deep green fruit trees with red and golden fruit on both sides of a clear shining river stretching to infinity, fresh green grass, white flowers, radiant soft light on the horizon', 253),
  'outro': (G, NO, 'quiet dawn, a single green tree beside still water, vast pale empty sky, soft gold light, large empty space above', 991),
 }
-def jobs(ids, seed=0, steps=16): return [dict(id=i + ('_%d' % seed if seed else ''), p=J[i][0] + ', ' + J[i][2], n=J[i][1], seed=J[i][3] + seed, steps=steps) for i in ids]
+def jobs(ids, seed=0, steps=16): return [dict(id=i + ('_%d' % seed if seed else ''), p=J[i][0] + ', ' + J[i][2], n=J[i][1], seed=J[i][3] + seed, steps=steps, w=896, h=1152) for i in ids]
 if __name__ == '__main__': json.dump(jobs(sys.argv[3:], int(sys.argv[2])), open(sys.argv[1], 'w'))

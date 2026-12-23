@@ -23,9 +23,12 @@ def unred(im, box, lo=.04, r0=5): # a thin red line on pale ground: found by col
     n, l, st, _ = cv2.connectedComponentsWithStats(cv2.morphologyEx(m, cv2.MORPH_CLOSE, EL(7))); m = np.isin(l, [i for i in range(1, n) if max(st[i,2], st[i,3]) > 12]).astype(np.uint8); return cv2.inpaint(im, cv2.dilate(m, EL(9)), 5, cv2.INPAINT_TELEA) if m.any() else im
 def brown(im, box): # the red ribbon on the book takes the colour of its leather
     h = cv2.cvtColor(im, cv2.COLOR_BGR2HSV).astype(np.float32); z = np.zeros(im.shape[:2], np.float32); z[box[1]:box[3], box[0]:box[2]] = 1; hh = np.where(h[...,0] > 90, h[...,0]-180, h[...,0]); m = np.clip((9-hh)/4, 0, 1)*np.clip((h[...,1]-70)/50, 0, 1)*cv2.GaussianBlur(z, (0,0), 9); m = cv2.GaussianBlur(cv2.dilate(m, EL(5)), (0,0), 1.2); h[...,0] = hh*(1-m)+15*m; h[...,0][h[...,0] < 0] += 180; h[...,1] = h[...,1]*(1-.42*m); return cv2.cvtColor(np.clip(h, 0, 255).astype(np.uint8), cv2.COLOR_HSV2BGR)
-def clean(im, box=None, fix=None):
+def ghost(im, K, n): # a bystander fades into the mist
+    if not K[0][0] <= n/24 <= K[-1][0]: return im
+    x0, x1, y0 = (int(np.interp(n/24, [k[0] for k in K], [k[j] for k in K])) for j in (1, 2, 3)); m = np.zeros(im.shape[:2], np.uint8); m[y0:560, x0:x1] = 1; f = cv2.inpaint(im, m, 9, cv2.INPAINT_TELEA); f = cv2.GaussianBlur(f, (0,0), 7); a = cv2.GaussianBlur(m.astype(np.float32), (0,0), 3.5); a = np.where(np.arange(im.shape[1])[None] < x0+4, np.minimum(a, np.clip((np.arange(im.shape[1])[None]-x0+3)/6, 0, 1)), a)[..., None]; return (im*(1-a) + f*a).astype(np.uint8)
+def clean(im, box=None, fix=None, n=0):
     im = unbox(im)
-    if fix: return globals()[fix[0]](im, fix[1])
+    if fix: return ghost(im, fix[1], n) if fix[0] == 'ghost' else globals()[fix[0]](im, fix[1])
     if box: m = thread_mask(im, box, np.zeros(im.shape[:2], np.uint8)); im = cv2.inpaint(im, m, 5, cv2.INPAINT_TELEA) if m.any() else im
     return im
 def window(im, x, z, W=1080, H=1920, flip=0):
