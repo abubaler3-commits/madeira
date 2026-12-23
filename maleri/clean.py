@@ -18,8 +18,14 @@ def thread_mask(im, box, seen):
     c = cv2.morphologyEx(m, cv2.MORPH_CLOSE, EL(9)); n, l, st, _ = cv2.connectedComponentsWithStats(c)
     keep = [i for i in range(1, n) if max(st[i,2], st[i,3]) > L and st[i,4] < 0.45 * st[i,2] * st[i,3] + 9 * max(st[i,2], st[i,3])]
     return cv2.dilate(np.isin(l, keep).astype(np.uint8), EL(9 if len(box) < 5 else 13))
-def clean(im, box=None):
+def unred(im, box, lo=.04, r0=5): # a thin red line on pale ground: found by colour alone, then painted over
+    f = im.astype(np.float32); r = f[...,2] - np.maximum(f[...,1], f[...,0]); q = r/(f.max(2)+25); th = q - cv2.GaussianBlur(cv2.erode(cv2.GaussianBlur(q, (0,0), .7), EL(17)), (0,0), 6); m = ((th > lo) & (r > r0)).astype(np.uint8); z = np.zeros_like(m); z[box[1]:box[3], box[0]:box[2]] = 1; m &= z
+    n, l, st, _ = cv2.connectedComponentsWithStats(cv2.morphologyEx(m, cv2.MORPH_CLOSE, EL(7))); m = np.isin(l, [i for i in range(1, n) if max(st[i,2], st[i,3]) > 12]).astype(np.uint8); return cv2.inpaint(im, cv2.dilate(m, EL(9)), 5, cv2.INPAINT_TELEA) if m.any() else im
+def brown(im, box): # the red ribbon on the book takes the colour of its leather
+    h = cv2.cvtColor(im, cv2.COLOR_BGR2HSV).astype(np.float32); z = np.zeros(im.shape[:2], np.float32); z[box[1]:box[3], box[0]:box[2]] = 1; hh = np.where(h[...,0] > 90, h[...,0]-180, h[...,0]); m = np.clip((9-hh)/4, 0, 1)*np.clip((h[...,1]-70)/50, 0, 1)*cv2.GaussianBlur(z, (0,0), 9); m = cv2.GaussianBlur(cv2.dilate(m, EL(5)), (0,0), 1.2); h[...,0] = hh*(1-m)+15*m; h[...,0][h[...,0] < 0] += 180; h[...,1] = h[...,1]*(1-.42*m); return cv2.cvtColor(np.clip(h, 0, 255).astype(np.uint8), cv2.COLOR_HSV2BGR)
+def clean(im, box=None, fix=None):
     im = unbox(im)
+    if fix: return globals()[fix[0]](im, fix[1])
     if box: m = thread_mask(im, box, np.zeros(im.shape[:2], np.uint8)); im = cv2.inpaint(im, m, 5, cv2.INPAINT_TELEA) if m.any() else im
     return im
 def window(im, x, z, W=1080, H=1920, flip=0):
