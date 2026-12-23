@@ -10,11 +10,11 @@ BAD = 'text, writing, letters, calligraphy, watermark, signature, frame, border,
 NO = 'people, person, human, figure, silhouette of a man, crowd, face, statue, ' + BAD
 ONE = 'crowd, group, many people, two people, woman, face, portrait, nude, deformed, extra limbs, ' + BAD
 J = {
- 'intro': (W, NO, 'vast quiet desert valley at dawn under an immense empty pale sky, low ink mountains on the horizon, a few dry thorn trees, large empty space above', 11),
+ 'intro': (W, 'tree, plant, bush, cactus, ' + NO, 'a wide silent desert valley at dawn under an immense calm pale sky, soft low ink mountains far away, smooth sand, almost empty', 11),
  'v2':  (W, NO, 'the night sky opened wide, torn clouds drawn aside to the left and right like curtains, calm deep blue space full of stars between them, thin desert horizon far below, stillness', 21),
- 'v4': (W, NO, 'an ancient desert cemetery with every grave broken open, rows of deep rectangular black empty pits, stone slabs thrown aside, heaps of earth, dust rising from the holes, wide pale sky, high viewpoint', 44),
- 'v5':  (W, NO, 'a perfectly flat endless empty plain under an immense pale sky, smooth silent earth to the horizon, a thin line of light on the horizon, minimal', 51),
- 'v6a': (G, ONE, 'a poor porter in a beige robe and white turban, bent double under an enormous bundle of firewood on his back, much larger than himself, walking up a steep stony mountain path toward the light, seen from behind, wide shot', 64),
+ 'v4': (W, 'cactus, tree, boxes, coffin, building, road, car, ' + NO, 'an ancient desert cemetery on a cracked barren plain, many open empty graves, deep dark rectangular pits with heaps of thrown out earth beside them, pale dust rising, grey sky, dark hills on the horizon', 44),
+ 'v5':  (W, 'flowers, trees, animal, water, ' + NO, 'a vast flat plain of pale dry grass, every single stem bowed low to the ground in the same direction, the whole earth bending down, sweeping parallel lines to the horizon, wide calm grey sky with soft light', 51),
+ 'v6a': (G, ONE+', hood, logs, wheat, tractor', 'one lone farmer in a plain long robe and white turban seen from behind, bent over, digging hard dry earth with a long wooden hoe, long straight furrows running away to a glowing horizon, wide desert field, warm low sun haze', 64),
  'v6b': (G, NO, 'a road that divides in two, the left road leads into a green blooming garden in sunlight, the right road leads into burnt black land with dead trees and dark smoke, footprints in the dust in the foreground', 64),
  'v7':  (G, ONE, 'one man in a plain white robe seen from behind and slightly from the side, raising an open book that shines with golden light in his right hand, green garden at sunrise, wide shot', 71),
  'v9':  (G, BAD+', crowd, face, portrait, deformed', 'one man in a white robe seen from behind walking through an arched garden gate covered in roses toward a stone house with an open door and warm light, a small child running to meet him, fruit trees, stream', 91),
