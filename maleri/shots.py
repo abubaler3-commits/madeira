@@ -21,14 +21,13 @@ SHOTS = [
  dict(id='f8', k='film', x0=711, a=31.45, b=35.55, tone='paper', fix=('brown', (380, 380, 720, 516)), fp=(560, 900), K=[(30.9, 30.52, 735, .98, 500), (33.65, 30.02, 712, .88, 500), (35.5, 29.42, 690, .80, 500), (36.4, 29.36, 688, .78, 500)]),
  dict(id='v9', k='plate', off=(50, 470), fp=(620, 820), a=35.50, b=39.30, tone='paper', sway=5, parts=[dict(W_, kind='dot', col=(255, 190, 196), r=4.5, a=.8, v=(-22, 46))]),
  # the book behind the back; the cry; the blaze; the feast that forgot
- dict(id='v10', k='plate', off=(-60, 60), fp=(440, 860), par=.35, a=39.25, b=44.10, tone='ink', flow=[dict(v=(16, -4), curl=26, y=(0, .5))], parts=[dict(W_, col=(60, 56, 54), a=.5, r=3.2, v=(26, 34))]),
+ dict(id='v10', k='plate', off=(-60, 150), fp=(470, 1010), par=.35, a=39.25, b=44.10, tone='ink', flow=[dict(v=(16, -4), curl=26, y=(0, .5))], parts=[dict(W_, col=(60, 56, 54), a=.5, r=3.2, v=(26, 34))]),
  dict(id='v11', k='plate', a=44.05, b=47.05, tone='ink', flow=[dict(v=(8, -10), curl=22, far=.6)], parts=[dict(W_, col=(190, 180, 170), a=.35, v=(6, 30))]),
  dict(id='v12', k='plate', a=47.00, b=49.10, tone='ink', flow=[dict(v=(0, -120), curl=60, hot=1, free=1), dict(v=(12, -30), curl=20)], per=1.5, flicker=.16, parts=[EMB]),
  dict(id='v13', k='plate', a=49.05, b=53.15, tone='ink', flicker=.10),
- # he thought nothing returns; «بلى»: what was dead stands green, and the light finds the one who hid
+ # he thought nothing returns; «بلى»: what was dead stands green
  dict(id='v14', k='plate', off=(-40, 250), fp=(620, 560), a=53.10, b=55.80, tone='ink', flow=[dict(y=(0, .36), v=(14, 5), curl=14)], parts=[dict(W_, col=(214, 190, 160), kind='streak', n=60, v=(240, 20), a=.35)]),
- dict(id='v15', k='plate', off=(-40, 250), fp=(620, 560), join=1, bl=1.6, soft=.3, rim=0, **{'from': (620, 700)}, a=55.72, b=58.70, tone='ink', flow=[dict(y=(0, .36), v=(14, 5), curl=14)], parts=[dict(W_, col=(255, 240, 190), a=.6)]),
- dict(id='f15', k='film', x0=922.1950078727918, a=58.60, b=60.65, tone='ink', thread=(640, 300, 900, 505), K=[(58.0, 51.02, 905, 1.0, 500), (59.2, 51.35, 925, 1.12, 500), (60.6, 51.72, 935, 1.2, 500), (61.3, 51.78, 935, 1.2, 500)]),
+ dict(id='v15', k='plate', off=(-40, 250), fp=(620, 560), join=1, bl=2.7, soft=.35, rim=0, **{'from': (620, 700)}, a=55.72, b=60.65, tone='ink', flow=[dict(y=(0, .36), v=(14, 5), curl=14)], parts=[dict(W_, col=(255, 240, 190), a=.6)]),
  # the oaths: dusk, night and what it gathers, the moon grown full; then stage after stage
  dict(id='v16', k='plate', a=60.58, b=62.92, tone='ink', flow=[dict(y=(0, .5), v=(16, 0), curl=10)]),
  dict(id='v17', k='plate', a=62.86, b=65.08, tone='ink', stars=.5, flicker=.10),
