@@ -24,7 +24,7 @@ SHOTS = [
  dict(id='v10', k='plate', off=(-60, 150), fp=(470, 1010), par=.35, a=39.25, b=44.10, tone='ink', flow=[dict(v=(16, -4), curl=26, y=(0, .5))], parts=[dict(W_, col=(60, 56, 54), a=.5, r=3.2, v=(26, 34))]),
  dict(id='v11', k='plate', a=44.05, b=47.05, tone='ink', flow=[dict(v=(8, -10), curl=22, far=.6)], parts=[dict(W_, col=(190, 180, 170), a=.35, v=(6, 30))]),
  dict(id='v12', k='plate', a=47.00, b=49.10, tone='ink', flow=[dict(v=(0, -120), curl=60, hot=1, free=1), dict(v=(12, -30), curl=20)], per=1.5, flicker=.16, parts=[EMB]),
- dict(id='v13', k='plate', a=49.05, b=53.15, tone='ink', flicker=.10),
+ dict(id='v13', k='plate', off=(0, 0), fp=(620, 760), a=49.05, b=53.15, tone='ink', flicker=.10),
  # he thought nothing returns; «بلى»: what was dead stands green
  dict(id='v14', k='plate', off=(-40, 250), fp=(620, 560), a=53.10, b=55.80, tone='ink', flow=[dict(y=(0, .36), v=(14, 5), curl=14)], parts=[dict(W_, col=(214, 190, 160), kind='streak', n=60, v=(240, 20), a=.35)]),
  dict(id='v15', k='plate', off=(-40, 250), fp=(620, 560), join=1, bl=2.7, soft=.35, rim=0, **{'from': (620, 700)}, a=55.72, b=60.65, tone='ink', flow=[dict(y=(0, .36), v=(14, 5), curl=14)], parts=[dict(W_, col=(255, 240, 190), a=.6)]),
@@ -32,18 +32,18 @@ SHOTS = [
  dict(id='v16', k='plate', a=60.58, b=62.92, tone='ink', flow=[dict(y=(0, .5), v=(16, 0), curl=10)]),
  dict(id='v17', k='plate', a=62.86, b=65.08, tone='ink', stars=.5, flicker=.10),
  dict(id='f18', k='film', x0=664.4591945931675, a=65.02, b=67.35, tone='ink', K=[(64.8, 57.95, 690, 1, 469), (65.6, 58.35, 680, 1, 469), (66.48, 59.85, 650, 1, 469), (67.4, 60.45, 640, 1, 469), (68.0, 60.6, 640, 1, 469)]),
- dict(id='v19a', k='plate', a=67.30, b=68.80, tone='paper'),
- dict(id='v19b', k='plate', join=1, bl=.55, soft=.4, rim=0, a=68.75, b=69.62, tone='paper'),
- dict(id='v19c', k='plate', join=1, bl=.55, soft=.4, rim=0, a=69.50, b=70.80, tone='paper', parts=[dict(W_, n=170, col=(255, 255, 255), a=.9, r=3.6, v=(-30, 120))]),
+ dict(id='v19a', k='plate', off=(80, 230), fp=(560, 900), a=67.30, b=68.80, tone='paper'),
+ dict(id='v19b', k='plate', off=(90, 290), fp=(560, 900), join=1, bl=.55, soft=.4, rim=0, a=68.75, b=69.62, tone='paper'),
+ dict(id='v19c', k='plate', off=(0, 50), fp=(560, 900), join=1, bl=.55, soft=.4, rim=0, a=69.50, b=70.80, tone='paper', parts=[dict(W_, n=170, col=(255, 255, 255), a=.9, r=3.6, v=(-30, 120))]),
  # what keeps them? the light stands at the door; the recitation is heard, the prayer rug stays empty
  dict(id='v20', k='plate', a=70.74, b=73.25, tone='ink', flicker=.06, parts=[dict(W_, col=(255, 214, 140), add=1, glow=.4, a=.6)]),
  dict(id='v21a', k='plate', a=73.20, b=75.72, tone='ink', parts=[dict(W_, col=(255, 224, 160), add=1, glow=.4, a=.6)]),
  dict(id='v21b', k='plate', fp=(500, 420), off=(0, 330), a=75.66, b=78.62, tone='ink', parts=[dict(W_, col=(255, 224, 160), add=1, glow=.3, a=.5)]),
  # he turns it away; what he hides in his chest; what is made ready
  dict(id='f22', k='film', x0=712, a=78.56, b=84.65, tone='ink', fix=('ghost', ((75.8, 798, 868, 285), (76.2, 796, 866, 280), (76.5, 790, 860, 298), (76.8, 799, 860, 315), (77.05, 809, 862, 325), (77.3, 822, 872, 330), (77.7, 850, 890, 340))), grade=dict(sat=.72, con=1.06), K=[(78.0, 75.95, 728, 1.45, 400), (79.5, 76.50, 722, 1.32, 420), (80.63, 77.02, 712, 1.12, 455), (81.7, 77.42, 695, .90, 469), (83.4, 78.62, 730, .82, 469), (84.7, 79.30, 712, .80, 469), (85.4, 79.42, 712, .80, 469)], fp=(560, 1000)),
- dict(id='v24', k='plate', a=84.58, b=88.05, tone='ink', flow=[dict(v=(0, -36), curl=46, hot=1, edge=120), dict(y=(0, .5), v=(18, 0), curl=26)], per=2.2, flicker=.14, parts=[dict(EMB, n=90, v=(20, -110)), dict(W_, n=80, col=(120, 116, 112), a=.6, v=(10, 70))]),
+ dict(id='v24', k='plate', off=(0, 620), fp=(560, 760), a=84.58, b=88.05, tone='ink', flow=[dict(v=(0, -36), curl=46, hot=1, edge=120), dict(y=(0, .5), v=(18, 0), curl=26)], per=2.2, flicker=.14, parts=[dict(EMB, n=90, v=(20, -110)), dict(W_, n=80, col=(120, 116, 112), a=.6, v=(10, 70))]),
  # but for those who believed: rivers and fruit without end
- dict(id='v25a', k='plate', a=87.98, b=92.10, tone='paper', flow=[dict(y=(0, .3), v=(9, 0), curl=6)], sway=5, parts=[dict(W_, col=(255, 236, 170), add=1, glow=.5, a=.7, v=(6, -22))]),
+ dict(id='v25a', k='plate', off=(0, 60), fp=(640, 820), a=87.98, b=92.10, tone='paper', flow=[dict(y=(0, .3), v=(9, 0), curl=6)], sway=5, parts=[dict(W_, col=(255, 236, 170), add=1, glow=.5, a=.7, v=(6, -22))]),
  dict(id='v25b', k='plate', a=92.00, b=96.10, tone='paper', sway=4, parts=[dict(W_, col=(255, 236, 170), add=1, glow=.5, a=.7, v=(6, -22))]),
  dict(id='outro', k='plate', a=96.00, b=104.04, tone='paper', flow=[dict(y=(0, .4), v=(9, 0), curl=8)], parts=[W_]),
 ]
