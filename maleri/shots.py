@@ -12,7 +12,7 @@ SHOTS = [
  # the earth is stretched flat, casts out what it held, and listens
  dict(id='f3', k='film', x0=640, a=12.45, b=13.95, tone='paper', fix=('unred', (565, 345, 690, 505)), K=[(12.2, 7.72, 640, 1, 469), (12.8, 7.95, 640, 1, 469), (13.5, 8.75, 640, 1, 469), (14.0, 9.55, 640, 1, 469), (14.7, 9.72, 640, 1, 469)]),
  dict(id='v4', k='plate', off=(0, 260), fp=(560, 620), a=13.90, b=16.40, tone='paper', flow=[dict(v=(10, -16), curl=16, far=.45)], parts=[dict(W_, n=140, v=(14, -60), r=3)]),
- dict(id='v5', k='plate', a=16.35, b=19.55, tone='paper', flow=[dict(y=(0, .45), v=(10, 0), curl=8)], parts=[W_]),
+ dict(id='v5', k='plate', off=(0, 60), fp=(560, 640), sway=7, a=16.35, b=19.55, tone='paper', flow=[dict(y=(0, .45), v=(10, 0), curl=8)], parts=[W_]),
  # man: toiling with his load, on to what he has done
  dict(id='v6a', k='plate', a=19.50, b=23.45, tone='paper', flow=[dict(y=(0, .3), v=(9, 0), curl=8)], parts=[W_]),
  dict(id='v6b', k='plate', a=23.40, b=27.75, tone='paper', parts=[W_]),
@@ -22,7 +22,7 @@ SHOTS = [
  dict(id='v9', k='plate', off=(50, 470), fp=(620, 820), a=35.50, b=39.30, tone='paper', sway=5, parts=[dict(W_, kind='dot', col=(255, 190, 196), r=4.5, a=.8, v=(-22, 46))]),
  # the book behind the back; the cry; the blaze; the feast that forgot
  dict(id='v10', k='plate', off=(-60, 150), fp=(470, 1010), par=.35, a=39.25, b=44.10, tone='ink', flow=[dict(v=(16, -4), curl=26, y=(0, .5))], parts=[dict(W_, col=(60, 56, 54), a=.5, r=3.2, v=(26, 34))]),
- dict(id='v11', k='plate', a=44.05, b=47.05, tone='ink', flow=[dict(v=(8, -10), curl=22, far=.6)], parts=[dict(W_, col=(190, 180, 170), a=.35, v=(6, 30))]),
+ dict(id='v11', k='plate', off=(0, 330), fp=(560, 860), a=44.05, b=47.05, tone='ink', flow=[dict(v=(8, -10), curl=22, far=.6)], parts=[dict(W_, col=(190, 180, 170), a=.35, v=(6, 30))]),
  dict(id='v12', k='plate', a=47.00, b=49.10, tone='ink', flow=[dict(v=(0, -120), curl=60, hot=1, free=1), dict(v=(12, -30), curl=20)], per=1.5, flicker=.16, parts=[EMB]),
  dict(id='v13', k='plate', off=(0, 0), fp=(620, 760), a=49.05, b=53.15, tone='ink', flicker=.10),
  # he thought nothing returns; «بلى»: what was dead stands green
@@ -34,7 +34,7 @@ SHOTS = [
  dict(id='f18', k='film', x0=664.4591945931675, a=65.02, b=67.35, tone='ink', K=[(64.8, 57.95, 690, 1, 469), (65.6, 58.35, 680, 1, 469), (66.48, 59.85, 650, 1, 469), (67.4, 60.45, 640, 1, 469), (68.0, 60.6, 640, 1, 469)]),
  dict(id='v19a', k='plate', off=(80, 230), fp=(560, 900), a=67.30, b=68.80, tone='paper'),
  dict(id='v19b', k='plate', off=(90, 290), fp=(560, 900), join=1, bl=.55, soft=.4, rim=0, a=68.75, b=69.62, tone='paper'),
- dict(id='v19c', k='plate', off=(0, 50), fp=(560, 900), join=1, bl=.55, soft=.4, rim=0, a=69.50, b=70.80, tone='paper', parts=[dict(W_, n=170, col=(255, 255, 255), a=.9, r=3.6, v=(-30, 120))]),
+ dict(id='v19c', k='plate', off=(0, 50), fp=(250, 760), join=1, bl=.55, soft=.4, rim=0, a=69.50, b=70.80, tone='paper', parts=[dict(W_, n=170, col=(255, 255, 255), a=.9, r=3.6, v=(-30, 120))]),
  # what keeps them? the light stands at the door; the recitation is heard, the prayer rug stays empty
  dict(id='v20', k='plate', a=70.74, b=73.25, tone='ink', flicker=.06, parts=[dict(W_, col=(255, 214, 140), add=1, glow=.4, a=.6)]),
  dict(id='v21a', k='plate', a=73.20, b=75.72, tone='ink', parts=[dict(W_, col=(255, 224, 160), add=1, glow=.4, a=.6)]),
