@@ -1,21 +1,21 @@
 # The journey: one world, one unbroken flight, nobody in the picture. The camera itself is the human being the surah speaks to.
 import json, sys
-LOOK = 'Epic cinematic film still from a high-end commercial, photorealistic, shot on large format camera with a wide anamorphic lens, volumetric light, dramatic contrast, rich amber and deep blue colour grade, fine natural detail, deep focus, vertical composition, simple darker foreground in the lowest third. Completely uninhabited, no people, no figures, no writing.'
+LOOK = 'Epic cinematic film still from a high-end commercial, photorealistic, shot on large format camera with a wide anamorphic lens, volumetric light, dramatic contrast, rich amber and deep blue colour grade, fine natural detail, deep focus, vertical full frame picture filled from edge to edge, the lower part calm and softly lit with visible texture. Completely uninhabited, no people, no figures, no writing.'
 MOVE = 'One unbroken cinematic drone shot, the camera flies forward without stopping. Photorealistic, epic, dramatic light, fluid natural motion, high-end commercial. Nobody is in the scene.'
 KEEP = ' Keep the same place, the same horizon and the same camera direction, photorealistic cinematic film still, no people, no writing.'
 # id, from, to, what the picture shows (None: starts where the one before ended), what happens there
 R = [
- ('intro', 0.00, 6.20, 'a vast silent desert of smooth sand dunes in the blue hour before dawn, a far range of dark mountains on the horizon, immense calm clear sky with a soft glow at the horizon',
+ ('intro', 0.00, 6.20, 'a vast silent desert of smooth sand dunes at first light, softly lit golden sand with clear wind ripples, a far range of dark mountains on the horizon, immense calm clear deep blue sky with a soft warm glow at the horizon',
   'The camera glides low and fast over endless dunes toward dark mountains, wind whips veils of sand off the crests, thin clouds race across the calm sky, the light slowly grows.'),
  ('v1', 6.20, 9.80, None,
   'The whole sky cracks open like a breaking dome. A huge jagged gap tears through the heaven from the top down to the horizon and widens fast, dazzling white light pours out of the gap, clouds are ripped apart to both sides, the light sweeps over the dunes, the camera rises toward the opening.'),
- ('v2', 9.80, 12.60, 'the heaven torn wide open, two gigantic walls of cloud rolled back to the left and to the right like curtains, between them deep space full of brilliant stars and a blue nebula, seen from high above the clouds',
-  'The two halves of the heaven roll away to the left and to the right, gigantic walls of cloud folding back like curtains, thousands of stars appear and stream past the camera as it flies fast through the opening.'),
+ ('v2', 9.80, 12.60, 'the heaven torn wide open: a gigantic ragged opening in a sea of storm clouds, towering cloud walls pushed apart to the left and to the right with glowing edges, through the opening deep space full of brilliant stars and a blue nebula, seen from high in the sky, clouds below, no fabric, no curtains',
+  'The two halves of the heaven roll away to the left and to the right, gigantic walls of cloud folding back, thousands of stars appear and stream past the camera as it flies fast through the opening.'),
  ('v3', 12.60, 13.98, 'high aerial view of a gigantic rugged mountain range in an endless desert, cold early light, long shadows',
   'The mountains sink and crumble into dust, the ground is stretched out flat and smooth in every direction, a wave of dust runs to the horizon, the camera dives down toward the plain.'),
  ('v4', 13.98, 16.45, 'a flat cracked desert plain bursting open, many deep rectangular open pits in long rows, fountains of earth and stones and dust thrown high up out of them, low camera near the ground, dramatic side light',
   'The earth heaves and throws out what is inside it, fountains of soil, stones and dust explode upward out of the rows of open pits one after another, the ground shakes, debris flies past the camera.'),
- ('v5', 16.45, 19.61, 'an empty endless flat plain of sand, the last dust falling back to the ground, long soft ripples in the sand running away toward a bright clearing horizon, stillness after a storm',
+ ('v5', 16.45, 19.61, 'an empty endless flat plain of untouched sand, long perfectly parallel ripples in the sand running straight away toward a bright clearing horizon, thin veils of the last dust falling to the ground, silver morning light after a storm, untouched surface without any tracks',
   'All the dust falls and lies down, a great wave runs through the whole plain and every ripple of sand bows flat in the same direction, the air clears, the camera flies low over the empty earth.'),
  ('v6a', 19.61, 23.70, 'one single line of fresh footprints in the sand leading up a steep long dune toward a bright low sun on the horizon, hard wind, long shadows, seen from close to the ground',
   'The camera follows a lonely line of footprints up a steep dune against hard wind, sand streams across them, the footprints go on and on toward the low sun, the camera climbs faster and reaches the crest.'),
