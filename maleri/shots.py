@@ -1,7 +1,7 @@
 # The cut: which picture stands under which words. a/b = seconds in the sound track. k='film' = the user's painted film, re-timed; k='plate' = new painting.
 import numpy as np, json, os
 _L = json.load(open(os.path.dirname(os.path.dirname(os.path.abspath(__file__))) + '/data/lyrics.json'))['lines']
-INTRO, OUTRO = 3.55, 96.0; RATE, RUSH = .050, .46; YB = 469; FW = 500 # YB: film row that lands where the painting ends; FW: width of the strip kept from the film
+INTRO, OUTRO = 3.55, 96.0; RATE, RUSH = .018, .46; YB = 469; FW = 500 # YB: film row that lands where the painting ends; FW: width of the strip kept from the film
 W_ = dict(kind='dot', n=70, r=2.4, col=(255, 246, 225), a=.55, v=(9, -10), soft=1.1)
 EMB = dict(kind='dot', n=150, r=3.4, col=(255, 150, 60), a=1, v=(16, -190), wig=26, add=1, glow=1.0, flick=1)
 SHOTS = [

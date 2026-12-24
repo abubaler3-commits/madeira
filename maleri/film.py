@@ -2,7 +2,7 @@
 import sys, os, subprocess, functools, numpy as np, cv2
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import text as T, shots as SH
-S = os.environ['MAL_DATA']; W, H, FPS, DUR = 1080, 1920, 30, 104.04
+S = os.environ['MAL_DATA']; W, H, FPS, DUR = 1080, 1920, 24, 104.04
 eio = lambda u: (lambda v: v*v*(3-2*v))(np.clip(u, 0, 1)); seg = lambda t, a, b: np.clip((t-a)/(b-a), 0, 1)
 def noise(h, w, cells, seed, oct=4):
     r = np.random.RandomState(seed); o = np.zeros((h, w), np.float32); a = 1; s = 0
@@ -10,8 +10,11 @@ def noise(h, w, cells, seed, oct=4):
     return o/s
 # One unbroken take: a single camera that always travels forward. ln(zoom) grows without a stop and quickens where one painting opens into the next.
 def dolly(t): return SH.RATE*t + sum(SH.RUSH*float(eio((t-(q['a']-.12))/(q['bl']+.3))) for q in SH.SHOTS if not q.get('join'))
+@functools.lru_cache(64)
+def clip_n(i): d = f'{S}/klip/{i}'; return len(os.listdir(d)) if os.path.isdir(d) else 0
+def moving(q): return q['k'] == 'plate' and clip_n(q.get('klip', q['id'])) > 0
 def cam(q, t): # how far in, and the point flown towards
-    i = q['i0']; r = SH.SHOTS[i]; lz = dolly(t) - dolly(r['a']+r['bl']*.66) if i else dolly(t); lz = dolly(t)-dolly(q['a']) if q.get('rel') else lz; lo = -.24 if q['k'] == 'film' else -.62; lz = max(lz, lo*1.0) if lz > lo else lo + (lz-lo)*.2
+    i = q['i0']; r = SH.SHOTS[i]; lz = dolly(t) - dolly(r['a']+r['bl']*.66) if i else dolly(t); lz = dolly(t)-dolly(q['a']) if q.get('rel') else lz; lo = -.24 if q['k'] == 'film' or moving(q) else -.62; lz = max(lz, lo*1.0) if lz > lo else lo + (lz-lo)*.2
     f1 = q.get('fp', (540, 560)); f0 = SH.SHOTS[i-1].get('fp', (540, 560)) if i else f1; m = float(eio((lz+.12)/.3)); return lz, (f0[0]+(f1[0]-f0[0])*m, f0[1]+(f1[1]-f0[1])*m)
 @functools.lru_cache(4)
 def bleed_mask(cx, cy):
@@ -86,6 +89,17 @@ def film(p, t, a, b): # painted film: any speed, forwards or backwards, with the
     F, G = fflow(p['id'], n); m = lambda Q: cv2.remap(Q, (U/4).astype(np.float32), (V/4).astype(np.float32), cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)*4
     F, G = m(F), m(G); r = lambda I, Q, w: cv2.remap(I, up((U+Q[..., 0]*w).astype(np.float32)), up((V+Q[..., 1]*w).astype(np.float32)), cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE).astype(np.float32)
     A2 = r(A, F, -u) ; B2 = r(fsrc(p['id'], n+1), G, -(1-u)); w = u*u*(3-2*u); return A2*(1-w) + B2*w
+def clip(p, t, a, b): # a painting that has been set in motion: frames made at 24 per second
+    i = p.get('klip', p['id']); n = clip_n(i); f = np.clip((t-a)*24*p.get('fart', min(1, (n-1.01)/((p['end']-a)*24))) + p.get('fra', 0), 0, n-1.001); k = int(f+.02); u = max(0, f-k); A = fsrc2(i, k); h, w = A.shape[:2]; z = w/704/1.58; lz, c = cam(p, t); g = np.exp(-lz); dx, dy = p.get('dx', 0), p.get('dy', 0)
+    U = w/2 + (c[0]+(gx-c[0])*g-W/2+dx)*z; V = (c[1]+(gy-c[1])*g+dy)*z; mp = lambda I, U, V: cv2.remap(I, up(U.astype(np.float32))-.5, up(V.astype(np.float32))-.5, cv2.INTER_CUBIC, borderMode=cv2.BORDER_REFLECT).astype(np.float32)
+    if u < .03: return mp(A, U, V)
+    F, G = fflow2(i, k); q = w/F.shape[1]; m = lambda Q: cv2.remap(Q, (U/q).astype(np.float32), (V/q).astype(np.float32), cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)*q
+    F, G = m(F), m(G); w1 = u*u*(3-2*u); return mp(A, U-F[..., 0]*u, V-F[..., 1]*u)*(1-w1) + mp(fsrc2(i, k+1), U-G[..., 0]*(1-u), V-G[..., 1]*(1-u))*w1
+@functools.lru_cache(12)
+def fsrc2(i, k): return cv2.imread(f'{S}/klip/{i}/{k:04d}.jpg')
+@functools.lru_cache(4)
+def fflow2(i, k):
+    a, b = (cv2.cvtColor(cv2.resize(fsrc2(i, j), (352, 416), interpolation=cv2.INTER_AREA), cv2.COLOR_BGR2GRAY) for j in (k, k+1)); q = cv2.DISOpticalFlow_create(cv2.DISOPTICAL_FLOW_PRESET_MEDIUM); return q.calc(a, b, None), q.calc(b, a, None)
 def grade(o, g):
     if 'sat' in g: m = o @ np.array([.114, .587, .299], np.float32); o = m[..., None]*(1-g['sat']) + o*g['sat']
     if 'mul' in g: o = o*np.array(g['mul'][::-1], np.float32)
@@ -93,7 +107,7 @@ def grade(o, g):
     return o
 _P = {}
 def layer(q, t):
-    a, b = q['a'], q['b']; o = plate(q, t, a, b) if q['k'] == 'plate' else film(q, t, a, b)
+    a, b = q['a'], q['b']; o = clip(q, t, a, b) if moving(q) else plate(q, t, a, b) if q['k'] == 'plate' else film(q, t, a, b)
     if 'grade' in q: o = grade(o, q['grade'])
     for j, s in enumerate(q.get('parts', ())):
         s = dict(s); key = (q['id'], q['a'], j); _P.setdefault(key, Parts(s.pop('kind'), s.pop('n'), 3+j*7, **s)); o = _P[key].draw(o, t, eio(seg(t, a+s.get('on', -9), a+s.get('on', -9)+.8)))
