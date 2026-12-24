@@ -8,7 +8,7 @@ R = [
  ('intro', 0.00, 6.20, 'a vast silent desert of smooth sand dunes at first light, softly lit golden sand with clear wind ripples, a far range of dark mountains on the horizon, immense calm clear deep blue sky with a soft warm glow at the horizon',
   'The camera glides low and fast over endless dunes toward dark mountains, wind whips veils of sand off the crests, thin clouds race across the calm sky, the light slowly grows.'),
  ('v1', 6.20, 9.80, None,
-  'The whole sky cracks open like a breaking dome. A huge jagged gap tears through the heaven from the top down to the horizon and widens fast, dazzling white light pours out of the gap, clouds are ripped apart to both sides, the light sweeps over the dunes, the camera rises toward the opening.'),
+  'The whole sky cracks open like a breaking dome. A huge jagged gap tears through the heaven from the top down to the horizon and widens fast, glowing cracks shoot out to both sides, behind the broken sky golden clouds and a deep field of stars and a blue galaxy appear, golden light pours down over the dunes, the camera rises toward the opening.'),
  ('v2', 9.80, 12.60, 'the heaven torn wide open: a gigantic ragged opening in a sea of storm clouds, towering cloud walls pushed apart to the left and to the right with glowing edges, through the opening deep space full of brilliant stars and a blue nebula, seen from high in the sky, clouds below, no fabric, no curtains',
   'The two halves of the heaven roll away to the left and to the right, gigantic walls of cloud folding back, thousands of stars appear and stream past the camera as it flies fast through the opening.'),
  ('v3', 12.60, 13.98, 'high aerial view of a gigantic rugged mountain range in an endless desert, cold early light, long shadows',
