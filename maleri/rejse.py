@@ -42,7 +42,7 @@ R = [
  ('v16', 60.69, 62.99, 'deep red afterglow after sunset over a desert oasis, the whole sky crimson fading to violet, dark silhouettes of palm trees, still water reflecting the red sky, the sun is gone',
   'The red afterglow burns across the whole sky and slowly deepens into violet, streaks of cloud drift fast, palm leaves sway, the red light ripples in the water, the camera flies low over it.'),
  ('v17', 62.99, 65.16, None,
-  'Night falls fast over the oasis like a time lapse, the sky turns deep blue, stars come out by the thousand, flocks of birds stream in and settle in the palms, camels walk home and lie down beside the water, a thin crescent moon rises.'),
+  'Night falls fast over the oasis like a time lapse, the sky turns deep blue, stars come out by the thousand, flocks of birds stream home and settle in the palms, the water turns dark and still, a thin crescent moon rises.'),
  ('v18', 65.16, 67.40, None,
   'The thin crescent moon grows and fills with light until it is a perfectly round gigantic full moon, its silver light floods over the water and the palms, thin clouds glide across it, the camera rises toward it.'),
  ('v19', 67.40, 70.83, 'one single tree in full white and pink blossom on a green hill in bright spring light, petals in the air, wide sky',
@@ -74,8 +74,8 @@ MAAL = {
  'v15': ('v14', 'After rain the same tree is now completely covered in fresh bright green leaves, the cracked ground is covered with fresh green grass and small flowers, puddles of water glitter, golden sun rays break through the clouds.'),
  'v17': ('v16', 'It is now deep blue night. Thousands of stars fill the sky, a thin crescent moon stands in the middle of the sky, birds sit in the palm trees, a few camels lie resting beside the dark water.'),
  'v18': ('v17', 'The thin crescent is now one gigantic perfectly round brilliant full moon in the middle of the starry sky, silver light on the water, the palms and the resting camels.'),
- 'v19': ('v19', 'It is now deep winter and the same tree has grown very old: a thick crooked trunk, completely bare branches, snow on the branches and on the whole hill, falling snow, pale grey light.'),
- 'v22': ('v22', 'All the iron shutters are now completely closed and bolted. The room is almost black, only hair thin lines of light around the edges of the shutters, dust in the air.'),
+ 'v19': ('v19', 'Remove all blossom, all flowers and all leaves from the tree: only the bare dark naked branches of an old winter tree remain, a thin line of snow lies on the branches, deep snow covers the hill, snow is falling from a pale grey sky.'),
+ 'v22': ('v22', 'Both windows are now shut with solid black riveted iron plates that cover them completely, no daylight comes in, only hair thin glowing lines around the edges of the iron plates, the stone room lies in deep darkness.'),
 }
 # where the camera flies through into the next place: point on the screen, colour of the light at the edge (blue, green, red), None: it simply goes on
 W, D = (190, 225, 255), (0, 0, 0)
