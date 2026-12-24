@@ -1,0 +1,72 @@
+# The finished film, full screen: the stretches of the journey laid end to end, the verse and Ibn Kathir over a soft dark ground.  tur.py still OUT.jpg t... | part OUT.mp4 from to
+import sys, os, subprocess, functools, json, numpy as np, cv2
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import text as T, rejse as RJ
+S = os.environ['MAL_DATA']; W, H, FPS, DUR = 1080, 1920, 24, 104.04; T.VY, T.TY = 1300, 1412
+eio = lambda u: (lambda v: v*v*(3-2*v))(np.clip(u, 0, 1)); seg = lambda t, a, b: np.clip((t-a)/(b-a), 0, 1)
+G = [(r[0], round(r[1]*6)/6, round(r[2]*6)/6) for r in RJ.R] # joints lie on whole groups of four frames, so every frame is shown as it was made
+@functools.lru_cache(64)
+def count(i): d = f'{S}/tur/{i}'; return len(os.listdir(d)) if os.path.isdir(d) else 0
+@functools.lru_cache(16)
+def src(i, k): return cv2.imread(f'{S}/tur/{i}/{k:04d}.jpg')
+@functools.lru_cache(4)
+def flow(i, k):
+    a, b = (cv2.cvtColor(cv2.resize(src(i, j), (288, 512), interpolation=cv2.INTER_AREA), cv2.COLOR_BGR2GRAY) for j in (k, k+1)); q = cv2.DISOpticalFlow_create(cv2.DISOPTICAL_FLOW_PRESET_MEDIUM); return q.calc(a, b, None), q.calc(b, a, None)
+X, Y = np.meshgrid(np.arange(W, dtype=np.float32), np.arange(H, dtype=np.float32))
+def frame(i, f):
+    n = count(i); f = float(np.clip(f, 0, n-1)); k = int(f+1e-3); u = f-k
+    if u < .02 or k+1 >= n: return src(i, k).astype(np.float32)
+    F, B = (cv2.resize(q, (W, H), interpolation=cv2.INTER_LINEAR)*(W/288) for q in flow(i, k)); g = lambda I, Q, w: cv2.remap(I, X+Q[..., 0]*w, Y+Q[..., 1]*w, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE).astype(np.float32)
+    w = u*u*(3-2*u); return g(src(i, k), F, -u)*(1-w) + g(src(i, k+1), B, -(1-u))*w
+LAP = 1/4 # seconds that two stretches share, before and after the joint, when the camera flies through an opening
+def ends(j): i, a, b = G[j]; return a - (LAP if j and RJ.PORT.get(G[j-1][0]) else 0), b + (LAP if RJ.PORT.get(i) else 0)
+def at(j, t): a, b = ends(j); i = G[j][0]; return frame(i, (t-a)/(b-a)*(count(i)-1))
+def zoom(o, x, y, z): return o if abs(z-1) < 1e-3 else cv2.warpAffine(o, np.float32([[z, 0, x*(1-z)], [0, z, y*(1-z)]]), (W, H), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT)
+def nz(seed, c): r = np.random.RandomState(seed); return sum(cv2.resize(r.rand(int(c*2**k*1.78)+3, c*2**k+3).astype(np.float32), (W//4, H//4), interpolation=cv2.INTER_CUBIC)*.5**k for k in range(4))/1.875-.5
+NZ = nz(8, 4)
+def portal(A, Bm, u, p): # fly into a point of one place and come out in the next: both keep moving forward, so the flight never stops
+    x, y = p['x']*W, p['y']*H; e = float(eio(u)); A = zoom(A, x, y, np.exp(p.get('ind', 1.5)*u**1.7)); C = zoom(Bm, x, y, np.exp(-p.get('ud', .9)*(1-u)**1.6))
+    if p.get('fra') == 'venstre': d = X[::4, ::4]/W + NZ*.55; v = -.35+1.75*e # the dark comes from behind, from the left
+    else: d = np.hypot((X[::4, ::4]-x)/W, (Y[::4, ::4]-y)/H*1.35)*(1+NZ*.9); v = -.10+1.75*u**1.5
+    s = p.get('s', .16); m = np.clip((v-d)/s+.5, 0, 1); m = m*m*(3-2*m); r = np.exp(-((v-d)/(s*.9))**2)*np.sin(np.pi*min(1, u*1.05)); m, r = (cv2.resize(q, (W, H), interpolation=cv2.INTER_LINEAR)[..., None] for q in (m, r)); o = A*(1-m) + C*m; g = p.get('glød', 60)
+    return o + r*np.array(p.get('farve', (120, 190, 255)), np.float32)/255*g if g > 0 else o*(1+r*g/100)
+def picture(t):
+    j = next((k for k, g in enumerate(G) if t < g[2]-1e-6), len(G)-1); i, a, b = G[j]
+    if j and RJ.PORT.get(G[j-1][0]) and t < a+LAP: return portal(at(j-1, t), at(j, t), (t-a+LAP)/(2*LAP), RJ.PORT[G[j-1][0]])
+    if RJ.PORT.get(i) and t > b-LAP and j+1 < len(G): return portal(at(j, t), at(j+1, t), (t-b+LAP)/(2*LAP), RJ.PORT[i])
+    return at(j, t)
+_y = np.linspace(0, 1, H, dtype=np.float32)[:, None]; _x = np.linspace(-1, 1, W, dtype=np.float32)[None]
+SCRIM = (np.clip((_y-.555)/.17, 0, 1)**1.5*(3-2*np.clip((_y-.555)/.17, 0, 1))/1.0); SCRIM = np.clip(SCRIM, 0, 1)
+VIG = 1-.20*np.clip(_x*_x*.7 + (np.clip(.2-_y, 0, 1)/.2)**2*.6, 0, 1)
+r = np.random.RandomState(4); GR = [cv2.GaussianBlur(r.randn(H//2, W//2).astype(np.float32), (0,0), .7) for _ in range(6)]
+def verse_at(t):
+    L = T.LINES
+    for i, l in enumerate(L):
+        a = l['start']-.22 if i else 3.55; b = (L[i+1]['start']-.30) if i+1 < len(L) else 95.75
+        if a <= t < b: return i, float(min(1, (t-a)/.22, (b-t)/.16))
+    return None, 0
+def compose(t):
+    o = picture(t); lo = cv2.resize(cv2.GaussianBlur(cv2.resize(o, (54, 96), interpolation=cv2.INTER_AREA), (0,0), 2.4), (W, H), interpolation=cv2.INTER_CUBIC)
+    o = o*VIG[..., None]; o += np.clip(lo-120, 0, 255)*.10 # light spills a little, as in a lens
+    txt = float(eio(seg(t, 3.4, 3.8))*(1-eio(seg(t, 95.6, 96.2)))); s = (SCRIM*(.86*txt + .35*(1-txt)))[..., None]; o = o*(1-s) + (lo*.16 + np.array([16, 12, 10], np.float32))*s
+    g = GR[int(t*24) % 6]; o += cv2.resize(g, (W, H))[..., None]*3.0
+    n, a = verse_at(t)
+    if n is not None and a > 0:
+        q = T.verse(o, n, t, a, 'ink')
+        if n: T.tafsir(o, n, a, 'ink', q)
+    if txt > 0: T.foot(o, txt, 'ink')
+    a = float(eio(seg(t, .15, .8))*(1-eio(seg(t, 3.1, 3.5))))
+    if a > 0: o *= 1-.25*a; T.big(o, [(700, 'نور الهداية', 'AmiriBold', 132, 'lit'), (930, 'سورة الانشقاق', 'AmiriBold', 96, 'now'), (1060, 'القارئ سعود الشريم', 'Amiri', 54, 'body'), (1150, 'تفسير ابن كثير', 'Amiri', 46, 'head')], a, 'ink')
+    a = float(eio(seg(t, 96.6, 97.6))*(1-eio(seg(t, 103.5, 104.0))))
+    if a > 0: o *= 1-.18*a; T.big(o, [(1290, 'نور الهداية', 'AmiriBold', 128, 'lit'), (1420, '@nuuralhidayaa', 'Amiri', 54, 'body'), (1550, 'سورة الانشقاق', 'AmiriBold', 66, 'now'), (1636, 'القارئ سعود الشريم', 'Amiri', 44, 'body')], a, 'ink')
+    o *= float(eio(seg(t, -.1, .35))*(1-.96*eio(seg(t, 103.55, 104.0)))); return np.clip(o, 0, 255).astype(np.uint8)
+if __name__ == '__main__':
+    cv2.setNumThreads(1)
+    if sys.argv[1] == 'still':
+        ts = [float(x) for x in sys.argv[3:]]
+        if len(ts) == 1: cv2.imwrite(sys.argv[2], compose(ts[0]), [1, 92])
+        else: R = [cv2.resize(compose(t), (324, 576), interpolation=cv2.INTER_AREA) for t in ts]; n = min(8, len(R)); R += [R[0]*0]*(-len(R) % n); cv2.imwrite(sys.argv[2], np.vstack([np.hstack(R[i:i+n]) for i in range(0, len(R), n)]), [1, 88])
+    else:
+        a, b = (int(round(float(x)*FPS)) for x in sys.argv[3:5]); p = subprocess.Popen(['ffmpeg', '-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'bgr24', '-s', f'{W}x{H}', '-r', str(FPS), '-i', '-', '-c:v', 'libx264', '-preset', 'medium', '-crf', '16', '-pix_fmt', 'yuv420p', '-threads', '1', sys.argv[2]], stdin=subprocess.PIPE)
+        for f in range(a, b): p.stdin.write(compose(f/FPS).tobytes())
+        p.stdin.close(); p.wait()
