@@ -29,8 +29,8 @@ def tafsir_text(vn):
     s = flat(SRC[str(vn)])
     if vn in CUT:
         for p in CUT[vn].split('…'): assert p.strip() in s, (vn, p)
-        return CUT[vn]
-    return s
+        s = CUT[vn]
+    return s + ' …' if s.endswith('،') else s # the source goes on: say so
 AR = lambda n: ''.join('٠١٢٣٤٥٦٧٨٩'[int(c)] for c in str(n))
 kw = dict(direction='rtl', language='ar')
 def wl(f, s): return f.getlength(s, **kw)
