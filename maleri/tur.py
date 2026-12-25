@@ -22,10 +22,15 @@ LAP = 1/4 # seconds that two stretches share, before and after the joint, when t
 def ends(j): i, a, b = G[j]; return a - (LAP if j and RJ.PORT.get(G[j-1][0]) else 0), b + (LAP if RJ.PORT.get(i) else 0)
 def at(j, t): a, b = ends(j); i = G[j][0]; return frame(i, (t-a)/(b-a)*(count(i)-1))
 def zoom(o, x, y, z): return o if abs(z-1) < 1e-3 else cv2.warpAffine(o, np.float32([[z, 0, x*(1-z)], [0, z, y*(1-z)]]), (W, H), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT)
+def rush(o, x, y, l, v): # the same zoom with the blur of its own speed: this also softens what lies outside the picture while it is still small
+    if v < .012: return zoom(o, x, y, np.exp(l))
+    n = int(np.clip(np.ceil(np.log2(v*700)), 2, 6)); o = (zoom(o, x, y, np.exp(l-v/4)) + zoom(o, x, y, np.exp(l+v/4)))/2 # each round doubles the number of copies: 2^n of them, too close to tell apart
+    for k in range(1, n): d = v/4/2**k; o = (zoom(o, x, y, np.exp(-d)) + zoom(o, x, y, np.exp(d)))/2
+    return o
 def nz(seed, c): r = np.random.RandomState(seed); return sum(cv2.resize(r.rand(int(c*2**k*1.78)+3, c*2**k+3).astype(np.float32), (W//4, H//4), interpolation=cv2.INTER_CUBIC)*.5**k for k in range(4))/1.875-.5
 NZ = nz(8, 4)
 def portal(A, Bm, u, p): # fly into a point of one place and come out in the next: both keep moving forward, so the flight never stops
-    x, y = p['x']*W, p['y']*H; e = float(eio(u)); A = zoom(A, x, y, np.exp(p.get('ind', 1.5)*u**1.7)); C = zoom(Bm, x, y, np.exp(-p.get('ud', .9)*(1-u)**1.6))
+    x, y = p['x']*W, p['y']*H; e = float(eio(u)); i, w = p.get('ind', 1.5), p.get('ud', .9)*.62; A = rush(A, x, y, i*u**1.7, i*1.7*u**.7*.055); C = rush(Bm, x, y, -w*(1-u)**1.6, w*1.6*(1-u)**.6*.15)
     if p.get('fra') == 'venstre': d = X[::4, ::4]/W + NZ*.55; v = -.35+1.75*e # the dark comes from behind, from the left
     else: d = np.hypot((X[::4, ::4]-x)/W, (Y[::4, ::4]-y)/H*1.35)*(1+NZ*.42); v = -.16+1.85*u**1.5
     s = p.get('s', .16)*1.75; m = np.clip((v-d)/s+.5, 0, 1); m = m*m*(3-2*m); r = np.exp(-((v-d)/(s*.55))**2)*np.sin(np.pi*min(1, u*1.05)); m, r = (cv2.resize(q, (W, H), interpolation=cv2.INTER_LINEAR)[..., None] for q in (m, r)); o = A*(1-m) + C*m; g = p.get('glød', 60)
