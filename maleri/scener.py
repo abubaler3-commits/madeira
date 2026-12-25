@@ -240,7 +240,7 @@ def lava(): a = img('v24'); m = ((a[..., 2] > 105) & (Y > 440)).astype(f32); m =
 @scene('v24')
 def _(u, k, n):
     a, N = img('v24'), near('v24'); m, vx, vy = lava(); o = adv(a, vx, vy, k, 20, np.clip(m*1.4, 0, 1)); o = o*(1+.7*(ns(X*1.8-vx*k*.8, Y*1.8-vy*k*1.2)-.45)*m)[..., None]; q = R(29); L = [(299+q.randn()*9, 224, -30+j*1.5, q.randn()*2.4, -6-3*q.rand(), 10, 3.2, 34, (25, 95, 255) if j % 3 else (26, 24, 48), .8) for j in range(80)]; o = smoke(o, L, k); c = ns(X*.5-k*4, Y*1.4-k)*np.clip((330-Y)/200, 0, 1); o = o*(1+.9*(c-.42))[..., None]; pu = .5+.5*np.sin(k*.45); o = shine(o, 299, 225, 120, (15, 60, 220), .35+.25*pu)
-    return o, N, (-.10*np.sin(u*2), .12*np.sin(u*2.4), 1.9*u), -.05*np.sin(u*3), 0, .07*np.sin(u*3), lambda o: motes(o, k, n, lambda q: 1.9*q/n, 170, (35, 120, 255), 1.2, seed=30, wind=(.01, -.035, 0))
+    return o, N, (-.10*np.sin(u*2), .12*np.sin(u*2.4), 1.9*u), -.05*np.sin(u*3), 0, .07*np.sin(u*3), lambda o: fade(o, motes(o, k, n, lambda q: 1.9*q/n, 60, (35, 120, 255), .9, seed=30, wind=(.01, -.035, 0)), np.clip((Y-360)/80, 0, 1))
 def falls(o, k, L):
     for x0, x1, y0, y1 in L: o = adv(o, 0*X, 9+0*X, k, 14, box(x0, x1, y0, y1, 5))
     return o
