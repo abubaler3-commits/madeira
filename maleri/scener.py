@@ -2,7 +2,6 @@
 # The generator (kaede.py) afterwards paints this rough flight alive.
 import sys, os, functools, numpy as np, cv2
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import flugt3d as F, rejse as RJ
-from revne import revne
 O, PIC, DEP = sys.argv[1:4]; W, H = 576, 1024; f32 = np.float32; Y, X = np.mgrid[:H, :W].astype(f32)
 ease = lambda u: (lambda v: v*v*(3-2*v))(np.clip(u, 0, 1)); seg = lambda u, a, b: np.clip((u-a)/(b-a), 0, 1); G = lambda a, s: cv2.GaussianBlur(a.astype(f32), (0, 0), s)
 @functools.lru_cache(None)
@@ -68,10 +67,23 @@ def dunes(): return G(raw('intro'), 7)
 def _(u, k, n):
     a, N = img('intro'), dunes(); g = np.clip(raw('intro')*4, 0, 1); v = ns(X*1.2-k*14+Y*.4, Y*5)**3*g; a = a + v[..., None]*f32([70, 120, 165])*.9; c = ns(X*.5-k*2.2, Y*1.6+300)**2*np.clip((560-Y)/200, 0, 1)*np.clip(Y/200, 0, 1); a = a + c[..., None]*f32([95, 80, 74])*.55*ease(u*2)
     return a, N, P_IN(u), 0, 0, 0, lambda o: fade(o, motes(o, k, n, lambda q: 1.7*q/n, 70, (60, 105, 150), 1.1, wind=(-.03, 0, 0)), LOW)
+CX, SV, SH, DY = 300, 1.32, 1.18, 262 # how the cloud gate of verse 2 is laid over the desert
+@functools.lru_cache(None)
+def gate(): # the hole between the clouds: where its edges run, row by row
+    hole = wall()[0].astype(f32); y = np.clip(np.arange(H)/SV+DY, 0, H-1).astype(int); q = hole[y]; l = np.array([(r[:292] > .5).sum() for r in q], f32)*SH; r = np.array([(r[292:] > .5).sum() for r in q], f32)*SH; f = lambda v: cv2.GaussianBlur(v[:, None], (0, 0), 16)[:, 0]
+    return hole, f(l)[:, None], f(r)[:, None]
+def rift(f, u, k): # the sky is torn open from the top down to the land; clouds roll out from the tear, and behind it lies the depth that verse 2 flies into
+    hole, l, r = gate(); g = max(.012, float(ease(seg(u, .06, .92))**1.15)*.92); sh = CX+14*np.sin(Y/90)+7*np.sin(Y/31+1)*(1-g); d = X-sh; e = np.where(d < 0, l, r); s = np.where(abs(d) < e*g, d/g, d+np.sign(d)*e*(1-g)); run = np.clip((seg(u, 0, .16)*760-Y)/60, 0, 1) # the crack runs downwards first
+    sx, sy = (292+s/SH).astype(f32), (Y/SV+DY).astype(f32); c = adv(cv2.remap(img('v2'), sx, sy, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT), np.sign(d)*1.5, -.5+0*X, k, 30); h = G(cv2.remap(hole, sx, sy, cv2.INTER_LINEAR), 1.1)*run*np.clip((596-Y)/10, 0, 1)
+    z = .92+.35*u; st = cv2.warpAffine(stars(), f32([[z/2, 0, 300-292*z], [0, z/2, 235-400*z]]), (W, H), flags=cv2.INTER_AREA, borderMode=cv2.BORDER_REFLECT); out = np.maximum(abs(d)-e*g, 0); far = (30+330*g)*(.55+.9*ns(X*.9+40, Y*.9-k)); cl = np.clip(1.25-out/far, 0, 1)*np.clip((585-Y)/120, 0, 1)*min(1, g*9)*run; cl = cl*cl*(3-2*cl)
+    o = fade(f*(1-.22*g*np.clip((590-Y)/60, 0, 1))[..., None], c, cl); o = fade(o, st*1.15, h); rim = np.clip(G(h, 3.5)-h, 0, 1)*run*np.clip((600-Y)/10, 0, 1); o += rim[..., None]*f32([150, 215, 255])*(1.5-.9*g); cr = np.exp(-(d/(2.2+5*g))**2)*run*(1-ease(g*5))*np.clip((598-Y)/8, 0, 1); o += cr[..., None]*f32([225, 240, 255])*1.6
+    L = G(rim+cr*1.4+h*.22, 8)*.5+G(rim+cr*1.4+h*.22, 34)*.8+G(rim+cr+h*.22, 110)*1.1; o += (L*(1-.88*h))[..., None]*f32([95, 160, 215])*.75; q = (rim*.8+cr+h*.35)*(.4+.9*ns(X*4, Y*.3+k)); ry = np.zeros((H, W), f32)
+    for j in range(28): t = 1+j*.045; ry += cv2.warpAffine(q.astype(f32), f32([[t, 0, CX*(1-t)], [0, t, 0]]), (W, H))*(.92**j)
+    ry = G(ry, 2.5)*np.clip((Y-60)/260, 0, 1); o += (ry/14)[..., None]*f32([110, 175, 225])*.55; gr = (Y > 592)*np.exp(-((X-CX)/(120+360*g+.8*np.clip(Y-592, 0, 999)))**2)*np.exp(-np.clip(Y-600, 0, 999)/300); return np.clip(o*(1+gr[..., None]*f32([.80, .88, .92])*(.15+.45*g)*float(seg(u, .08, .3))), 0, 262)
 @scene('v1')
 def _(u, k, n):
-    g = ease(u*1.25)**.8; a = revne(img('intro')/255, img('v2')/255, max(.02, g), 1+.35*u) if u > .02 else img('intro'); p = P_IN(1); q = min(1, u/.18)*(1-seg(u, .18, .6)); L = [(300+R(j).randn()*60, 598, 8+j*4, R(j+50).randn()*1.5, -.8, 26, 7, 60, (110, 150, 190), .5) for j in range(9)]
-    return smoke(a.copy(), L, k), dunes(), (p[0]+.012*q*np.sin(k*2.1), p[1]+.18*u+.012*q*np.cos(k*2.7), p[2]+.6*u), 0, .16*ease(u), 0, lambda o: fade(o, motes(o, k, n, lambda q: 1.0*q/n, 60, (90, 150, 210), 1.3, seed=4), LOW)
+    a = rift(img('intro'), u, k); p = P_IN(1); q = min(1, u/.18)*(1-seg(u, .18, .6)); L = [(CX+R(j).randn()*60, 600, .15*n+j*3, R(j+50).randn()*1.8, -.8, 26, 7, 60, (110, 150, 190), .5) for j in range(12)]
+    return smoke(a.copy(), L, k), dunes(), (p[0]+.012*q*np.sin(k*2.1), p[1]+.18*u+.012*q*np.cos(k*2.7), p[2]+.6*u), 0, 0, 0, lambda o: fade(o, motes(o, k, n, lambda q: 1.0*q/n, 60, (90, 150, 210), 1.3, seed=4), LOW)
 @functools.lru_cache(None)
 def stars(): # only the depth of space, without clouds, twice as large as in the picture
     a = img('v2'); c = cv2.resize(a, (W*2, H*2), interpolation=cv2.INTER_CUBIC); m = cv2.resize(cv2.erode(wall()[0].astype(np.uint8), np.ones((9, 9), np.uint8)), (W*2, H*2)).astype(f32); q = R(2); o = np.ones_like(c)*f32([34, 19, 13])*(.35+1.1*cv2.resize(NO, (W*2, H*2))**1.5)[..., None]
