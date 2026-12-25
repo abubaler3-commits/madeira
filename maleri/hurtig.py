@@ -17,10 +17,7 @@ def attn(A, x, ctx, r):
     kv = x if ctx is None else ctx; h = A.heads; u = lambda t: t.unflatten(2, (h, -1)); q = u(A.norm_q(A.to_q(x))); k = u(A.norm_k(A.to_k(kv))); v = u(A.to_v(kv))
     if r is not None: q, k = rope(q, *r), rope(k, *r)
     return A.to_out[0](F.scaled_dot_product_attention(q.transpose(1, 2), k.transpose(1, 2), v.transpose(1, 2)).transpose(1, 2).flatten(2))
-def ffn(m, x):
-    a, b = m.net[0].proj, m.net[2]; o = torch.empty_like(x)
-    for i in range(0, x.shape[1], CH): o[:, i:i+CH] = b(F.gelu(a(x[:, i:i+CH]), approximate='tanh'))
-    return o
+def ffn(m, x): return m.net[2](F.gelu(m.net[0].proj(x), approximate='tanh')) # whole at once: faster here than in pieces
 def forward(m, x, t, fixed, ctx, blocks=None): # x: latents, t: time, fixed: which latent frames are given pictures (time 0)
     B, C, n, h, w = x.shape; per = (h//2)*(w//2); c, s = m.rope(x); r = (c[..., 0::2].float(), s[..., 1::2].float()); dt = m.dtype; y = m.patch_embedding(x.to(dt)).flatten(2).transpose(1, 2).contiguous()
     temb, tp, ctx, _ = m.condition_embedder(torch.tensor([0., float(t)]), ctx.to(dt)); tp = tp.unflatten(1, (6, -1)).float(); segs = []
