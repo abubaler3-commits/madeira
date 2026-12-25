@@ -150,31 +150,36 @@ def _(u, k, n):
 @functools.lru_cache(None)
 def tower():
     a = img('v11'); m = ((raw('v11') > .10) & (Y < 800)).astype(np.uint8); m = cv2.morphologyEx(m, cv2.MORPH_OPEN, np.ones((5, 5), np.uint8)); sky = a.copy(); b = cv2.dilate(m, np.ones((21, 21), np.uint8)); src = cv2.warpAffine(a, f32([[1.0, 0, 0], [0, 2.4, 0]]), (W, H), borderMode=cv2.BORDER_REFLECT); L = a[:, ::-1]
-    left = a[:, :140]; fill = np.hstack([left, left[:, ::-1]]*3)[:, :W]; sky = fade(a, fill, G(b, 9)); q = R(9); pts = np.c_[q.rand(75)*300+150, q.rand(75)*640+120].astype(f32); d = np.stack([np.hypot(X-x, (Y-y)*1.05) for x, y in pts]); return m, sky, pts, d.argmin(0)
+    left = a[:, :140]; fill = np.hstack([left, left[:, ::-1]]*3)[:, :W]; fr = 1-b.astype(f32); fr[800:] = 0; low = sum(G(a*fr[..., None], s)/(G(fr, s)[..., None]+1e-3)*w for s, w in ((60, .5), (110, .5))); sky = fade(a, low+(fill-G(fill, 26))*.8, G(b, 9)); q = R(9); pts = np.c_[q.rand(75)*300+150, q.rand(75)*640+120].astype(f32); d = np.stack([np.hypot(X-x, (Y-y)*1.05) for x, y in pts]); return m, sky, pts, d.argmin(0)
 @scene('v11')
 def _(u, k, n):
-    m, sky, pts, idx = tower(); a, N = img('v11'), near('v11'); o = sky.copy(); Z = np.minimum(N, .12*(Y < 800) + N*(Y >= 800)); q = R(10); order = np.argsort(-pts[:, 1])
+    m, sky, pts, idx = tower(); a, N = img('v11'), near('v11'); o = sky.copy(); Z = np.where(Y < 800, .02, N).astype(f32); q = R(10); order = np.argsort(-pts[:, 1])
     for j in order:
         x, y = pts[j]; b = 2+(y-120)/640*30+(560-x)/300*6+q.rand()*5; t = max(0, k-b); C = (idx == j) & (m > 0)
         if not C.any(): continue
         dx = (x-250)*.012*t+q.randn()*.5*t; dy = .5*t*t*.55; an = q.randn()*1.6*t; M = cv2.getRotationMatrix2D((float(x), float(y)), float(an), 1); M[0, 2] += dx; M[1, 2] += dy
         if y+dy > 1000: continue
         c = cv2.warpAffine(C.astype(f32), M, (W, H)); p = cv2.warpAffine(a, M, (W, H), borderMode=cv2.BORDER_REFLECT); c = c*(Y < 860+60*q.rand()); o = fade(o, p, c); Z = np.where(c > .5, .2, Z)
-    L = [(150+q.rand()*330, 700+q.rand()*120, 3+j*1.1, q.randn()*4.5, -2-3.5*q.rand(), 46, 9.5, 60, (85, 118, 155) if j % 2 else (60, 86, 116), .9) for j in range(46)]; return smoke(o, L, k), Z, (.10*u+.018*np.sin(k*2.2), .05*u+.018*np.sin(k*2.9), 1.3*u), 0, -.05*u, 0, lambda o: motes(o, k, n, lambda q: 2.*q/n, 80, (40, 56, 76), 2.6, seed=14, wind=(.03, 0, 0), alight=False)
+    L = [(150+q.rand()*330, 700+q.rand()*120, 3+j*1.1, q.randn()*4.5, -2-3.5*q.rand(), 46, 9.5, 60, (85, 118, 155) if j % 2 else (60, 86, 116), .9) for j in range(46)]; L += [(120+q.rand()*350, 640-j*17, 26+j*1.35, q.randn()*2, -2.4-1.5*q.rand(), 80, 16, 95, (72, 102, 136) if j % 2 else (54, 78, 106), .95) for j in range(26)]; return smoke(o, L, k), Z, (.10*u+.018*np.sin(k*2.2), .05*u+.018*np.sin(k*2.9), 1.3*u), 0, -.05*u, 0, lambda o: motes(o, k, n, lambda q: 2.*q/n, 80, (40, 56, 76), 2.6, seed=14, wind=(.03, 0, 0), alight=False)
 @scene('v12')
 def _(u, k, n):
     a, N = img('v12'), near('v12'); d = np.clip((Y-418)/600, 0, 1); dep = 1/(d+.045); ph = dep*1.7-k*.30+.6*np.sin(X*.012); o = adv(a, (X-288)/288*7*d, 9*d+.2, k, 22, np.clip(d*30, 0, 1)); o = rm(o, 0*X, 30*d*np.sin(ph)); fl = ns(X*1.5+k*3, Y*2+k*16)**2; o = o*(1+1.1*(fl-.25)[..., None]*np.clip(d*20, 0, 1)[..., None]); q = R(11); L = [(q.rand()*W, 440+q.rand()*q.rand()*420, -10+j*1.3, q.randn()*1.5, -4-3*q.rand(), 16+22*q.rand(), 2.6, 24, (18, 80, 235) if j % 3 else (40, 130, 245), .42) for j in range(60)]
     return smoke(o, L, k), N, (0, .10*u, 2.1*u), .03*np.sin(u*3), 0, .06*np.sin(u*3), lambda o: motes(o, k, n, lambda q: 2.1*q/n, 190, (40, 130, 255), 1.3, seed=15, wind=(.012, -.045, 0))
+@functools.lru_cache(None)
+def feast(): # the same table with every flame out, in cold light from the storm
+    a = img('v13'); m = ((a.max(2) > 165) & (Y > 440) & (Y < 600)).astype(np.uint8); m = cv2.dilate(m, np.ones((7, 7), np.uint8)); c = cv2.inpaint(a.astype(np.uint8), m, 6, cv2.INPAINT_TELEA).astype(f32); l = c.mean(2)[..., None]; w = G(((X > 105) & (X < 470) & (Y > 150) & (Y < 520)).astype(f32), 22)[..., None]
+    d = (l*.62+c*.38)*f32([1.22, .90, .70])*(1-w) + c*f32([.95, .86, .80])*w; return d, G(m.astype(f32), 5)
 @scene('v13')
 def _(u, k, n):
-    a, b = img('v13'), img('m_v13'); N = fade(near('v13')[..., None], near('m_v13')[..., None], np.full((H, W), ease(seg(u, .3, .6)), f32))[..., 0]; f = np.clip((seg(u, .10, .72)*1.5-(X/W+.35*ns(X*.8, Y*.8)))/.16, 0, 1); cur = G((((X < 105) | (X > 470)) & (Y < 640)).astype(f32), 8)*ease(u*4); A = rm(a, 16*cur*np.sin(k*.42+Y*.018), 5*cur*np.sin(k*.35)); bb = rm(b, 12*cur*np.sin(k*.42+Y*.018), 0*X); o = fade(A, bb, G(f, 3)); fl = 1+.18*np.sin(k*1.7)*np.exp(-((Y-560)/90)**2)*(1-f); o = o*fl[..., None]; q = R(12); L = [(x, 560, .16*n+x/W*.42*n+q.rand()*4, 1.5+q.rand()*2, -3.4, 7, 2.2, 44, (150, 130, 118), .55) for x in range(20, 570, 32)]; ly = np.exp(-(((k % 37)-4)/1.6)**2); o = o + (ly*box(110, 460, 170, 560, 30)*46)[..., None]
-    return smoke(o, L, k), N, (.05*np.sin(u*2), .06*u, .36*u), .03*np.sin(u*3), -.02*u, 0, lambda o: motes(o, k, n, lambda q: 1.*q/n, 40, (120, 110, 100), 1.6, seed=16, wind=(.05, 0, 0))
+    a, N = img('v13'), near('v13'); d, fl = feast(); f = np.clip((seg(u, .08, .70)*1.5-(X/W+.30*ns(X*.8, 0*Y+60)))/.14, 0, 1); cur = G((((X < 105) | (X > 470)) & (Y < 640)).astype(f32), 8)*ease(u*4); wob = lambda q: rm(q, 15*cur*np.sin(k*.42+Y*.018), 5*cur*np.sin(k*.35)); fk = 1+.22*np.sin(k*1.7+X*.08)*fl*(1-f); lean = rm(a*fk[..., None], 5*fl*ease(u*5)*np.clip((600-Y)/90, 0, 1), 0*X)
+    o = fade(wob(lean), wob(d), G(f, 3)); q = R(12); L = [(x, 545, .10*n+x/W*.42*n+q.rand()*4, 2.2+q.rand()*2, -1.6, 9, 3.2, 30, (74, 66, 60), .34) for x in range(20, 570, 24)]; ly = max(np.exp(-(((k-t)/1.8)**2)) for t in (int(.30*n), int(.36*n), int(.74*n))); o = o*(1+.8*ly*box(105, 470, 150, 540, 26))[..., None]+(ly*7*np.clip((640-Y)/200, 0, 1))[..., None]*f32([1.2, 1, .85])
+    return smoke(o, L, k), N, (.05*np.sin(u*2), .06*u, .36*u), .03*np.sin(u*3), -.02*u, 0, lambda o: motes(o, k, n, lambda q: 1.*q/n, 34, (70, 64, 58), 1.2, seed=16, wind=(.05, 0, 0))
 P14 = lambda u: (.02*np.sin(u*3), .02*u, .30*u)
 def wind(a, k, s): m = np.clip((790-Y)/560, 0, 1)**1.4; return rm(a, s*m*(np.sin(k*.21+Y*.006)+.5*np.sin(k*.37+X*.03)), s*.25*m*np.sin(k*.29+X*.02))
 @scene('v14')
 def _(u, k, n):
-    a, N = img('v14'), near('v14'); t = G((raw('v14') > .12).astype(f32), 2)*(Y < 800); o = fade(a, wind(a, k, 9*min(1, k/6)), t); o = adv(o, 2.2+0*X, 0*X, k, 34, np.clip((430-Y)/200, 0, 1)*(1-t)); v = ns(X*1.0-k*15, Y*2.6)**2*np.clip((Y-560)/80, 0, 1); o = fade(o, np.ones_like(o)*f32([120, 140, 155]), np.clip(v*.8, 0, .7)); T = [(180+R(j).rand()*220, 230+R(j).rand()*260, j*3.2, 6+4*R(j).rand(), -2+R(j).randn(), 2.5) for j in range(16)]
-    return stones(o, T, k, (40, 44, 50)), N, P14(u), 0, 0, 0, lambda o: motes(o, k, n, lambda q: .8*q/n, 100, (75, 88, 98), .9, seed=17, wind=(.07, 0, 0))
+    a, N = img('v14'), near('v14'); t = G((raw('v14') > .12).astype(f32), 2)*(Y < 800); o = fade(a, wind(a, k, 9*min(1, k/6)), t); o = adv(o, 2.2+0*X, 0*X, k, 34, np.clip((430-Y)/200, 0, 1)*(1-t)); v = ns(X*1.0-k*15, Y*2.6)**2*np.clip((Y-560)/80, 0, 1); o = fade(o, np.ones_like(o)*f32([120, 140, 155]), np.clip(v*.8, 0, .7))
+    return o, N, P14(u), 0, 0, 0, lambda o: motes(o, k, n, lambda q: .8*q/n, 100, (75, 88, 98), .9, seed=17, wind=(.07, 0, 0))
 @scene('v15')
 def _(u, k, n):
     a, b, N = img('v14'), img('m_v15'), near('v14'); d = np.hypot((X-285)/330, (Y-800)/420); g1 = np.clip((seg(u, .10, .62)*1.75-d-.35*ns(X*1.3, Y*1.3))/.12, 0, 1)*np.clip((Y-690)/50, 0, 1); d2 = np.hypot((X-285)/300, (Y-790)/650); g2 = np.clip((seg(u, .30, .88)*1.7-d2-.3*ns(X*1.6, Y*1.6))/.14, 0, 1); sky = ease(seg(u, .28, .85))*np.ones((H, W), f32); T = G(((raw('v14') > .12) | (raw('m_v15') > .14)).astype(f32), 2.5)*(Y < 760); m = np.where(Y > 720, g1, sky*(1-T)+g2*T).astype(f32); o = fade(a, b, G(m, 2)); o = fade(o, wind(o, k+73, 5), T*.8); rain = (1-ease(seg(u, .45, .7)))*ease(u*6)

@@ -92,8 +92,9 @@ def changes(): return {'m_' + k: v[1] + KEEP for k, v in MAAL.items()}
 def moves(): return {r[0]: r[4] + ' ' + MOVE for r in R}
 def joint(x): return round(x*6)/6
 def frames(k, lap=1/4): i, a, b = R[k][0], joint(R[k][1]), joint(R[k][2]); L = b-a + (lap if k and R[k-1][0] in PORT else 0) + (lap if i in PORT else 0); return int(round(L*24*SLOW.get(i, .85)/4))*4+1
+TRO = ('v13', 'v14') # these stay closer to our own flight: otherwise the smoke turns to shapes and the tree grows a branch
 def plan(kdir, gdir, seeds={}):
     P = []
-    for k, r in enumerate(R): P.append({'id': r[0], 'n': frames(k), 'seed': seeds.get(r[0], 1), 'steps': 3, 'fra': 1, 'guide': f'{gdir}/{r[0]}', **({'p': 'v5'} if r[0] == 'v3' else {}), **({'img': f'{kdir}/{r[0]}.png'} if r[3] else {'efter': R[k-1][0]})})
+    for k, r in enumerate(R): P.append({'id': r[0], 'n': frames(k), 'seed': seeds.get(r[0], 1), 'steps': 4 if r[0] in TRO else 3, 'fra': 2 if r[0] in TRO else 1, 'guide': f'{gdir}/{r[0]}', **({'p': 'v5'} if r[0] == 'v3' else {}), **({'img': f'{kdir}/{r[0]}.png'} if r[3] else {'efter': R[k-1][0]})})
     return P
 if __name__ == '__main__': P = plan('k', 'g'); print(*[(p['id'], p['n'], 'efter' if 'efter' in p else 'img', 'maal' if 'maal' in p else '') for p in P], sep='\n'); print(sum((p['n']-1)//4+1 for p in P))
