@@ -92,13 +92,8 @@ def changes(): return {'m_' + k: v[1] + KEEP for k, v in MAAL.items()}
 def moves(): return {r[0]: r[4] + ' ' + MOVE for r in R}
 def joint(x): return round(x*6)/6
 def frames(k, lap=1/4): i, a, b = R[k][0], joint(R[k][1]), joint(R[k][2]); L = b-a + (lap if k and R[k-1][0] in PORT else 0) + (lap if i in PORT else 0); return int(round(L*24*SLOW.get(i, .85)/4))*4+1
-def plan(kdir, seeds={}):
+def plan(kdir, gdir, seeds={}):
     P = []
-    for k, r in enumerate(R):
-        j = dict(id=r[0], n=frames(k), seed=seeds.get(r[0], 1), steps=3)
-        if r[3]: j['img'] = f'{kdir}/{r[0]}.png'
-        else: j['efter'] = R[k-1][0]
-        if r[0] in MAAL: j['maal'] = f'{kdir}/m_{r[0]}.png'
-        P.append(j)
+    for k, r in enumerate(R): P.append({'id': r[0], 'n': frames(k), 'seed': seeds.get(r[0], 1), 'steps': 3, 'fra': 1, 'guide': f'{gdir}/{r[0]}', **({'img': f'{kdir}/{r[0]}.png'} if r[3] else {'efter': R[k-1][0]})})
     return P
-if __name__ == '__main__': P = plan('k'); print(*[(p['id'], p['n'], 'efter' if 'efter' in p else 'img', 'maal' if 'maal' in p else '') for p in P], sep='\n'); print(sum((p['n']-1)//4+1 for p in P))
+if __name__ == '__main__': P = plan('k', 'g'); print(*[(p['id'], p['n'], 'efter' if 'efter' in p else 'img', 'maal' if 'maal' in p else '') for p in P], sep='\n'); print(sum((p['n']-1)//4+1 for p in P))
