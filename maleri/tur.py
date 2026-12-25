@@ -27,8 +27,8 @@ NZ = nz(8, 4)
 def portal(A, Bm, u, p): # fly into a point of one place and come out in the next: both keep moving forward, so the flight never stops
     x, y = p['x']*W, p['y']*H; e = float(eio(u)); A = zoom(A, x, y, np.exp(p.get('ind', 1.5)*u**1.7)); C = zoom(Bm, x, y, np.exp(-p.get('ud', .9)*(1-u)**1.6))
     if p.get('fra') == 'venstre': d = X[::4, ::4]/W + NZ*.55; v = -.35+1.75*e # the dark comes from behind, from the left
-    else: d = np.hypot((X[::4, ::4]-x)/W, (Y[::4, ::4]-y)/H*1.35)*(1+NZ*.9); v = -.10+1.75*u**1.5
-    s = p.get('s', .16); m = np.clip((v-d)/s+.5, 0, 1); m = m*m*(3-2*m); r = np.exp(-((v-d)/(s*.9))**2)*np.sin(np.pi*min(1, u*1.05)); m, r = (cv2.resize(q, (W, H), interpolation=cv2.INTER_LINEAR)[..., None] for q in (m, r)); o = A*(1-m) + C*m; g = p.get('glød', 60)
+    else: d = np.hypot((X[::4, ::4]-x)/W, (Y[::4, ::4]-y)/H*1.35)*(1+NZ*.42); v = -.16+1.85*u**1.5
+    s = p.get('s', .16)*1.75; m = np.clip((v-d)/s+.5, 0, 1); m = m*m*(3-2*m); r = np.exp(-((v-d)/(s*.55))**2)*np.sin(np.pi*min(1, u*1.05)); m, r = (cv2.resize(q, (W, H), interpolation=cv2.INTER_LINEAR)[..., None] for q in (m, r)); o = A*(1-m) + C*m; g = p.get('glød', 60)
     return o + r*np.array(p.get('farve', (120, 190, 255)), np.float32)/255*g if g > 0 else o*(1+r*g/100)
 def picture(t):
     j = next((k for k, g in enumerate(G) if t < g[2]-1e-6), len(G)-1); i, a, b = G[j]
