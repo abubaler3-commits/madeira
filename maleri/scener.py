@@ -60,17 +60,18 @@ def scene(i):
     def d(f): S[i] = f; return f
     return d
 # every scene gives: picture, nearness, position (right, up, forward), yaw, pitch, roll and what is laid over it afterwards
+LOW = np.clip((Y-600)/60, 0, 1)
 P_IN = lambda u: (.05*np.sin(u*2), .22*u, 1.7*u)
 @functools.lru_cache(None)
 def dunes(): return G(raw('intro'), 7)
 @scene('intro')
 def _(u, k, n):
-    a, N = img('intro'), dunes(); g = np.clip(raw('intro')*4, 0, 1); v = ns(X*1.2-k*14+Y*.4, Y*5)**3*g; a = a + v[..., None]*f32([70, 120, 165])*.9; c = ns(X*.5-k*2.2, Y*1.6+300)**2*np.clip((560-Y)/200, 0, 1)*np.clip(Y/200, 0, 1); a = a + c[..., None]*f32([95, 80, 74])*.9*ease(u*3)
-    return a, N, P_IN(u), 0, 0, 0, lambda o: motes(o, k, n, lambda q: 1.7*q/n, 70, (60, 105, 150), 1.1, wind=(-.03, 0, 0))
+    a, N = img('intro'), dunes(); g = np.clip(raw('intro')*4, 0, 1); v = ns(X*1.2-k*14+Y*.4, Y*5)**3*g; a = a + v[..., None]*f32([70, 120, 165])*.9; c = ns(X*.5-k*2.2, Y*1.6+300)**2*np.clip((560-Y)/200, 0, 1)*np.clip(Y/200, 0, 1); a = a + c[..., None]*f32([95, 80, 74])*.55*ease(u*2)
+    return a, N, P_IN(u), 0, 0, 0, lambda o: fade(o, motes(o, k, n, lambda q: 1.7*q/n, 70, (60, 105, 150), 1.1, wind=(-.03, 0, 0)), LOW)
 @scene('v1')
 def _(u, k, n):
     g = ease(u*1.25)**.8; a = revne(img('intro')/255, img('v2')/255, max(.02, g), 1+.35*u) if u > .02 else img('intro'); p = P_IN(1); q = min(1, u/.18)*(1-seg(u, .18, .6)); L = [(300+R(j).randn()*60, 598, 8+j*4, R(j+50).randn()*1.5, -.8, 26, 7, 60, (110, 150, 190), .5) for j in range(9)]
-    return smoke(a.copy(), L, k), dunes(), (p[0]+.012*q*np.sin(k*2.1), p[1]+.18*u+.012*q*np.cos(k*2.7), p[2]+.6*u), 0, .16*ease(u), 0, lambda o: motes(o, k, n, lambda q: 1.0*q/n, 60, (90, 150, 210), 1.3, seed=4)
+    return smoke(a.copy(), L, k), dunes(), (p[0]+.012*q*np.sin(k*2.1), p[1]+.18*u+.012*q*np.cos(k*2.7), p[2]+.6*u), 0, .16*ease(u), 0, lambda o: fade(o, motes(o, k, n, lambda q: 1.0*q/n, 60, (90, 150, 210), 1.3, seed=4), LOW)
 @functools.lru_cache(None)
 def stars(): # only the depth of space, without clouds, twice as large as in the picture
     a = img('v2'); c = cv2.resize(a, (W*2, H*2), interpolation=cv2.INTER_CUBIC); m = cv2.resize(cv2.erode((raw('v2') < .035).astype(np.uint8), np.ones((9, 9), np.uint8)), (W*2, H*2)).astype(f32); q = R(2); o = np.ones_like(c)*f32([44, 22, 12])*(.6+.9*cv2.resize(NO, (W*2, H*2)))[..., None]
