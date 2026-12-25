@@ -74,13 +74,18 @@ def _(u, k, n):
     return smoke(a.copy(), L, k), dunes(), (p[0]+.012*q*np.sin(k*2.1), p[1]+.18*u+.012*q*np.cos(k*2.7), p[2]+.6*u), 0, .16*ease(u), 0, lambda o: fade(o, motes(o, k, n, lambda q: 1.0*q/n, 60, (90, 150, 210), 1.3, seed=4), LOW)
 @functools.lru_cache(None)
 def stars(): # only the depth of space, without clouds, twice as large as in the picture
-    a = img('v2'); c = cv2.resize(a, (W*2, H*2), interpolation=cv2.INTER_CUBIC); m = cv2.resize(cv2.erode((raw('v2') < .035).astype(np.uint8), np.ones((9, 9), np.uint8)), (W*2, H*2)).astype(f32); q = R(2); o = np.ones_like(c)*f32([44, 22, 12])*(.6+.9*cv2.resize(NO, (W*2, H*2)))[..., None]
+    a = img('v2'); c = cv2.resize(a, (W*2, H*2), interpolation=cv2.INTER_CUBIC); m = cv2.resize(cv2.erode(wall()[0].astype(np.uint8), np.ones((9, 9), np.uint8)), (W*2, H*2)).astype(f32); q = R(2); o = np.ones_like(c)*f32([34, 19, 13])*(.35+1.1*cv2.resize(NO, (W*2, H*2))**1.5)[..., None]
     for _ in range(2600): cv2.circle(o, (int(q.rand()*W*16), int(q.rand()*H*16)), int(8*(.5+1.6*q.rand()**4)), tuple(float(v) for v in f32([255, 235, 215])*(.35+.65*q.rand())), -1, cv2.LINE_AA, 3)
-    w = G(m, 14)*m; return fade(o, c, np.clip(w*1.5-.3, 0, 1))
+    w = ease(cv2.distanceTransform((m > .5).astype(np.uint8), cv2.DIST_L2, 5)/130).astype(f32); return fade(o, c, G(w, 6)*(m > .5))
+@functools.lru_cache(None)
+def wall(): # the hole in the clouds, and the nearness of the clouds carried on smoothly across it
+    r = raw('v2'); _, L = cv2.connectedComponents((r < .035).astype(np.uint8)); hole = L == L[400, 290]; m = cv2.erode((r > .06).astype(np.uint8), np.ones((13, 13), np.uint8)).astype(f32); o = r*m; done = m > .5
+    for s in (15, 40, 90, 200): c = G(m, s); q = ~done & (c > .06); o[q] = (G(r*m, s)/np.maximum(c, 1e-4))[q]; done |= q
+    return hole, .12+.5*G(o, 12)
 @scene('v2')
 def _(u, k, n):
-    a, N = img('v2'), near('v2'); cx, cy = 292, 400; d = np.hypot(X-cx, (Y-cy)*.8)+1; f = 1/(1+.6*u*np.exp(-d/420)); mx, my = (cx+(X-cx)*f).astype(f32), (cy+(Y-cy)*f).astype(f32); B = cv2.BORDER_REPLICATE; c = adv(cv2.remap(a, mx, my, cv2.INTER_LINEAR, borderMode=B), (X-cx)/d*1.2, (Y-cy)/d*1.2, k, 30); m = cv2.remap((raw('v2') > .035).astype(f32), mx, my, cv2.INTER_LINEAR, borderMode=B); N = cv2.remap(N, mx, my, cv2.INTER_LINEAR, borderMode=B)
-    pos, ro = (0, 0, 1.15*u), .22*u; C, zb = F.view(c.astype(f32), N, pos, 0, 0, ro, open_=True, tear=1.7); M, _ = F.view(np.repeat(m[..., None], 3, 2), N, pos, 0, 0, ro, open_=True, tear=1.7); M = G(M[..., 0]*(zb < 1e8), 1.3); M = np.clip(M*1.6-.45, 0, 1); z = 1+1.25*u**1.1; t = cv2.getRotationMatrix2D((cx, cy), np.degrees(ro)*.6, z/2); t[:, 2] = f32([cx, cy])-t[:, :2]@f32([cx*2, cy*2]); st = cv2.warpAffine(stars(), t.astype(f32), (W, H), flags=cv2.INTER_AREA, borderMode=cv2.BORDER_REFLECT)
+    a = img('v2'); hole, N = wall(); cx, cy = 292, 400; d = np.hypot(X-cx, (Y-cy)*.8)+1; f = 1/(1+.30*u*np.exp(-d/420)); mx, my = (cx+(X-cx)*f).astype(f32), (cy+(Y-cy)*f).astype(f32); B = cv2.BORDER_REPLICATE; c = adv(cv2.remap(a, mx, my, cv2.INTER_LINEAR, borderMode=B), (X-cx)/d*1.2, (Y-cy)/d*1.2, k, 30); m = cv2.remap(1-hole.astype(f32), mx, my, cv2.INTER_LINEAR, borderMode=B); N = cv2.remap(N, mx, my, cv2.INTER_LINEAR, borderMode=B)
+    pos, ro = (0, 0, .95*u), .22*u; C, zb = F.view(c.astype(f32), N, pos, 0, 0, ro, open_=True, tear=9); M, _ = F.view(np.repeat(m[..., None], 3, 2), N, pos, 0, 0, ro, open_=True, tear=9); M = G(M[..., 0]*(zb < 1e8), 1.3); M = np.clip(M*1.6-.45, 0, 1); z = 1+1.25*u**1.1; t = cv2.getRotationMatrix2D((cx, cy), np.degrees(ro)*.6, z/2); t[:, 2] = f32([cx, cy])-t[:, :2]@f32([cx*2, cy*2]); st = cv2.warpAffine(stars(), t.astype(f32), (W, H), flags=cv2.INTER_AREA, borderMode=cv2.BORDER_REFLECT)
     return fade(st, C, M), None, None, 0, 0, 0, lambda o: motes(o, k, n, lambda q: 5*q/n, 160, (255, 225, 200), .8, seed=2, box3=(3, 4, 5))
 @scene('v3')
 def _(u, k, n):
@@ -129,7 +134,7 @@ def _(u, k, n):
 @scene('v10')
 def _(u, k, n):
     a, N = img('v10'), near('v10'); m = G(((X > 60) & (X < 330) & (Y > 240) & (Y < 690)).astype(f32), 20)*np.clip((700-Y)/60, 0, 1); o = adv(a, .4+0*X, -4.5+0*X, k, 24, m); q = R(6); L = [(150+q.randn()*22, 690, -25+j*2.6, .5+q.randn()*.7, -6.5, 24, 5.2, 58, (12, 11, 10) if j % 2 else (22, 19, 17), .85) for j in range(52)]; o = smoke(o, L, k); fg = ns(X*.8+k*2.5, Y*1.4+k*1.2)**1.6*np.clip((Y-420)/300, 0, 1); o = fade(o, np.ones_like(o)*f32([110, 92, 74]), np.clip(fg*.55, 0, .6)); o *= 1-.35*ease(u)
-    T = [(150, 690, j*4, .8+q.randn()*2.4, -7-4*q.rand(), 3+4*q.rand()) for j in range(26)]; return stones(o, T, k, (16, 20, 28)), N, (.16*u, 0, 1.45*u), .02*np.sin(u*3), 0, .03*u, lambda o: motes(o, k, n, lambda q: 1.45*q/n, 70, (12, 14, 18), 2.4, seed=13, wind=(0, -.02, 0), alight=False)
+    T = [(150, 690, j*4, .8+q.randn()*2.4, -7-4*q.rand(), 3+4*q.rand()) for j in range(26)]; return stones(o, T, k, (16, 20, 28)), N, (.05*np.sin(u*2), .03*u, .62*u), .02*np.sin(u*3), -.05*u, .02*u, lambda o: motes(o, k, n, lambda q: 1.2*q/n, 70, (12, 14, 18), 2.4, seed=13, wind=(0, -.02, 0), alight=False)
 @functools.lru_cache(None)
 def tower():
     a = img('v11'); m = ((raw('v11') > .10) & (Y < 800)).astype(np.uint8); m = cv2.morphologyEx(m, cv2.MORPH_OPEN, np.ones((5, 5), np.uint8)); sky = a.copy(); b = cv2.dilate(m, np.ones((21, 21), np.uint8)); src = cv2.warpAffine(a, f32([[1.0, 0, 0], [0, 2.4, 0]]), (W, H), borderMode=cv2.BORDER_REFLECT); L = a[:, ::-1]
@@ -199,7 +204,7 @@ def stand(): # the book and the stand below it: one thing, that always stays who
 @scene('v21a')
 def _(u, k, n):
     a, N = img('v21a'), near('v21a').copy(); N[stand()] = .62; z = ns((X-420)/np.maximum(Y+140, 80)*330+k*2.1, 0*Y+140)*np.clip(1.3-Y/900, 0, 1)*(raw('v21a') < .3); o = a*(1+.7*(z-.42))[..., None]; m = G(((X > 250) & (X < 328) & (Y > 38) & (Y < 280)).astype(f32), 5); o = fade(o, rm(o, 10*np.sin(k*.13)*np.clip(Y/200, 0, 1), 0*X), m); sl = ns(X*.9-k*3.2, Y*2.2)*np.clip((Y-700)/60, 0, 1); o = o*(1+.6*(sl-.45)*(raw('v21a') < .6))[..., None]
-    e = ease(u); return o, N, (.07*np.sin(u*2), .05*u, .62*u), .02*np.sin(u*2.2), 0, 0, lambda o: motes(o, k, n, lambda q: .9*q/n, 150, (95, 165, 215), .8, seed=24, wind=(.004, -.004, 0))
+    e = ease(u); return o, N, (.07*np.sin(u*2), .05*u, .62*u), .02*np.sin(u*2.2), -.06*u, 0, lambda o: motes(o, k, n, lambda q: .9*q/n, 150, (95, 165, 215), .8, seed=24, wind=(.004, -.004, 0))
 @scene('v21b')
 def _(u, k, n):
     a, N = img('v21b'), near('v21b'); t = ease(seg(u, .12, .95)); s = 330*t; lit = np.clip(a.mean(2)/60, 0, 1); dark = a*f32([.42, .27, .21])+f32([8, 4, 2]); w = np.clip((X+.55*(Y-560)-(-190+980*t)+60*ns(X, Y))/70, 0, 1); beam = G(((Y < 640)).astype(f32), 10); o = fade(dark, a, np.where(Y > 640, w, np.clip(1-t*.95, 0, 1)*np.ones_like(w)).astype(f32)); return o, N, (.12*np.sin(u*2), -.03*u, 1.25*u), .04*np.sin(u*2), 0, 0, lambda o: motes(o, k, n, lambda q: 1.25*q/n, 110, (80, 135, 170), .8, seed=25, wind=(0, .006, 0), a=1-.8*t)
@@ -235,9 +240,12 @@ def _(u, k, n):
 def _(u, k, n):
     a, N = img('outro'), near('outro'); w = np.clip((Y-533)/400, 0, 1); o = rm(a, 7*w*np.sin(Y*(.28-.17*w)-k*.34), 3.5*w*np.sin(X*.02+k*.18)); T = G(((raw('outro') > .06) & (Y < 505)).astype(f32), 3); o = fade(o, rm(o, 5*np.clip((520-Y)/280, 0, 1)*np.sin(k*.14+Y*.01+X*.008), 1.6*np.sin(k*.11+X*.03)), T); c = ns(X*.32-k*2.4, Y*2.2+700)**2.4*np.clip((470-Y)/250, 0, 1); o = o+c[..., None]*f32([120, 140, 165])*.55*ease(u*3); q = R(35); L = [(200+q.rand()*170, 260+q.rand()*160, 3+5*q.rand(), -2.5-2.5*q.rand(), 9+6*q.rand(), q.rand()*6, 6+q.rand()*50) for _ in range(16)]
     return birds(o, L, k), N, (.04*u, .05*u, .62*u), 0, .03*u, 0, lambda o: motes(o, k, n, lambda q: 1.*q/n, 50, (120, 170, 205), .8, seed=36)
+UP = {'v10': 190, 'v13': 100, 'v14': 130, 'v15': 130, 'v21a': 120, 'v21b': 170, 'v23': 120}
+def lift(a, d, near=False): return cv2.copyMakeBorder(a[d:], 0, d, 0, 0, cv2.BORDER_REPLICATE if near else cv2.BORDER_REFLECT)
 def frame(i, k, n):
-    a, N, pos, yaw, pitch, roll, over = S[i](k/(n-1), k, n); o = a if pos is None else F.view(a.astype(f32), N.astype(f32), pos, yaw, pitch, roll, tear=9 if i in ('intro', 'v1') else 1.06); return (over(o) if over else o).clip(0, 255).astype(np.uint8)
+    a, N, pos, yaw, pitch, roll, over = S[i](k/(n-1), k, n); d = UP.get(i, 0); a, N = (lift(a, d), lift(N.astype(f32), d, True)) if d else (a, N); o = a if pos is None else F.view(a.astype(f32), N.astype(f32), pos, yaw, pitch, roll, tear=9 if i in ('intro', 'v1') else 1.06); return (over(o) if over else o).clip(0, 255).astype(np.uint8)
 if __name__ == '__main__':
+    if len(sys.argv) > 5 and sys.argv[4] == 'k': [cv2.imwrite(f'{sys.argv[5]}/{i}.png', lift(img(i), d)) for i, d in UP.items() if i != 'v15']; sys.exit() # the key pictures as the generator must see them
     PL = {r[0]: RJ.frames(k) for k, r in enumerate(RJ.R)}
     for i in sys.argv[4:] or list(PL):
         os.makedirs(f'{O}/{i}', exist_ok=True); n = PL[i]; st = int(os.environ.get('STEP', 1))
