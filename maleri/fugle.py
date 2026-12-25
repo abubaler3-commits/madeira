@@ -1,7 +1,7 @@
 # Birds on their way home, far away, laid into the finished frames of verse 17 (and the first of verse 18).  fugle.py FOLDER id:frames ...
 import sys, numpy as np, cv2
 I = sys.argv[1]; L = [(x.split(':')[0], int(x.split(':')[1])) for x in sys.argv[2:]]; q = np.random.RandomState(20); K = 4
-B = [(-20-210*q.rand()-26*j, 215+q.randn()*34+j*7, 5.6+.7*q.rand(), -.35+.5*q.rand(), 10+4.5*q.rand(), q.rand()*6, .62+.16*q.rand()) for j in range(13)]
+B = [(-15-70*q.rand()-13*j, 215+q.randn()*34+j*7, 5.6+.7*q.rand(), -.35+.5*q.rand(), 10+4.5*q.rand(), q.rand()*6, .62+.16*q.rand()) for j in range(13)]
 def wing(s, f): # one half of a gliding bird: thick at the body, thin at the tip
     a = np.float32([[0, -.07], [.30, -.16-.34*f], [.62, -.10-.62*f], [1.0, .10-.50*f], [.60, .02-.44*f], [.30, .06-.16*f], [0, .13]]); return a*s
 t = 0
