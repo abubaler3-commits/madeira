@@ -1,0 +1,39 @@
+# Space behind the torn sky (verses 1 and 2): the painter's wiry stars are wiped away, the nebula stays, and clean stars are set in that follow the flight.  stjerner.py PAINTED ENLARGED x y id [k...]   x y: a point inside the opening
+import sys, os, cv2, numpy as np
+P, O, sx, sy, i = sys.argv[1], sys.argv[2], float(sys.argv[3]), float(sys.argv[4]), sys.argv[5]; n = len([x for x in os.listdir(f'{P}/{i}') if x.endswith('.png')]); w, h = 576, 1024; K = [int(x) for x in sys.argv[6:]] or range(n)
+F = [cv2.imread(f'{P}/{i}/{k:04d}.png') for k in range(n)]; SM = [cv2.resize(cv2.cvtColor(f, cv2.COLOR_BGR2GRAY), (288, 512), interpolation=cv2.INTER_AREA) for f in F]
+def mask(f): # clouds are golden, space is blue: the piece that holds the point, its brown patches filled in
+    b, g, r = cv2.split(cv2.GaussianBlur(f, (0, 0), 2.2).astype(np.float32)); m = ((r-b < 6+.05*r) & (np.arange(h)[:, None] < h*.70)).astype(np.uint8)
+    m = cv2.morphologyEx(m, cv2.MORPH_OPEN, np.ones((5, 5), np.uint8)); c, L = cv2.connectedComponents(m); q = L[int(sy*h)-30:int(sy*h)+30, int(sx*w)-30:int(sx*w)+30]; q = q[q > 0]
+    if q.size < 300: return np.zeros((h, w), np.float32)
+    m = (L == np.bincount(q).argmax()).astype(np.uint8); inv, L, s, _ = cv2.connectedComponentsWithStats(1-m)
+    for k in range(1, inv):
+        if s[k, 4] < 9000 and s[k, 0] > 0 and s[k, 0]+s[k, 2] < w: m[L == k] = 1
+    m |= cv2.dilate(m, np.ones((17, 17), np.uint8)) & (cv2.blur(np.maximum(np.maximum(r, g), b), (7, 7)) < 62) # the dark rim, up to the lit edge of the cloud
+    return m.astype(np.float32)
+M = [mask(f) for f in F]; M = [cv2.GaussianBlur(cv2.erode(sum(M[min(max(k+d, 0), n-1)] for d in range(-2, 3))/5, np.ones((3, 3))), (0, 0), 1.6) for k in range(n)] # calm edge over time
+D = cv2.DISOpticalFlow_create(cv2.DISOPTICAL_FLOW_PRESET_MEDIUM); X, Y = np.meshgrid(np.arange(288), np.arange(512)); T = [np.eye(3)]
+for k in range(1, n): # how space moves between two frames: turn, slide and growth
+    q = D.calc(SM[k-1], SM[k], None); m = cv2.resize(M[k], (288, 512)) > .8; A = None
+    if m.sum() > 1500: s = np.flatnonzero(m)[::7]; a = np.c_[X.ravel()[s], Y.ravel()[s]].astype(np.float32); A, _ = cv2.estimateAffinePartial2D(a, a+q.reshape(-1, 2)[s], ransacReprojThreshold=1.2)
+    T.append((np.vstack([A, [0, 0, 1]]) if A is not None else np.eye(3))@T[-1])
+Z = np.array([[t[0, 0], t[1, 0], t[0, 2], t[1, 2]] for t in T]); Z = cv2.GaussianBlur(np.pad(Z, ((12, 12), (0, 0)), mode='reflect', reflect_type='odd'), (1, 0), sigmaX=.01, sigmaY=4)[12:-12] if n > 24 else Z
+r = np.random.RandomState(84); N = 21000; mid = n//2; pos = np.c_[(r.rand(N)*3-1)*288, (r.rand(N)*3-1)*512]; mag = r.pareto(1.5, N); mag = np.clip(.10+.115*mag, 0, 2.2); col = np.float32([[255, 214, 190], [255, 236, 224], [235, 244, 255], [190, 222, 255]])[r.randint(0, 4, N)]
+S = lambda z: np.array([[z[0], -z[1], z[2]], [z[1], z[0], z[3]], [0, 0, 1]]); back = np.linalg.inv(S(Z[mid]))
+def stars(k):
+    A = S(Z[k])@back; p = (np.c_[pos, np.ones(N)]@A.T)[:, :2]*3.75; L = np.zeros((1920, 1080, 3), np.uint8); G = L.copy(); tw = 1+.22*np.sin(k*(.25+.4*r2)+r2*40)
+    for j in np.flatnonzero((p[:, 0] > 3) & (p[:, 0] < 1077) & (p[:, 1] > 3) & (p[:, 1] < 1400)):
+        v = min(1, mag[j]*tw[j]); c = tuple(float(x)*v for x in col[j]); q = tuple(int(x*16) for x in p[j]); cv2.circle(L, q, int(16*(.62+.75*min(1.6, mag[j]))), c, -1, cv2.LINE_AA, 4)
+        if mag[j] > 1.15: cv2.circle(G, q, int(16*(2.4+1.7*mag[j])), tuple(x*.55 for x in c), -1, cv2.LINE_AA, 4)
+    return cv2.GaussianBlur(L, (0, 0), .55).astype(np.float32)*1.25+cv2.GaussianBlur(G, (0, 0), 5).astype(np.float32)*.7
+r2 = r.rand(N)
+FB = sum(cv2.resize(r.rand(3*2**o+3, 3*2**o+3).astype(np.float32), (1536, 1536), interpolation=cv2.INTER_CUBIC)*.62**o for o in range(8)); FB = (FB-FB.mean())/FB.std() # fine dust lanes for the nebula
+WX, WY = (cv2.resize(r.rand(9, 9).astype(np.float32), (1536, 1536), interpolation=cv2.INTER_CUBIC)*150 for _ in range(2)); gx, gy = np.meshgrid(np.arange(1536, dtype=np.float32), np.arange(1536, dtype=np.float32)); FB = cv2.remap(FB, gx+WX, gy+WY*.6, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT)
+def dust(k): A = S(Z[k])@back; B = np.diag([3.75, 3.75, 1])@A@np.array([[.46, 0, -160], [0, .46, -90], [0, 0, 1]]); return cv2.warpAffine(FB, B[:2], (1080, 1920), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT)[..., None]
+if __name__ == '__main__':
+    e = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (9, 9))
+    for k in K:
+        f = cv2.imread(f'{O}/{i}/{k:04d}.jpg').astype(np.float32); s = F[k]; q = cv2.morphologyEx(cv2.morphologyEx(s, cv2.MORPH_OPEN, e), cv2.MORPH_CLOSE, e); q = cv2.medianBlur(q, 15).astype(np.float32) # threads and scratches go, the light of the nebula stays
+        m = M[k]; wgt = np.maximum(m, 1e-3)[..., None]; q = cv2.GaussianBlur(q*wgt, (0, 0), 4.5)/cv2.GaussianBlur(wgt, (0, 0), 4.5)[..., None] # blurred inside space only: no gold leaks in from the clouds
+        q = cv2.resize(q, (1080, 1920), interpolation=cv2.INTER_CUBIC); m = np.clip(cv2.resize(m, (1080, 1920), interpolation=cv2.INTER_CUBIC), 0, 1)[..., None]; lum = q.mean(2, keepdims=True); d = dust(k); q = q*np.exp(d*.30*np.clip(lum/70, .15, 1)*np.clip((225-lum)/90, 0, 1))*1.06+stars(k)*np.clip(1.05-lum/190, .12, 1)+np.random.RandomState(k).randn(1920, 1080, 1)*1.6
+        cv2.imwrite(f'{O}/{i}/{k:04d}.jpg', np.clip(f*(1-m)+q*m, 0, 255).astype(np.uint8), [1, 95])

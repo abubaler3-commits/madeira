@@ -1,14 +1,15 @@
 # The finished film, full screen: the stretches of the journey laid end to end, the verse and Ibn Kathir over a soft dark ground.  tur.py still OUT.jpg t... | part OUT.mp4 from to
 import sys, os, subprocess, functools, json, numpy as np, cv2
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import text as T, rejse as RJ
-S = os.environ['MAL_DATA']; W, H, FPS, DUR = 1080, 1920, 24, 104.04; T.VY, T.TY = 1300, 1412
+import text as T, rejse as RJ, layout as Y0, stoev as A0
+S = os.environ['MAL_DATA']; W, H, FPS, DUR = 1080, 1920, 24, 104.04; T.VY = 1232
 eio = lambda u: (lambda v: v*v*(3-2*v))(np.clip(u, 0, 1)); seg = lambda t, a, b: np.clip((t-a)/(b-a), 0, 1)
+DIR = os.environ.get('TUR', 'tur2')
 G = [(r[0], round(r[1]*6)/6, round(r[2]*6)/6) for r in RJ.R] # joints lie on whole groups of four frames, so every frame is shown as it was made
 @functools.lru_cache(64)
-def count(i): d = f'{S}/tur/{i}'; return len(os.listdir(d)) if os.path.isdir(d) else 0
+def count(i): d = f'{S}/{DIR}/{i}'; return len(os.listdir(d)) if os.path.isdir(d) else 0
 @functools.lru_cache(16)
-def src(i, k): return cv2.imread(f'{S}/tur/{i}/{k:04d}.jpg')
+def src(i, k): return cv2.imread(f'{S}/{DIR}/{i}/{k:04d}.jpg')
 @functools.lru_cache(4)
 def flow(i, k):
     a, b = (cv2.cvtColor(cv2.resize(src(i, j), (288, 512), interpolation=cv2.INTER_AREA), cv2.COLOR_BGR2GRAY) for j in (k, k+1)); q = cv2.DISOpticalFlow_create(cv2.DISOPTICAL_FLOW_PRESET_MEDIUM); return q.calc(a, b, None), q.calc(b, a, None)
@@ -20,7 +21,8 @@ def frame(i, f):
     w = u*u*(3-2*u); return g(src(i, k), F, -u)*(1-w) + g(src(i, k+1), B, -(1-u))*w
 LAP = 1/4 # seconds that two stretches share, before and after the joint, when the camera flies through an opening
 def ends(j): i, a, b = G[j]; return a - (LAP if j and RJ.PORT.get(G[j-1][0]) else 0), b + (LAP if RJ.PORT.get(i) else 0)
-def at(j, t): a, b = ends(j); i = G[j][0]; return frame(i, (t-a)/(b-a)*(count(i)-1))
+def far(i, t): j = next(k for k, g in enumerate(G) if g[0] == i); a, b = ends(j); return (t-a)/(b-a)
+def at(j, t): i = G[j][0]; u = far(i, t); return A0.air(frame(i, u*(count(i)-1)), i, t, u)
 def zoom(o, x, y, z): return o if abs(z-1) < 1e-3 else cv2.warpAffine(o, np.float32([[z, 0, x*(1-z)], [0, z, y*(1-z)]]), (W, H), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT)
 def rush(o, x, y, l, v): # the same zoom with the blur of its own speed: this also softens what lies outside the picture while it is still small
     if v < .012: return zoom(o, x, y, np.exp(l))
@@ -42,7 +44,7 @@ def picture(t):
     if RJ.PORT.get(i) and t > b-LAP and j+1 < len(G): return portal(at(j, t), at(j+1, t), (t-b+LAP)/(2*LAP), RJ.PORT[i])
     return at(j, t)
 _y = np.linspace(0, 1, H, dtype=np.float32)[:, None]; _x = np.linspace(-1, 1, W, dtype=np.float32)[None]
-SCRIM = (np.clip((_y-.555)/.17, 0, 1)**1.5*(3-2*np.clip((_y-.555)/.17, 0, 1))/1.0); SCRIM = np.clip(SCRIM, 0, 1)
+SCRIM = np.clip((_y-.535)/.13, 0, 1); SCRIM = SCRIM*SCRIM*(3-2*SCRIM)*(1-.42*np.clip((_y-.86)/.14, 0, 1)) # dark behind the text, and the ground of the place comes back below it
 VIG = 1-.20*np.clip(_x*_x*.7 + (np.clip(.2-_y, 0, 1)/.2)**2*.6, 0, 1)
 r = np.random.RandomState(4); GR = [cv2.GaussianBlur(r.randn(H//2, W//2).astype(np.float32), (0,0), .7) for _ in range(6)]
 def verse_at(t):
@@ -54,17 +56,17 @@ def verse_at(t):
 def compose(t):
     o = picture(t); lo = cv2.resize(cv2.GaussianBlur(cv2.resize(o, (54, 96), interpolation=cv2.INTER_AREA), (0,0), 2.4), (W, H), interpolation=cv2.INTER_CUBIC)
     o = o*VIG[..., None]; o += np.clip(lo-120, 0, 255)*.10 # light spills a little, as in a lens
-    txt = float(eio(seg(t, 3.4, 3.8))*(1-eio(seg(t, 95.6, 96.2)))); s = (SCRIM*(.86*txt + .35*(1-txt)))[..., None]; o = o*(1-s) + (lo*.16 + np.array([16, 12, 10], np.float32))*s
-    g = GR[int(t*24) % 6]; o += cv2.resize(g, (W, H))[..., None]*3.0
+    txt = float(eio(seg(t, 3.4, 3.8))*(1-eio(seg(t, 95.5, 96.0)))); end = float(eio(seg(t, 95.9, 96.5))); s = (SCRIM*(.86*txt + .74*end + .35*(1-txt-end if txt+end < 1 else 0)))[..., None]; o = o*(1-s) + (lo*.16 + np.array([16, 12, 10], np.float32))*s
+    g = GR[int(t*24) % 6]; o += cv2.resize(g, (W, H))[..., None]*2.4
+    Y0.header(o, t, txt)
+    if 6 < t < 95.8: Y0.labels(o, t, far)
     n, a = verse_at(t)
     if n is not None and a > 0:
         q = T.verse(o, n, t, a, 'ink')
-        if n: T.tafsir(o, n, a, 'ink', q)
-    if txt > 0: T.foot(o, txt, 'ink')
-    a = float(eio(seg(t, .15, .8))*(1-eio(seg(t, 3.1, 3.5))))
-    if a > 0: o *= 1-.25*a; T.big(o, [(700, 'نور الهداية', 'AmiriBold', 132, 'lit'), (930, 'سورة الانشقاق', 'AmiriBold', 96, 'now'), (1060, 'القارئ سعود الشريم', 'Amiri', 54, 'body'), (1150, 'تفسير ابن كثير', 'Amiri', 46, 'head')], a, 'ink')
-    a = float(eio(seg(t, 96.6, 97.6))*(1-eio(seg(t, 103.5, 104.0))))
-    if a > 0: o *= 1-.18*a; T.big(o, [(1290, 'نور الهداية', 'AmiriBold', 128, 'lit'), (1420, '@nuuralhidayaa', 'Amiri', 54, 'body'), (1550, 'سورة الانشقاق', 'AmiriBold', 66, 'now'), (1636, 'القارئ سعود الشريم', 'Amiri', 44, 'body')], a, 'ink')
+        if n: Y0.tafsir(o, n, t, a, q)
+    if txt > 0: Y0.foot(o, txt)
+    if t < 3.6: Y0.intro(o, t)
+    if t > 96: Y0.outro(o, t)
     o *= float(eio(seg(t, -.1, .35))*(1-.96*eio(seg(t, 103.55, 104.0)))); return np.clip(o, 0, 255).astype(np.uint8)
 if __name__ == '__main__':
     cv2.setNumThreads(1)

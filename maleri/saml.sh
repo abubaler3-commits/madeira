@@ -1,5 +1,5 @@
 #!/bin/bash
-# Render the film in four parts at once, join them and lay in the recitation.  MAL_DATA=... PY=python saml.sh OUT.mp4 WORKDIR
+# Render the film in four parts at once, join them and lay in the recitation.  MAL_DATA=folder TUR=its folder of enlarged stretches ORD=word tracks (ordkort.py track) PY=python saml.sh OUT.mp4 WORKDIR
 set -e; H=$(cd "$(dirname "$0")" && pwd); OUT=$1; D=$2; PY=${PY:-python3}; mkdir -p "$D"; rm -f "$D"/d?.mp4
 C=(0 26 52 78 104.0416667); for i in 0 1 2 3; do OMP_NUM_THREADS=1 $PY "$H/tur.py" part "$D/d$i.mp4" ${C[$i]} ${C[$((i+1))]} & P[$i]=$!; done; for p in "${P[@]}"; do wait $p; done
 for i in 0 1 2 3; do echo "file '$D/d$i.mp4'"; done > "$D/l.txt"

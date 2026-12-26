@@ -51,9 +51,9 @@ def lay(line):
     size = 72
     while True:
         f = F('AmiriQuran', size); w = [wl(f, x['w']) for x in line['words']]; sp = size * .28; tot = sum(w) + sp * (len(w) - 1); num = size * 1.35
-        if tot + num <= 980 or size <= 46: break
+        if tot + num <= 840 or size <= 46: break
         size -= 2
-    rows = [[]]; acc = 0; lim = 980 - num if tot + num <= 980 else tot / 2 + 60
+    rows = [[]]; acc = 0; lim = 840 - num if tot + num <= 840 else tot / 2 + 60
     for i, x in enumerate(w):
         if acc + x > lim and rows[-1]: rows.append([]); acc = 0
         rows[-1].append(i); acc += x + sp
@@ -66,14 +66,14 @@ def lay(line):
 _c = {}
 def stat(key, draw): # still parts are drawn once
     if key not in _c:
-        im = Image.new('RGBA', (1080, 800), (0,0,0,0)); draw(ImageDraw.Draw(im)); _c[key] = np.asarray(im).astype(np.float32); 
+        im = Image.new('RGBA', (1080, 880), (0,0,0,0)); draw(ImageDraw.Draw(im)); _c[key] = np.asarray(im).astype(np.float32); 
         if len(_c) > 40: _c.pop(next(iter(_c)))
     return _c[key]
-OY = 1120
+OY = 1040
 def over(img, lay_, a):
     al = lay_[..., 3:] / 255 * a; img[OY:] = img[OY:] * (1 - al) + lay_[..., 2::-1] * al
 def verse(img, n, t, a, tone):
-    c = TONES[tone]; line = LINES[n]; f, size, pos = lay(line); im = Image.new('RGBA', (1080, 800), (0,0,0,0)); d = ImageDraw.Draw(im); W = line['words']
+    c = TONES[tone]; line = LINES[n]; f, size, pos = lay(line); im = Image.new('RGBA', (1080, 880), (0,0,0,0)); d = ImageDraw.Draw(im); W = line['words']
     for i, x, y in pos:
         if i == 'n':
             if n == 0: continue
