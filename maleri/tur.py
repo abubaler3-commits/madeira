@@ -1,7 +1,7 @@
 # The finished film, full screen: the stretches of the journey laid end to end, the verse and Ibn Kathir over a soft dark ground.  tur.py still OUT.jpg t... | part OUT.mp4 from to
 import sys, os, subprocess, functools, json, numpy as np, cv2
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import text as T, rejse as RJ, layout as Y0, stoev as A0
+import text as T, rejse as RJ, layout as Y0, stoev as A0, arstid as TREE
 S = os.environ['MAL_DATA']; W, H, FPS, DUR = 1080, 1920, int(os.environ.get('FPS', 60)), 104.04; T.VY = 1232
 eio = lambda u: (lambda v: v*v*(3-2*v))(np.clip(u, 0, 1)); seg = lambda t, a, b: np.clip((t-a)/(b-a), 0, 1)
 DIR = os.environ.get('TUR', 'tur2'); GANG = json.load(open(os.environ['GANG'])) if os.environ.get('GANG') else {} # an even pace through each stretch (jaevn.py gang)
@@ -25,8 +25,16 @@ def frame(i, f):
 LAP = 1/4 # seconds that two stretches share, before and after the joint, when the camera flies through an opening
 def ends(j): i, a, b = G[j]; return a - (LAP if j and RJ.PORT.get(G[j-1][0]) else 0), b + (LAP if RJ.PORT.get(i) else 0)
 def far(i, t):
-    j = next(k for k, g in enumerate(G) if g[0] == i); a, b = ends(j); u = (t-a)/(b-a); c = GANG.get(i); return u if c is None else float(np.interp(u, c, np.linspace(0, 1, len(c))))
-def at(j, t): i = G[j][0]; u = far(i, t); return A0.air(frame(i, u*(count(i)-1)), i, t, u)
+    j = next(k for k, g in enumerate(G) if g[0] == i); a, b = ends(j); u = (t-a)/(b-a); c = GANG.get(i) if i != 'v19' else None; return u if c is None else float(np.interp(u, c, np.linspace(0, 1, len(c))))
+@functools.lru_cache(4)
+def step(j): d = lambda i, k: cv2.resize(src(i, k), (270, 480), interpolation=cv2.INTER_AREA).astype(np.float32); p = G[j-1][0]; return cv2.resize(d(p, count(p)-1)-d(G[j][0], 0), (W, H), interpolation=cv2.INTER_CUBIC) # what differs in light and colour where one stretch goes on in the next
+def at(j, t):
+    i, a, b = G[j]; u = far(i, t); o = TREE.picture(u, t) if i == 'v19' else frame(i, u*(count(i)-1)); w = 1. # verse 19 is drawn anew at every moment
+    if j and not RJ.PORT.get(G[j-1][0]):
+        w = float(np.clip((t-a)/.5, 0, 1))
+        if t < a+.6: o = o+step(j)*(1-float(eio((t-a)/.6)))
+    if j+1 < len(G) and not RJ.PORT.get(i): w = min(w, float(np.clip((b-t)/.5, 0, 1)))
+    return A0.air(o, i, t, u, w)
 def zoom(o, x, y, z): return o if abs(z-1) < 1e-3 else cv2.warpAffine(o, np.float32([[z, 0, x*(1-z)], [0, z, y*(1-z)]]), (W, H), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT)
 def rush(o, x, y, l, v): # the same zoom with the blur of its own speed: this also softens what lies outside the picture while it is still small
     if v < .012: return zoom(o, x, y, np.exp(l))

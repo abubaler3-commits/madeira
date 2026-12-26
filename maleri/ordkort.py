@@ -53,6 +53,7 @@ def track(P, out): # about 1.5 minutes
             while 0 <= k+s < n:
                 q = D.calc(G[k], G[k+s], None); x, y = p[k]; a, b = int(np.clip(x, 14, 273)), int(np.clip(y, 14, 497)); d = np.median(q[b-12:b+13:2, a-12:a+13:2].reshape(-1, 2), 0); d = np.clip(d, -4, 4); p[k+s] = np.clip(p[k]+d, (8, 60), (280, 330)); k += s
         w = 9; q = np.pad(p, ((w, w), (0, 0)), mode='reflect', reflect_type='odd'); g = np.exp(-np.linspace(-2, 2, 2*w+1)**2); p = np.stack([np.convolve(q[:, d], g/g.sum(), 'valid') for d in (0, 1)], 1); p = p[k0]+(p-p[k0])*CALM.get((i, c[3]), 1); R.append((p/np.array([288, 512])).round(5).tolist())
+        if i == 'v19': R[-1] = [[(540+(659-540)*(1+.075*u))/1080, (1180+(730-1180)*(1+.075*u))/1920] for u in np.linspace(0, 1, n)] # the tree of arstid.py
         print(i, c[2], 'from', np.round(R[-1][0], 2), 'to', np.round(R[-1][-1], 2), 'time %.2f-%.2f' % times(c), flush=True)
     json.dump(R, open(out, 'w'))
 if __name__ == '__main__' and sys.argv[1] == 'track': track(*sys.argv[2:4])
