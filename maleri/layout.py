@@ -89,7 +89,7 @@ def labels(o, t, pos): # pos(stretch, t): how far the stretch has come, 0..1
         u = t-on; a = float(1-eio(seg(t, off-.22, off))); p = TR[i]; f = np.clip(pos(c[1], t), 0, 1)*(len(p)-1); k = min(int(f), len(p)-2); x, y = (np.array(p[k])*(1-f+k)+np.array(p[k+1])*(f-k))*(1080, 1920)
         im, sh, ln = label(i); r = c[10] == 'h'; lx, ly = c[8], c[9]; g = float(eio(seg(u, 0, .22))); e = float(eio(seg(u, .10, .42))); w = float(eio(seg(u, .22, .62)))
         X0 = lx-100 if r else lx-660; Y0 = ly-175; ramp = np.arange(760, dtype=f32); d = ramp-100 if r else 660-ramp; m = np.clip((w*(ln+80)-d)/60, 0, 1)[None, :, None]*a # the words come out along the line
-        x0, x1 = max(0, X0), min(1080, X0+760); q = o[Y0:Y0+350, x0:x1]; s = slice(x0-X0, x1-X0); li = float(np.clip((q[90:270, 60:-60].mean()-60)/80, 0, 1)); v = np.clip((w*(ln+80)-d)/260+.25, 0, 1)[None, :, None]*a*float(w > 0); q[:] = soft(q, sh[0][:, s]*v[:, s], .32+.34*li); q *= 1-(.36+.32*li)*sh[1][:, s]*m[:, s]; al = im[:, s, 3:]/255*m[:, s]; q[:] = q*(1-al)+im[:, s, 2::-1]*al
+        x0, x1 = max(0, X0), min(1080, X0+760); q = o[Y0:Y0+350, x0:x1]; s = slice(x0-X0, x1-X0); li = float(np.clip((q[90:270, 60:-60].mean()-60)/80, 0, 1)); v = np.clip((w*(ln+80)-d)/260+.25, 0, 1)[None, :, None]*a**3*float(w > 0); q[:] = soft(q, sh[0][:, s]*v[:, s], .32+.34*li); q *= 1-(.36+.32*li)*sh[1][:, s]*m[:, s]*a**2; al = im[:, s, 3:]/255*m[:, s]; q[:] = q*(1-al)+im[:, s, 2::-1]*al
         M = np.zeros((760, 1080), np.uint8); P = lambda x, y: (int(round(x*16)), int(round((y-360)*16))); dx, dy = lx-x, ly-y; n = max(np.hypot(dx, dy), 1); R = 15
         A = (x+dx/n*R, y+dy/n*R); B = (A[0]+(lx-A[0])*e, A[1]+(ly-A[1])*e)
         if n > R+4: cv2.line(M, P(*A), P(*B), 230, 2, cv2.LINE_AA, 4)
@@ -98,7 +98,7 @@ def labels(o, t, pos): # pos(stretch, t): how far the stretch has come, 0..1
         cv2.circle(M, P(x, y), int(R*g*16), 255, 2, cv2.LINE_AA, 4); cv2.circle(M, P(x, y), int(5*g*16), 255, -1, cv2.LINE_AA, 4)
         v = (u % 1.5)/1.1; ping = np.zeros_like(M)
         if v < 1: cv2.circle(ping, P(x, y), int((R+46*v)*16), int(170*(1-v)**1.5*g), 2, cv2.LINE_AA, 4)
-        S = cv2.GaussianBlur(M, (0, 0), 7).astype(f32)[..., None]/255; Q = np.maximum(M, ping).astype(f32)[..., None]/255*a; o[360:1120] = o[360:1120]*(1-np.clip(S*1.1, 0, .6)*a)*(1-Q)+np.array(PALE[::-1], f32)*Q
+        S = cv2.GaussianBlur(M, (0, 0), 7).astype(f32)[..., None]/255; Q = np.maximum(M, ping).astype(f32)[..., None]/255*a; o[360:1120] = o[360:1120]*(1-np.clip(S*1.1, 0, .6)*a**3)*(1-Q)+np.array(PALE[::-1], f32)*Q
 TW = 840
 @functools.lru_cache(60)
 def body(n, rows): # Ibn Kathir: heading, page, text; a second layer holds the words that stand in the picture

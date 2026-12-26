@@ -32,6 +32,11 @@ for k in KS:
     elif I == 'v11': o[..., 1] = np.maximum(o[..., 1], o[..., 2]/1.55); o[..., 0] = np.maximum(o[..., 0], o[..., 1]/1.75) # all that flies is of the same clay as the tower
     elif I == 'v25a':
         w = (ss(lum(o, 2), 105, 150)*(1-ss(Y, 620, 760)))[..., None]; q = o.copy(); q[..., 1] = np.minimum(q[..., 1], q[..., 2]*.90); q[..., 0] = np.minimum(q[..., 0], np.maximum(q[..., 1]*.93, o[..., 0]*.6)); o = o*(1-w)+q*w
+    elif I == 'outro': # the birds were torn to pieces by the painter: a clean sky
+        q = cv2.resize(o, (540, 960), interpolation=cv2.INTER_AREA)[:470]; L = q@G; C = np.stack([cv2.morphologyEx(q[..., j], cv2.MORPH_CLOSE, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (45, 45)), borderType=cv2.BORDER_REPLICATE) for j in range(3)], -1); M = cv2.resize(cv2.medianBlur(cv2.resize(np.clip(q, 0, 255).astype(np.uint8), (270, 235), interpolation=cv2.INTER_AREA), 41), (540, 470), interpolation=cv2.INTER_LINEAR).astype(f32); d = np.maximum(C@G, M@G)-L
+        n, lab, st, _ = cv2.connectedComponentsWithStats(((d > 40) & (L < 110)).astype(np.uint8), connectivity=8); big = np.isin(lab, 1+np.flatnonzero(st[1:, 4] > 3000)).astype(np.uint8); m = ((d > 21) & (big == 0)).astype(np.uint8); m = cv2.dilate(m, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (17, 17)))*(1-cv2.dilate(big, np.ones((3, 3), np.uint8)))
+        w = cv2.GaussianBlur(m.astype(f32), (0, 0), 2.5); g = 1-np.maximum(m, cv2.dilate(big, np.ones((13, 13), np.uint8))).astype(f32); z = lambda v: cv2.GaussianBlur(v, (0, 0), 9); z2 = lambda v: cv2.GaussianBlur(v, (0, 0), 40); e = z(g)[..., None]; e2 = z2(g)[..., None]+1e-4; F0 = z2(q*g[..., None])/e2; F1 = (z(q*g[..., None])+F0*.02)/(e+.02) # filled from the sky round about
+        w = np.clip(w*1.7, 0, 1)*(1-ss(np.mgrid[0:470, 0:540][0].astype(f32), 335, 352)); w, F1 = (cv2.resize(v, (W, 940), interpolation=cv2.INTER_CUBIC) for v in (w, F1)); w = np.clip(w, 0, 1)[..., None]; o[:940] = o[:940]*(1-w)+(F1+np.random.RandomState(k).randn(940, W, 1).astype(f32)*.8)*w
     elif I == 'v9':
         a = float(ss(k, 34, 52)); s = np.clip(np.maximum(1-ss(X, 290, 420), ss(X, 735, 860)), 0, 1)*(1-ss(Y, 400, 580))*a
         if a > 0:
