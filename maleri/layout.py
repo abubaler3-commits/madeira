@@ -75,20 +75,20 @@ def header(o, t, a, end=False):
 TR = json.load(open(os.environ['ORD'])) if os.environ.get('ORD') else None
 @functools.lru_cache(16)
 def label(i):
-    c = O.K[i]; w = O.words(c); r = c[10] == 'h'; W, H = 640, 250; fw, fg = T.F('AmiriQuran', 60), T.F('Amiri', 46); ww = T.wl(fw, w) if w else 0; gw = T.wl(fg, c[3]) if c[3] else 0; ln = max(ww, gw)+34
+    c = O.K[i]; w = O.words(c); r = c[10] == 'h'; W, H = 760, 350; fw, fg = T.F('AmiriQuran', 60), T.F('Amiri', 46); ww = T.wl(fw, w) if w else 0; gw = T.wl(fg, c[3]) if c[3] else 0; ln = max(ww, gw)+34
     def draw(d, z):
-        x = 40*z+ln*z/2 if r else (W-40)*z-ln*z/2
-        if w: d.text((x, 58*z), w, font=T.F('AmiriQuran', 60*z), fill=(*PALE, 255), anchor='mm', **T.kw)
-        if c[3]: d.text((x, 170*z), c[3], font=T.F('Amiri', 46*z), fill=(*IVORY, 255), anchor='mm', **T.kw)
-    im = rgba(W, H, draw, 2); s = cv2.GaussianBlur(cv2.dilate(im[..., 3], np.ones((9, 9))), (0, 0), 20)/255; return im, np.clip(s*1.25, 0, 1)[..., None], ln
+        x = 100*z+ln*z/2 if r else (W-100)*z-ln*z/2
+        if w: d.text((x, 108*z), w, font=T.F('AmiriQuran', 60*z), fill=(*PALE, 255), anchor='mm', **T.kw)
+        if c[3]: d.text((x, 220*z), c[3], font=T.F('Amiri', 46*z), fill=(*IVORY, 255), anchor='mm', **T.kw)
+    im = rgba(W, H, draw, 2); s = cv2.GaussianBlur(cv2.dilate(im[..., 3], np.ones((9, 9))), (0, 0), 20)/255; return im, s[..., None], ln
 def labels(o, t, pos): # pos(stretch, t): how far the stretch has come, 0..1
     for i, c in enumerate(O.K):
         on, off = O.times(c)
         if not on <= t < off: continue
         u = t-on; a = float(1-eio(seg(t, off-.22, off))); p = TR[i]; f = np.clip(pos(c[1], t), 0, 1)*(len(p)-1); k = min(int(f), len(p)-2); x, y = (np.array(p[k])*(1-f+k)+np.array(p[k+1])*(f-k))*(1080, 1920)
         im, sh, ln = label(i); r = c[10] == 'h'; lx, ly = c[8], c[9]; g = float(eio(seg(u, 0, .22))); e = float(eio(seg(u, .10, .42))); w = float(eio(seg(u, .22, .62)))
-        X0 = lx-40 if r else lx-600; Y0 = ly-125; ramp = np.arange(640, dtype=f32); d = ramp-40 if r else 600-ramp; m = np.clip((w*(ln+80)-d)/60, 0, 1)[None, :, None]*a # the words come out along the line
-        x0, x1 = max(0, X0), min(1080, X0+640); q = o[Y0:Y0+250, x0:x1]; s = slice(x0-X0, x1-X0); q *= 1-(.62+.28*np.clip((float(q[40:220].mean())-70)/90, 0, 1))*sh[:, s]*m[:, s]; al = im[:, s, 3:]/255*m[:, s]; q[:] = q*(1-al)+im[:, s, 2::-1]*al
+        X0 = lx-100 if r else lx-660; Y0 = ly-175; ramp = np.arange(760, dtype=f32); d = ramp-100 if r else 660-ramp; m = np.clip((w*(ln+80)-d)/60, 0, 1)[None, :, None]*a # the words come out along the line
+        x0, x1 = max(0, X0), min(1080, X0+760); q = o[Y0:Y0+350, x0:x1]; s = slice(x0-X0, x1-X0); li = float(np.clip((q[90:270, 60:-60].mean()-60)/80, 0, 1)); q *= 1-(.62+.22*li)*np.clip(sh[:, s]*(1.3+1.5*li), 0, 1)*m[:, s]; al = im[:, s, 3:]/255*m[:, s]; q[:] = q*(1-al)+im[:, s, 2::-1]*al
         M = np.zeros((760, 1080), np.uint8); P = lambda x, y: (int(round(x*16)), int(round((y-360)*16))); dx, dy = lx-x, ly-y; n = max(np.hypot(dx, dy), 1); R = 15
         A = (x+dx/n*R, y+dy/n*R); B = (A[0]+(lx-A[0])*e, A[1]+(ly-A[1])*e)
         if n > R+4: cv2.line(M, P(*A), P(*B), 230, 2, cv2.LINE_AA, 4)

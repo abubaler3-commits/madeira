@@ -83,7 +83,7 @@ PORT = {
  'v1': dict(x=.5, y=.32, farve=(255, 245, 235), glød=90), 'v2': dict(x=.5, y=.5, farve=(255, 220, 190), glød=30), 'v3': dict(x=.5, y=.55, farve=(130, 160, 190), glød=20), 'v4': dict(x=.5, y=.45, farve=(130, 170, 210), glød=30), 'v5': dict(x=.5, y=.38, farve=W, glød=60),
  'v6a': dict(x=.5, y=.35, farve=W, glød=80), 'v6b': dict(x=.7, y=.45, farve=(130, 230, 220), glød=40), 'v7': dict(x=.68, y=.45, farve=W, glød=90), 'v8': dict(x=.5, y=.35, farve=W, glød=90), 'v9': dict(x=.5, y=.4, fra='venstre', s=.3, ind=.3, ud=.3, farve=D, glød=0),
  'v10': dict(x=.5, y=.42, farve=D, glød=0), 'v11': dict(x=.5, y=.55, farve=(60, 140, 255), glød=90), 'v12': dict(x=.5, y=.45, farve=(90, 170, 255), glød=70), 'v13': dict(x=.5, y=.33, farve=D, glød=0), 'v15': dict(x=.5, y=.40, farve=(120, 220, 255), glød=50),
- 'v18': dict(x=.5, y=.30, farve=(255, 245, 235), glød=80), 'v19': dict(x=.5, y=.45, farve=(255, 250, 245), glød=40), 'v20': dict(x=.5, y=.42, farve=W, glød=90), 'v21a': dict(x=.5, y=.55, farve=W, glød=50), 'v21b': dict(x=.5, y=.40, farve=D, glød=0), 'v22': dict(x=.5, y=.42, farve=D, glød=0),
+ 'v18': dict(x=.5, y=.30, farve=(255, 245, 235), glød=80), 'v19': dict(x=.5, y=.45, farve=(255, 250, 245), glød=40), 'v20': dict(x=.5, y=.42, fra='lys'), 'v21a': dict(x=.5, y=.55, farve=W, glød=50), 'v21b': dict(x=.5, y=.40, farve=D, glød=0), 'v22': dict(x=.5, y=.42, farve=D, glød=0),
  'v23': dict(x=.5, y=.45, farve=(60, 130, 255), glød=90), 'v24': dict(x=.5, y=.33, farve=W, glød=110), 'v25a': dict(x=.5, y=.38, farve=W, glød=60), 'v25b': dict(x=.5, y=.36, farve=W, glød=80),
 }
 SLOW = {'intro': .5, 'outro': .5, 'v3': 1, 'v12': 1} # how much of real speed: calm stretches need fewer made frames

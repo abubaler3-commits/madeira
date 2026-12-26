@@ -33,6 +33,8 @@ def nz(seed, c): r = np.random.RandomState(seed); return sum(cv2.resize(r.rand(i
 NZ = nz(8, 4)
 def portal(A, Bm, u, p): # fly into a point of one place and come out in the next: both keep moving forward, so the flight never stops
     x, y = p['x']*W, p['y']*H; e = float(eio(u)); i, w = p.get('ind', 1.5), p.get('ud', .9)*.62; A = rush(A, x, y, i*u**1.7, i*1.7*u**.7*.055); C = rush(Bm, x, y, -w*(1-u)**1.6, w*1.6*(1-u)**.6*.15)
+    if p.get('fra') == 'lys': # into the light and out of it: the whole of the new place comes forward at once, never a shape in the middle
+        m = float(eio(seg(u, .38, .92))); k = .80*np.sin(np.pi*u)**1.3; o = A*(1-m)+C*m; return o+(np.array([196, 232, 252], np.float32)*(1-.10*np.abs(Y/H-.42)[..., None])-o)*k
     if p.get('fra') == 'venstre': d = X[::4, ::4]/W + NZ*.55; v = -.35+1.75*e # the dark comes from behind, from the left
     else: d = np.hypot((X[::4, ::4]-x)/W, (Y[::4, ::4]-y)/H*1.35)*(1+NZ*.42); v = None
     s = p.get('s', .32)*1.75; v = -s*.5+(float(d.max())+s)*u**p.get('e', 1.0) if v is None else v # the opening takes the whole time it has: no sudden change
