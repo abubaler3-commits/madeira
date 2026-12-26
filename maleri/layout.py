@@ -48,7 +48,7 @@ def bar(o, x0, x1, y, h, c, a): # a level line with soft ends in part pixels
 @functools.lru_cache(40)
 def head(big, small):
     def draw(d, z): d.text((430*z, 44*z), big, font=T.F('AmiriBold', 50*z), fill=(*IVORY, 255), anchor='mm', **T.kw); d.text((430*z, 98*z), small, font=T.F('AmiriBold', 33*z), fill=(*PALE, 255), anchor='mm', **T.kw)
-    im = rgba(860, 130, draw, 2); s = cv2.GaussianBlur(im[..., 3], (0, 0), 12)/255; return im, np.clip(s*1.9, 0, 1)[..., None]
+    im = rgba(860, 130, draw, 2); s = cv2.GaussianBlur(cv2.dilate(im[..., 3], np.ones((25, 25))), (0, 0), 12)/255; s = np.clip(s*1.3, 0, 1)*np.clip(np.minimum(np.arange(130), 129-np.arange(130))/22, 0, 1)[:, None]; return im, s[..., None].astype(f32)
 _y = np.arange(1920, dtype=f32)[:, None, None]; TOP = (np.clip((520-_y)/300, 0, 1)**1.3)[:520]
 def where(t): # how far along the line: whole parts and the piece of the present one
     v = max(1, max(i for i in range(26) if START[i] <= max(t, START[1]))); k = part(v); a, b, *_ = PARTS[k]; u = (v-a+float(seg(t, START[v], START[v+1])))/(b-a+1); return v, k, u
@@ -69,7 +69,7 @@ def header(o, t, a, end=False):
         else: lay(o, node(i, s), NX[i]-50, NY-50, a*q)
     def title(b, s, al, dx):
         if al <= 0: return
-        im, sh = head(b, s); x, y = 110+int(round(dx)), 262; w = min(860, 1080-x); x0 = max(0, -x); q = o[y:y+130, x+x0:x+w]; q *= 1-.66*al*sh[:, x0:w]; lay(o, im, x, y, al)
+        im, sh = head(b, s); x, y = 110+int(round(dx)), 262; w = min(860, 1080-x); x0 = max(0, -x); q = o[y:y+130, x+x0:x+w]; q[:] = soft(q, sh[:, x0:w]*al, .34); lay(o, im, x, y, al)
     ar = T.AR; rows = [(3.6, START[1]-.12, 'سورة الانشقاق', 'مكية · ٢٥ آية')]+[(START[p[0]]-.12, START[p[1]+1]-.12 if p[1] < 25 else 97, p[2], f'الآيات {ar(p[0])}–{ar(p[1])}' if p[1] > p[0] else f'الآية {ar(p[0])}') for p in PARTS]
     for x, y, b, s in rows: al = float(eio(seg(t, x, x+.45))*(1-eio(seg(t, y-.25, y)))); title(b, s, al*a, 46*(1-eio(seg(t, x, x+.6))))
 TR = json.load(open(os.environ['ORD'])) if os.environ.get('ORD') else None
@@ -80,7 +80,8 @@ def label(i):
         x = 100*z+ln*z/2 if r else (W-100)*z-ln*z/2
         if w: d.text((x, 108*z), w, font=T.F('AmiriQuran', 60*z), fill=(*PALE, 255), anchor='mm', **T.kw)
         if c[3]: d.text((x, 220*z), c[3], font=T.F('Amiri', 46*z), fill=(*IVORY, 255), anchor='mm', **T.kw)
-    im = rgba(W, H, draw, 2); s = cv2.GaussianBlur(cv2.dilate(im[..., 3], np.ones((9, 9))), (0, 0), 20)/255; return im, s[..., None], ln
+    im = rgba(W, H, draw, 2); A = im[..., 3]; s = cv2.GaussianBlur(cv2.dilate(A, np.ones((31, 31))), (0, 0), 26)/255; n = cv2.GaussianBlur(cv2.dilate(A, np.ones((5, 5))), (0, 0), 5)/255; return im, (np.clip(s*1.25, 0, 1)[..., None], np.clip(n*1.15, 0, 1)[..., None]), ln
+def soft(q, k, dark, z=8, r=2.6): h, w = q.shape[:2]; b = cv2.resize(cv2.GaussianBlur(cv2.resize(q, (max(2, w//z), max(2, h//z)), interpolation=cv2.INTER_AREA), (0, 0), r), (w, h), interpolation=cv2.INTER_CUBIC); return q*(1-k)+b*(1-dark)*k # the ground behind words: out of focus and darker
 def labels(o, t, pos): # pos(stretch, t): how far the stretch has come, 0..1
     for i, c in enumerate(O.K):
         on, off = O.times(c)
@@ -88,7 +89,7 @@ def labels(o, t, pos): # pos(stretch, t): how far the stretch has come, 0..1
         u = t-on; a = float(1-eio(seg(t, off-.22, off))); p = TR[i]; f = np.clip(pos(c[1], t), 0, 1)*(len(p)-1); k = min(int(f), len(p)-2); x, y = (np.array(p[k])*(1-f+k)+np.array(p[k+1])*(f-k))*(1080, 1920)
         im, sh, ln = label(i); r = c[10] == 'h'; lx, ly = c[8], c[9]; g = float(eio(seg(u, 0, .22))); e = float(eio(seg(u, .10, .42))); w = float(eio(seg(u, .22, .62)))
         X0 = lx-100 if r else lx-660; Y0 = ly-175; ramp = np.arange(760, dtype=f32); d = ramp-100 if r else 660-ramp; m = np.clip((w*(ln+80)-d)/60, 0, 1)[None, :, None]*a # the words come out along the line
-        x0, x1 = max(0, X0), min(1080, X0+760); q = o[Y0:Y0+350, x0:x1]; s = slice(x0-X0, x1-X0); li = float(np.clip((q[90:270, 60:-60].mean()-60)/80, 0, 1)); q *= 1-(.62+.22*li)*np.clip(sh[:, s]*(1.3+1.5*li), 0, 1)*m[:, s]; al = im[:, s, 3:]/255*m[:, s]; q[:] = q*(1-al)+im[:, s, 2::-1]*al
+        x0, x1 = max(0, X0), min(1080, X0+760); q = o[Y0:Y0+350, x0:x1]; s = slice(x0-X0, x1-X0); li = float(np.clip((q[90:270, 60:-60].mean()-60)/80, 0, 1)); v = np.clip((w*(ln+80)-d)/260+.25, 0, 1)[None, :, None]*a*float(w > 0); q[:] = soft(q, sh[0][:, s]*v[:, s], .32+.34*li); q *= 1-(.36+.32*li)*sh[1][:, s]*m[:, s]; al = im[:, s, 3:]/255*m[:, s]; q[:] = q*(1-al)+im[:, s, 2::-1]*al
         M = np.zeros((760, 1080), np.uint8); P = lambda x, y: (int(round(x*16)), int(round((y-360)*16))); dx, dy = lx-x, ly-y; n = max(np.hypot(dx, dy), 1); R = 15
         A = (x+dx/n*R, y+dy/n*R); B = (A[0]+(lx-A[0])*e, A[1]+(ly-A[1])*e)
         if n > R+4: cv2.line(M, P(*A), P(*B), 230, 2, cv2.LINE_AA, 4)
@@ -146,7 +147,7 @@ def rule(o, y, a, w=250): # a fine line with a small star in the middle
 HADITH = 'روى البخاري عن أبي رافع قال: صليت مع أبي هريرة العتمة فقرأ ﴿إذا السماء انشقت﴾ فسجد، فقلت له. فقال: سجدت خلف أبي القاسم ﷺ فلا أزال أسجد بها حتى ألقاه.'; assert HADITH in T.flat(T.SRC['21'])
 def intro(o, t):
     k = float(1-eio(seg(t, 3.1, 3.5))); A = lambda a: float(eio(seg(t, a, a+.6)))*k; o *= 1-.22*A(.1)
-    group(o, ((640, 'نور الهداية', 'AmiriBold', 136, IVORY),), A(.12), 16*(1-A(.12))); rule(o, 770, A(.35)); group(o, ((890, 'سورة الانشقاق', 'AmiriBold', 100, PALE),), A(.5), 16*(1-A(.5))); group(o, ((1002, 'مكية · ٢٥ آية · الجزء الثلاثون', 'Amiri', 46, IVORY),), A(.75), 12*(1-A(.75))); group(o, ((1120, 'القارئ سعود الشريم', 'Amiri', 52, IVORY), (1200, 'تفسير ابن كثير', 'Amiri', 46, GOLD)), A(1.0), 12*(1-A(1.0)))
+    group(o, ((500, 'نور الهداية', 'AmiriBold', 136, IVORY),), A(.12), 16*(1-A(.12))); rule(o, 630, A(.35)); group(o, ((750, 'سورة الانشقاق', 'AmiriBold', 100, PALE),), A(.5), 16*(1-A(.5))); group(o, ((862, 'مكية · ٢٥ آية · الجزء الثلاثون', 'Amiri', 46, IVORY),), A(.75), 12*(1-A(.75))); group(o, ((966, 'القارئ سعود الشريم', 'Amiri', 52, IVORY), (1042, 'تفسير ابن كثير', 'Amiri', 46, GOLD)), A(1.0), 12*(1-A(1.0)))
 def outro(o, t):
     a = float(eio(seg(t, 96.1, 96.7))*(1-eio(seg(t, 100.9, 101.3))))
     if a > 0: R = T.wrap(HADITH, T.F('Amiri', 47), TW); group(o, ((1176, '۩', 'Amiri', 66, PALE), (1262, 'تفسير سورة الانشقاق', 'AmiriBold', 44, PALE), *((1342+i*68, l, 'Amiri', 47, IVORY) for i, l in enumerate(R)), (1354+len(R)*68, 'اليسير في اختصار تفسير ابن كثير · ص ١٩٢٥', 'Amiri', 30, (222, 210, 184))), a)

@@ -1,0 +1,43 @@
+# Last cleaning of four stretches, after the enlarging.  rens.py ENLARGED_DIR OUT_DIR id [k…]
+#  v4: the clods that hang in the dust and in the sky go (they came to look like shapes of someone)   v12: no yellow patch and no blue in the sea of fire
+#  v11: no red or yellow bits (they looked like balloons)   v25a: no green in the sky
+#  v9: what stands at the sides goes softly out of focus once the gate is passed (loose palm leaves)   v23: the thing to the left goes, and the chest comes out of the dark
+import sys, os, glob, cv2, numpy as np
+A, B, I = sys.argv[1:4]; F = sorted(glob.glob(f'{A}/{I}/*.jpg')); N = len(F); os.makedirs(f'{B}/{I}', exist_ok=True); W, H = 1080, 1920; f32 = np.float32
+KS = [int(x) for x in sys.argv[4:]] or range(N); ss = lambda x, a, b: (lambda v: v*v*(3-2*v))(np.clip((x-a)/(b-a), 0, 1)); Y, X = np.mgrid[0:H, 0:W].astype(f32); G = np.array([.114, .587, .299], f32)
+_c = {}
+def rd(k):
+    if k not in _c:
+        if len(_c) > 14: _c.pop(next(iter(_c)))
+        _c[k] = cv2.imread(F[k])
+    return _c[k]
+small = lambda o: cv2.resize(o, (270, 480), interpolation=cv2.INTER_AREA)
+D = cv2.DISOpticalFlow_create(cv2.DISOPTICAL_FLOW_PRESET_MEDIUM); gr = lambda k: cv2.cvtColor(small(rd(k)), cv2.COLOR_BGR2GRAY)
+def home(k, j): # picture j as seen from where the camera stands in picture k
+    q = D.calc(gr(k), gr(j), None); y, x = np.mgrid[8:480:12, 8:270:12]; a = np.stack([x.ravel(), y.ravel()], 1).astype(f32); M, _ = cv2.findHomography(a, a+q[y.ravel(), x.ravel()], cv2.RANSAC, 1.5)
+    S = np.diag([4., 4., 1.]); return cv2.warpPerspective(rd(j), S@M@np.linalg.inv(S), (W, H), flags=cv2.INTER_LINEAR | cv2.WARP_INVERSE_MAP, borderMode=cv2.BORDER_REPLICATE)
+def others(k, q, steps): # what usually stands in each place, by brightness
+    J = sorted({int(np.clip(k+s, 0, N-1)) for s in steps}); P = np.stack([home(k, j) for j in J]); L = np.stack([cv2.GaussianBlur(p, (0, 0), 6).astype(f32)@G for p in P]); n = np.argsort(L, 0); r = q*(len(J)-1); a = int(r); w = r-a
+    t = lambda m: np.take_along_axis(P, n[m][None, ..., None], 0)[0].astype(f32); return t(a)*(1-w)+t(min(a+1, len(J)-1))*w
+lum = lambda o, s: cv2.resize(cv2.GaussianBlur(small(o).astype(f32)@G, (0, 0), s), (W, H), interpolation=cv2.INTER_CUBIC)
+grow = lambda m, r, s: cv2.resize(cv2.GaussianBlur(cv2.dilate(cv2.resize(m, (270, 480), interpolation=cv2.INTER_AREA), cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (r, r))), (0, 0), s), (W, H), interpolation=cv2.INTER_CUBIC)
+for k in KS:
+    o = rd(k).astype(f32)
+    if I == 'v4':
+        R = others(k, .72, (-20, -15, -10, -6, 0, 6, 10, 15, 20)); d = lum(R, 3)-lum(o, 3); hz = float(np.interp(k, (0, N-1), (238, 205))); sky = 1-ss(Y, hz-14, hz+4) # the sky: anything dark that flies in it
+        m = np.maximum(ss(d, 7, 20)*(1-ss(Y, 900, 1040)), sky*ss(d, 2, 7)); m = np.clip(grow(m, 13, 3.2)*1.25, 0, 1)[..., None]; o = o*(1-m)+R*m
+    elif I == 'v12':
+        R = others(k, .35, (-22, -16, -11, 0, 11, 16, 22)); d = lum(o, 9)-lum(R, 9); m = ss(d, 13, 26)*ss(Y, 640, 700)*(1-ss(Y, 1000, 1120)); m = np.clip(grow(m, 21, 5)*1.2, 0, 1)[..., None]; o = o*(1-m)+R*m
+        w = (ss(o[..., 0]-.85*o[..., 2], 2, 22)*ss(Y, 740, 800))[..., None]; L = (o@G)[..., None]; w = cv2.GaussianBlur(w, (0, 0), 5)[..., None]; o = o*(1-w)+L*np.array([.22, .55, 1.75], f32)*w
+    elif I == 'v11': o[..., 1] = np.maximum(o[..., 1], o[..., 2]/1.55); o[..., 0] = np.maximum(o[..., 0], o[..., 1]/1.75) # all that flies is of the same clay as the tower
+    elif I == 'v25a':
+        w = (ss(lum(o, 2), 105, 150)*(1-ss(Y, 620, 760)))[..., None]; q = o.copy(); q[..., 1] = np.minimum(q[..., 1], q[..., 2]*.90); q[..., 0] = np.minimum(q[..., 0], np.maximum(q[..., 1]*.93, o[..., 0]*.6)); o = o*(1-w)+q*w
+    elif I == 'v9':
+        a = float(ss(k, 34, 52)); s = np.clip(np.maximum(1-ss(X, 290, 420), ss(X, 735, 860)), 0, 1)*(1-ss(Y, 400, 580))*a
+        if a > 0:
+            b1, b2 = (cv2.GaussianBlur(o, (0, 0), z) for z in (9, 24)); u = s[..., None]; o = np.where(u < .5, o*(1-2*u)+b1*2*u, b1*(2-2*u)+b2*(2*u-1))
+    elif I == 'v23':
+        cx = np.interp(k, (0, 36, N-1), (542, 495, 495)); M = cv2.remap(o, (2*cx-X).astype(f32), Y, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE); m = (1-ss(X+26*np.sin(Y/37), 268, 372))*ss(Y, 330, 420)*(1-ss(Y, 690, 742)); m = m[..., None]; o = o*(1-m)+M*m
+        L = lum(o, 5); up = ss(Y, 700, 800)*(1-ss(L, 60, 120)); g = cv2.GaussianBlur(o, (0, 0), 1.2); z = (g@G)[..., None]; v = 255*np.power(np.clip(z/255, 0, 1), .54)*.95; u = up[..., None] # dark wood and iron, warm
+        t = v*np.array([.52, .86, 1.28], f32)+(g-z)*.35+(o-g)*1.6; o = o*(1-u)+np.maximum(o, t)*u
+    cv2.imwrite(f'{B}/{I}/{k:04d}.jpg', np.clip(np.rint(o), 0, 255).astype(np.uint8), [1, 96])

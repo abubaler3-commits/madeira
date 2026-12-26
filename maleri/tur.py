@@ -2,9 +2,11 @@
 import sys, os, subprocess, functools, json, numpy as np, cv2
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import text as T, rejse as RJ, layout as Y0, stoev as A0
-S = os.environ['MAL_DATA']; W, H, FPS, DUR = 1080, 1920, 24, 104.04; T.VY = 1232
+S = os.environ['MAL_DATA']; W, H, FPS, DUR = 1080, 1920, int(os.environ.get('FPS', 60)), 104.04; T.VY = 1232
 eio = lambda u: (lambda v: v*v*(3-2*v))(np.clip(u, 0, 1)); seg = lambda t, a, b: np.clip((t-a)/(b-a), 0, 1)
-DIR = os.environ.get('TUR', 'tur2')
+DIR = os.environ.get('TUR', 'tur2'); GANG = json.load(open(os.environ['GANG'])) if os.environ.get('GANG') else {} # an even pace through each stretch (jaevn.py gang)
+if os.environ.get('RIFE'): from mellem import mellem
+else: mellem = None
 G = [(r[0], round(r[1]*6)/6, round(r[2]*6)/6) for r in RJ.R] # joints lie on whole groups of four frames, so every frame is shown as it was made
 @functools.lru_cache(64)
 def count(i): d = f'{S}/{DIR}/{i}'; return len(os.listdir(d)) if os.path.isdir(d) else 0
@@ -17,11 +19,13 @@ X, Y = np.meshgrid(np.arange(W, dtype=np.float32), np.arange(H, dtype=np.float32
 def frame(i, f):
     n = count(i); f = float(np.clip(f, 0, n-1)); k = int(f+1e-3); u = f-k
     if u < .02 or k+1 >= n: return src(i, k).astype(np.float32)
+    if mellem: o = mellem((i, k), src(i, k), src(i, k+1), u); return o+(o-cv2.GaussianBlur(o, (0, 0), 1.6))*(.44*u*(1-u)) # a made-up picture is a little softer than the two beside it
     F, B = (cv2.resize(q, (W, H), interpolation=cv2.INTER_LINEAR)*(W/288) for q in flow(i, k)); g = lambda I, Q, w: cv2.remap(I, X+Q[..., 0]*w, Y+Q[..., 1]*w, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE).astype(np.float32)
     w = u*u*(3-2*u); return g(src(i, k), F, -u)*(1-w) + g(src(i, k+1), B, -(1-u))*w
 LAP = 1/4 # seconds that two stretches share, before and after the joint, when the camera flies through an opening
 def ends(j): i, a, b = G[j]; return a - (LAP if j and RJ.PORT.get(G[j-1][0]) else 0), b + (LAP if RJ.PORT.get(i) else 0)
-def far(i, t): j = next(k for k, g in enumerate(G) if g[0] == i); a, b = ends(j); return (t-a)/(b-a)
+def far(i, t):
+    j = next(k for k, g in enumerate(G) if g[0] == i); a, b = ends(j); u = (t-a)/(b-a); c = GANG.get(i); return u if c is None else float(np.interp(u, c, np.linspace(0, 1, len(c))))
 def at(j, t): i = G[j][0]; u = far(i, t); return A0.air(frame(i, u*(count(i)-1)), i, t, u)
 def zoom(o, x, y, z): return o if abs(z-1) < 1e-3 else cv2.warpAffine(o, np.float32([[z, 0, x*(1-z)], [0, z, y*(1-z)]]), (W, H), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT)
 def rush(o, x, y, l, v): # the same zoom with the blur of its own speed: this also softens what lies outside the picture while it is still small
@@ -59,7 +63,7 @@ def compose(t):
     o = picture(t); lo = cv2.resize(cv2.GaussianBlur(cv2.resize(o, (54, 96), interpolation=cv2.INTER_AREA), (0,0), 2.4), (W, H), interpolation=cv2.INTER_CUBIC)
     o = o*VIG[..., None]; o += np.clip(lo-120, 0, 255)*.10 # light spills a little, as in a lens
     txt = float(eio(seg(t, 3.4, 3.8))*(1-eio(seg(t, 95.5, 96.0)))); end = float(eio(seg(t, 95.9, 96.5))); s = (SCRIM*(.86*txt + .74*end + .35*(1-txt-end if txt+end < 1 else 0)))[..., None]; o = o*(1-s) + (lo*.16 + np.array([16, 12, 10], np.float32))*s
-    g = GR[int(t*24) % 6]; o += cv2.resize(g, (W, H))[..., None]*2.4
+    g = GR[int(t*30) % 6]; o += cv2.resize(g, (W, H))[..., None]*2.4
     Y0.header(o, t, txt)
     if 6 < t < 95.8: Y0.labels(o, t, far)
     n, a = verse_at(t)
@@ -69,7 +73,7 @@ def compose(t):
     if txt > 0: Y0.foot(o, txt)
     if t < 3.6: Y0.intro(o, t)
     if t > 96: Y0.outro(o, t)
-    o *= float(eio(seg(t, -.1, .35))*(1-.96*eio(seg(t, 103.55, 104.0)))); return np.clip(o, 0, 255).astype(np.uint8)
+    o *= float(eio(seg(t, -.1, .35))*(1-.96*eio(seg(t, 103.55, 104.0)))); return np.clip(np.rint(o), 0, 255).astype(np.uint8)
 if __name__ == '__main__':
     cv2.setNumThreads(1)
     if sys.argv[1] == 'still':
@@ -77,6 +81,6 @@ if __name__ == '__main__':
         if len(ts) == 1: cv2.imwrite(sys.argv[2], compose(ts[0]), [1, 92])
         else: R = [cv2.resize(compose(t), (324, 576), interpolation=cv2.INTER_AREA) for t in ts]; n = min(8, len(R)); R += [R[0]*0]*(-len(R) % n); cv2.imwrite(sys.argv[2], np.vstack([np.hstack(R[i:i+n]) for i in range(0, len(R), n)]), [1, 88])
     else:
-        a, b = (int(round(float(x)*FPS)) for x in sys.argv[3:5]); p = subprocess.Popen(['ffmpeg', '-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'bgr24', '-s', f'{W}x{H}', '-r', str(FPS), '-i', '-', '-c:v', 'libx264', '-preset', 'medium', '-crf', '16', '-pix_fmt', 'yuv420p', '-threads', '1', sys.argv[2]], stdin=subprocess.PIPE)
+        a, b = (int(round(float(x)*FPS)) for x in sys.argv[3:5]); p = subprocess.Popen(['ffmpeg', '-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'bgr24', '-s', f'{W}x{H}', '-r', str(FPS), '-i', '-', '-c:v', 'libx264', '-preset', 'medium', '-crf', '16', '-vf', 'scale=out_color_matrix=bt709:out_range=tv', '-pix_fmt', 'yuv420p', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-color_range', 'tv', '-threads', '1', sys.argv[2]], stdin=subprocess.PIPE)
         for f in range(a, b): p.stdin.write(compose(f/FPS).tobytes())
         p.stdin.close(); p.wait()
