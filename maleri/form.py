@@ -148,7 +148,7 @@ for k in KS:
         R = others(k, .4, (-26, -20, -15, -10, -5, 0, 5, 10, 15, 20, 26)); d = np.abs(up(bl(sm(o-R), 1.5))).max(-1); m = np.clip(up(bl(cv2.dilate(sm(ss(d, 6, 12)*(1-ss(X, 135, 165))), EL(9)), 2.5))*1.3, 0, 1); o = mix(o, R, m) # what flickers on the wall
     elif I == 'v22':
         if 20 < k < 29: a = ss(X, 560, 600); t = (k-20)/9; R = home(k, 20)*(1-t)+home(k, 29)*t if False else home(k, 29 if k > 24 else 20); o = mix(o, R, a)
-        l = float(ss(k, 19, 23)); w = (1-ss(X, ip(k, (20, 26, 72), (330, 360, 340)), ip(k, (20, 26, 72), (370, 400, 380))))*l; r = ss(X, ip(k, (44, 72), (610, 640)), ip(k, (44, 72), (650, 690)))*(1-ss(X, 1000, 1050))*float(ss(k, 43, 46)); w = np.maximum(w, r); q = bl(o, 7)*.42; q = q+(bl(o, 1.5)-bl(o, 7))*.30; o = mix(o, q, w) # closed: dark, and nothing to see through it
+        l = float(ss(k, 19, 23)); w = (1-ss(X, ip(k, (20, 26, 72), (330, 360, 340)), ip(k, (20, 26, 72), (370, 400, 380))))*l; r = ss(X, ip(k, (44, 72), (610, 640)), ip(k, (44, 72), (650, 690)))*(1-ss(X, 1000, 1050))*float(ss(k, 43, 46)); w = np.maximum(w, r); q = bl(o, 6)*.86; q = q+(bl(o, 1.5)-bl(o, 6))*.42; q = q*(.62+.38*np.array([.92, 1, 1.12], f32)); o = mix(o, q, w) # closed: dark, and nothing to see through it
     elif I == 'v23': L = (o@G)[..., None]; w = ss(o[..., 0]-.72*o[..., 2], 0, 5)*ss(Y, 660, 720)*ss(L[..., 0], 1.5, 6); o = mix(o, L*np.array([.55, .9, 1.3], f32), up(bl(sm(w), 3)))
     elif I == 'v24':
         a = float(ss(k, 3, 10)); R = sum(home(k, j) for j in (0, 2, 4))/3; m = (1-ss(X, 330, 470))*(1-ss(Y, ip(k, (0, 3, 16, 21, 80), (450, 585, 575, 425, 390)), ip(k, (0, 3, 16, 21, 80), (545, 640, 628, 520, 480))))*a; o = mix(o, R, m)
