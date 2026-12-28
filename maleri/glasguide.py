@@ -22,12 +22,12 @@ def current(a, d, v, base=1., soft=.10, pulse=.9): # the light has come as far a
     m = warm(a)[..., None]; on = np.clip((v-d)/soft, 0, 1)[..., None]; fr = np.exp(-((v-d-soft*.6)/(soft*.9))**2)[..., None]; return a*(1-m)+(cold(a)*(1-on)+a*base*on+a*fr*pulse)*m
 def away(x, y, sx=1., sy=1., n=.10): d = np.hypot((X-x*W)/W*sx, (Y-y*H)/W*sy)+(ns(X*1.7, Y*1.7)-.5)*n; return (d-d.min())/(d.max()-d.min())
 def shine(o, x, y, r, a, c=(90, 150, 255)): return o+np.exp(-(((X-x)**2+(Y-y)**2)/(r*r)))[..., None]*f32(c)*a
-def sparks(o, k, n, seed, src, vel, life=26, size=1.5, a=1., c=(110, 175, 255)): # small embers: src(r) -> x, y in pixels; vel(r) -> pixels per frame
+def sparks(o, k, n, seed, src, vel, life=26, size=1.5, a=1., c=(92, 156, 250)): # small embers: src(r) -> x, y in pixels; vel(r) -> pixels per frame
     r = np.random.RandomState(seed); M = np.zeros((H, W), np.uint8)
     for j in range(n):
         q = r.rand(6); t = (k+q[0]*life) % life; g = int((k+q[0]*life)//life); q = np.random.RandomState(seed*991+j*37+g).rand(6); x0, y0 = src(q); vx, vy = vel(q); x, y = x0+vx*t+3*np.sin(t*.3+j), y0+vy*t; b = np.sin(np.pi*t/life)
-        if 0 <= x < W and 0 <= y < H: cv2.circle(M, (int(x*16), int(y*16)), int(size*(.5+q[4])*16), int(255*b), -1, cv2.LINE_AA, 4)
-    M = M.astype(f32); return o+(M+G(M, 3)*2.2)[..., None]/255*f32(c)*a
+        if 0 <= x < W and 0 <= y < H: l = 1.1*min(1., 14/(np.hypot(vx, vy)+1e-6)); cv2.line(M, (int((x-vx*l)*16), int((y-vy*l)*16)), (int(x*16), int(y*16)), int(255*b*(.35+.65*q[4])), max(1, int(round(size*(.4+.9*q[5])))), cv2.LINE_AA, 4)
+    M = M.astype(f32); return o+(M+G(M, 2.5)*1.3)[..., None]/255*f32(c)*a
 def back(u, z=.34, push=.16): return z*(1-ease(seg(u, -.12, .62)))+push*ease(seg(u, .55, 1.25)) # metres ahead of the place the picture was painted from: out of the light, a breath, and in again
 S = {}
 def scene(*ids):
@@ -36,7 +36,7 @@ def scene(*ids):
         return f
     return d
 def frame(i, k, n):
-    u = k/(n-1); f = S.get(i, plain); r = f(i, u, k, n); a, N, pos, rot, over = (*r, None)[:5]; o = F.view(a.astype(f32), N.astype(f32), pos, *rot, tear=1.12); return (over(o) if over else o).clip(0, 255).astype(np.uint8)
+    u = k/(n-1); f = S.get(i, plain); r = f(i, u, k, n); a, N, pos, rot, over = (*r, None)[:5]; pos = (pos[0]*1.35, pos[1]*1.35, pos[2]*1.15); rot = tuple(v*1.2 for v in rot); o = F.view(a.astype(f32), N.astype(f32), pos, *rot, tear=1.12); return (over(o) if over else o).clip(0, 255).astype(np.uint8)
 def plain(i, u, k, n):
     a = img(i); return current(a, away(.5, .55), -.1+1.5*ease(seg(u, -.05, .7))), raw(i)*.55, (.10*np.sin(u*2.2-1), .03*np.sin(u*3), back(u)), (0, 0, 0)
 if __name__ == '__main__':
