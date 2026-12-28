@@ -27,15 +27,15 @@ class Pas:
         haze = np.exp(-(R/(.62 if s.d.any() else .95))**2)*(.85+s.S[0]*.9); o = o*(1-.50*k*np.exp(-(R/.9)**2)[..., None]); o += (haze*k*.66)[..., None]*s.cop*s.dim+(np.exp(-(R/.13)**2)*k**.7*.95)[..., None]*s.hot*s.dim
         if s.k == 'ring':
             for j in range(4): rr = ((u*1.5+j/4) % 1)*1.25; o += (np.exp(-((np.hypot(X-mid[0], (Y-mid[1])*1.04)/W+s.N*.03-rr)/(.012+.035*rr))**2)*k*(1-rr/1.3)*.8)[..., None]*s.cop*s.dim
-        w = 1+(np.sin(np.pi*u)*30); side = s.d if s.d.any() else np.float64([.55, 1.0]) # the current itself: from the first thing, close by us, and on into the next
-        P = bez(s.a*0+qa, (qa+qb)/2+np.float64([side[1], side[0]])*70*np.sin(np.pi*u), qb) if s.d.any() else bez(mid, mid+(W*.10, H*.30), (W*(.30+.4*u), H*1.10)); m = beam(P, w*.35, w*(.45 if s.d.any() else 1.5)); o += (G(m, 3)*k*.55)[..., None]*s.hot*s.dim+(G(m, 16)*k*.75)[..., None]*s.cop*s.dim
+        w = (1+np.sin(np.pi*u)*30)*(0 if s.dim < 1 else .6 if s.k == 'ring' else 1); side = s.d if s.d.any() else np.float64([.55, 1.0]) # the current itself: from the first thing, close by us, and on into the next
+        P = bez(s.a*0+qa, (qa+qb)/2+np.float64([side[1], side[0]])*70*np.sin(np.pi*u), qb) if s.d.any() else bez(mid, mid+(W*.10, H*.30), (W*(.30+.4*u), H*1.10)); m = beam(P, w*.35, w*(.45 if s.d.any() else 1.5))*(w > 0); o += (G(m, 3)*k*.55)[..., None]*s.hot*s.dim+(G(m, 16)*k*.75)[..., None]*s.cop*s.dim
         return o
     def embers(s, o, u, h=.028): # sparks torn along by the speed
         if not s.glow: return o
         M = np.zeros((H, W), np.uint8); k = np.sin(np.pi*np.clip(u, 0, 1))**.8
         if s.d.any(): run = 1/(1+np.exp(-9*(u-.5))); v = 9*run*(1-run); near = .35+s.q[:, 2]*1.3; x = (s.q[:, 0]*1.2-.1)*W+s.d[0]*W*run*near; y = (s.q[:, 1]*1.2-.1)*H+s.d[1]*H*run*near; vx, vy = s.d[0]*W*v*near*.022, s.d[1]*H*v*near*.022; x, y = x % W, y % H; z = 1/near; f = np.ones(len(x))
         else: z = (s.q[:, 2]-u*.8) % 1+.14; x = (s.q[:, 0]-.5)*W*1.05/z; y = (s.q[:, 1]-.5)*H*1.05/z; g = .055*np.sin(np.pi*u)+.004; vx, vy = x*g/z*.5, y*g/z*.5; x += .5*W; y += .42*H; f = np.clip((1.14-z)/.2, 0, 1)
-        l = np.hypot(vx, vy)+1e-6; c = np.minimum(1, 26/l); vx, vy = vx*c, vy*c # short dashes, never long lines
+        l = np.hypot(vx, vy)+1e-6; c = np.minimum(1, (5+26*s.q[:, 5]**2)/l); vx, vy = vx*c, vy*c # short dashes, never long lines
         for j in np.flatnonzero((x > -40) & (x < W+40) & (y > -40) & (y < H+40)): r = (.5+1.1*s.q[j, 4]**2)/z[j]**.6; cv2.line(M, (int((x[j]-vx[j]/2)*8), int((y[j]-vy[j]/2)*8)), (int((x[j]+vx[j]/2)*8), int((y[j]+vy[j]/2)*8)), int(255*f[j]*(.30+.70*s.q[j, 3])), max(1, int(r+.8)), cv2.LINE_AA, 3)
         M = M.astype(f32)/255; return o+((M+G(M, 4)*1.6)*k)[..., None]*f32([120, 178, 255])*.9
     def frame(s, u, du): # the shutter is open for half of the time between two pictures
