@@ -41,6 +41,6 @@ def picture(u, t=None):
             if ok[i]: cv2.fillPoly(C, [A[i]], c1[i], cv2.LINE_AA, 3); cv2.fillPoly(C, [B[i]], c2[i], cv2.LINE_AA, 3)
     draw(0, n); k = up(b)[..., None]*(1-w); C[:] = np.clip(C*(1-k)+np.array((26, 30, 42), f32)*k, 0, 255); draw(n, N)
     m = (ss(Y, Y0, Y0+30)*(1-ss(Y, Y1-30, Y1)))[Y0:Y1, :, None]; o[Y0:Y1] = o[Y0:Y1]*(1-m)+cv2.resize(C, (W, Y1-Y0), interpolation=cv2.INTER_AREA).astype(f32)*m
-    z = 1+.075*u; return cv2.warpAffine(o, np.float32([[z, 0, 540*(1-z)], [0, z, 1180*(1-z)]]), (W, H), flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE)
-place = lambda x, y, u: (540+(x-540)*(1+.075*u), 1180+(y-1180)*(1+.075*u)) # where a point of the tree stands in the picture
+    z = 1+.075*u; return cv2.warpAffine(o, np.float32([[z, 0, 540*(1-z)], [0, z, 1180*(1-z)+48]]), (W, H), flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE)
+place = lambda x, y, u: (540+(x-540)*(1+.075*u), 1228+(y-1180)*(1+.075*u)) # where a point of the tree stands in the picture
 if __name__ == '__main__': import time; q = time.time(); R = [picture(float(u)) for u in sys.argv[2:]]; print('s each', (time.time()-q)/len(R)); cv2.imwrite(sys.argv[1], np.clip(np.hstack(R), 0, 255).astype(np.uint8), [1, 92])

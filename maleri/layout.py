@@ -82,19 +82,18 @@ def label(i):
         if c[3]: d.text((x, 220*z), c[3], font=T.F('Amiri', 46*z), fill=(*IVORY, 255), anchor='mm', **T.kw)
     im = rgba(W, H, draw, 2); A = im[..., 3]; s = cv2.GaussianBlur(cv2.dilate(A, np.ones((31, 31))), (0, 0), 26)/255; n = cv2.GaussianBlur(cv2.dilate(A, np.ones((5, 5))), (0, 0), 5)/255; return im, (np.clip(s*1.25, 0, 1)[..., None], np.clip(n*1.15, 0, 1)[..., None]), ln
 def soft(q, k, dark, z=8, r=2.6): h, w = q.shape[:2]; b = cv2.resize(cv2.GaussianBlur(cv2.resize(q, (max(2, w//z), max(2, h//z)), interpolation=cv2.INTER_AREA), (0, 0), r), (w, h), interpolation=cv2.INTER_CUBIC); return q*(1-k)+b*(1-dark)*k # the ground behind words: out of focus and darker
-def labels(o, t, pos): # pos(stretch, t): how far the stretch has come, 0..1
+def labels(o, t, pos): # pos(stretch, t): how far the stretch has come, 0..1.  In order: the ring on the thing, the line to the corner, the line under the words, and the words from right to left as they are recited
     for i, c in enumerate(O.K):
-        on, off = O.times(c)
-        if not on <= t < off: continue
-        u = t-on; a = float(1-eio(seg(t, off-.22, off))); p = TR[i]; f = np.clip(pos(c[1], t), 0, 1)*(len(p)-1); k = min(int(f), len(p)-2); x, y = (np.array(p[k])*(1-f+k)+np.array(p[k+1])*(f-k))*(1080, 1920)
-        im, sh, ln = label(i); r = c[10] == 'h'; lx, ly = c[8], c[9]; g = float(eio(seg(u, 0, .22))); e = float(eio(seg(u, .10, .42))); w = float(eio(seg(u, .22, .62)))
-        X0 = lx-100 if r else lx-660; Y0 = ly-175; ramp = np.arange(760, dtype=f32); d = ramp-100 if r else 660-ramp; m = np.clip((w*(ln+80)-d)/60, 0, 1)[None, :, None]*a # the words come out along the line
-        x0, x1 = max(0, X0), min(1080, X0+760); q = o[Y0:Y0+350, x0:x1]; s = slice(x0-X0, x1-X0); li = float(np.clip((q[90:270, 60:-60].mean()-60)/80, 0, 1)); v = np.clip((w*(ln+80)-d)/260+.25, 0, 1)[None, :, None]*a**3*float(w > 0); q[:] = soft(q, sh[0][:, s]*v[:, s], .32+.34*li); q *= 1-(.36+.32*li)*sh[1][:, s]*m[:, s]*a**2; al = im[:, s, 3:]/255*m[:, s]; q[:] = q*(1-al)+im[:, s, 2::-1]*al
+        on, off = O.times(c); u = t-on+O.LEAD
+        if u < 0 or t >= off: continue
+        a = float(1-eio(seg(t, off-.22, off))); p = TR[i]; f = np.clip(pos(c[1], t), 0, 1)*(len(p)-1); k = min(int(f), len(p)-2); x, y = (np.array(p[k])*(1-f+k)+np.array(p[k+1])*(f-k))*(1080, 1920)
+        im, sh, ln = label(i); r = c[10] == 'h'; lx, ly = c[8], c[9]; g, e, w, m, v = (float(eio(seg(u, *q))) for q in ((0, .14), (.06, .24), (.22, .40), (.30, .76), (.18, .56)))
+        X0 = lx-100 if r else lx-660; Y0 = ly-175; d = (130+ln if r else 690)-np.arange(760, dtype=f32); m = np.clip((m*(ln+60+110)-d)/110, 0, 1)[None, :, None]*a
+        x0, x1 = max(0, X0), min(1080, X0+760); q = o[Y0:Y0+350, x0:x1]; s = slice(x0-X0, x1-X0); li = float(np.clip((q[90:270, 60:-60].mean()-60)/80, 0, 1)); q[:] = soft(q, sh[0][:, s]*v*a**2, .32+.34*li); q *= 1-(.36+.32*li)*sh[1][:, s]*m[:, s]*a; al = im[:, s, 3:]/255*m[:, s]; q[:] = q*(1-al)+im[:, s, 2::-1]*al
         M = np.zeros((760, 1080), np.uint8); P = lambda x, y: (int(round(x*16)), int(round((y-360)*16))); dx, dy = lx-x, ly-y; n = max(np.hypot(dx, dy), 1); R = 15
         A = (x+dx/n*R, y+dy/n*R); B = (A[0]+(lx-A[0])*e, A[1]+(ly-A[1])*e)
-        if n > R+4: cv2.line(M, P(*A), P(*B), 230, 2, cv2.LINE_AA, 4)
-        z = ln*w*(1 if r else -1)
-        if w > 0: cv2.line(M, P(lx, ly), P(lx+z, ly), 230, 2, cv2.LINE_AA, 4)
+        if n > R+4 and e > 0: cv2.line(M, P(*A), P(*B), 230, 2, cv2.LINE_AA, 4)
+        if w > 0: cv2.line(M, P(lx, ly), P(lx+ln*w*(1 if r else -1), ly), 230, 2, cv2.LINE_AA, 4)
         cv2.circle(M, P(x, y), int(R*g*16), 255, 2, cv2.LINE_AA, 4); cv2.circle(M, P(x, y), int(5*g*16), 255, -1, cv2.LINE_AA, 4)
         v = (u % 1.5)/1.1; ping = np.zeros_like(M)
         if v < 1: cv2.circle(ping, P(x, y), int((R+46*v)*16), int(170*(1-v)**1.5*g), 2, cv2.LINE_AA, 4)

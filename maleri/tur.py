@@ -61,11 +61,12 @@ _y = np.linspace(0, 1, H, dtype=np.float32)[:, None]; _x = np.linspace(-1, 1, W,
 SCRIM = np.clip((_y-.535)/.13, 0, 1); SCRIM = SCRIM*SCRIM*(3-2*SCRIM)*(1-.42*np.clip((_y-.86)/.14, 0, 1)) # dark behind the text, and the ground of the place comes back below it
 VIG = 1-.20*np.clip(_x*_x*.7 + (np.clip(.2-_y, 0, 1)/.2)**2*.6, 0, 1)
 r = np.random.RandomState(4); GR = [cv2.GaussianBlur(r.randn(H//2, W//2).astype(np.float32), (0,0), .7) for _ in range(6)]
+def swap(i): return min(T.LINES[i]['start']-.06, max(T.LINES[i-1]['end']+.06, T.LINES[i]['start']-.30)) if i else 3.42 # when the next verse takes the place of the last: not before its last word is said
 def verse_at(t):
-    L = T.LINES
-    for i, l in enumerate(L):
-        a = l['start']-.22 if i else 3.55; b = (L[i+1]['start']-.30) if i+1 < len(L) else 95.75
-        if a <= t < b: return i, float(min(1, (t-a)/.22, (b-t)/.16))
+    n = len(T.LINES)
+    for i in range(n):
+        a, b = swap(i), swap(i+1) if i+1 < n else 95.75
+        if a <= t < b: return i, float(min(1, (t-a)/.14, (b-t)/.12))
     return None, 0
 def compose(t):
     o = picture(t); lo = cv2.resize(cv2.GaussianBlur(cv2.resize(o, (54, 96), interpolation=cv2.INTER_AREA), (0,0), 2.4), (W, H), interpolation=cv2.INTER_CUBIC)
