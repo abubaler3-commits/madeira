@@ -1,12 +1,12 @@
 # The Danish film: the same recitation told in a world of glass. Everything is clear, cold glass in deep teal darkness, and one warm copper light runs through all of it; the camera follows that light from thing to thing.
 # Nobody is in it. Only the two hands that the surah itself speaks of (the right hand, and behind the back) are seen, as glass, without a body.
 import json, sys, rejse as RJ
-LOOK = 'Cinematic macro 3D scientific visualization, everything made of translucent frosted glass like a living x-ray, soft pale rim light on every edge, fine inner structure visible through the surface, thin glowing copper orange filaments of light and tiny ember sparks inside, deep dark teal to black background with a soft gradient, volumetric haze, shallow depth of field, extremely fine detail, elegant, high-end commercial. Vertical picture; the subject fills the upper two thirds, the lowest third falls off into calm darkness. No people, no faces, no writing, no letters.'
+LOOK = 'High-end cinematic 3D scientific visualization, macro lens, seen close from a slightly low three-quarter angle, large in the frame, strong sense of depth. Everything is smoky blue grey translucent glass like a living x-ray, soft diffused light, delicate soft rim light, fine inner structures visible through the surface; inside it thin filaments of warm peach copper light and tiny drifting ember sparks. Background deep desaturated teal to blue black with a soft gradient and faint out of focus shapes of the same glass far behind. Shallow depth of field, volumetric haze, photographic realism, elegant, restrained. Vertical picture, the subject in the upper two thirds, the lower third dark, soft and quiet. No people, no faces, no writing, no letters.'
 MOVE = 'One unbroken slow cinematic camera flight. Translucent glass in deep teal darkness, glowing copper light travels through the glass like a living current, tiny ember sparks drift past the camera. Elegant fluid motion, high-end 3D visualization. Nobody is in the scene.'
 P = { # id: (what the picture shows, what happens there)
  'intro': ('one perfect intact transparent glass dome of the heavens standing over a thin disc of dark still water, hundreds of tiny stars and faint thin copper orbit lines inside the dome, one small warm ember glowing in its centre',
    'A small ember lights up in the dark, copper light spreads up through a transparent dome of the heavens, star after star lights inside it, thin orbit lines turn slowly.'),
- 'v1': ('a gigantic translucent glass dome of the night sky filled with tiny stars, torn open by one huge jagged glowing copper crack that runs from the top down to the horizon, large curved glass pieces drifting apart on both sides, molten warm light pouring through the gap',
+ 'v1': ('looking up at the immense curved glass vault of the night heavens above a dark flat horizon, filled with thousands of tiny stars, one huge jagged crack of molten copper light tears it open from the top down to the horizon, thick broken glass edges, curved pieces of the vault drifting apart to the left and to the right',
    'The glass heaven cracks: a glowing fissure tears from the top down to the horizon and opens wide, curved pieces of glass drift apart to both sides, warm light pours through.'),
  'v2': ('two enormous curved translucent glass shells of the heaven standing opened to the left and to the right, many thin layers in the glass, concentric rings of copper light spreading through the layers like waves of sound, deep space with stars between the shells',
    'Rings of copper light spread through the layers of glass like waves of sound, and the two enormous shells obey and glide slowly open to the left and to the right, stars stream between them.'),
@@ -20,7 +20,7 @@ P = { # id: (what the picture shows, what happens there)
    'A small glowing ember climbs step after step up the endless steep glass staircase, leaving light on every step behind it, the camera climbs with it toward the warm light above.'),
  'v6b': ('one thick translucent glass vessel with a glowing copper current inside that divides into two branches, the right branch opens into delicate glowing glass flowers and leaves, the left branch turns into cracked black coal with grey smoke',
    'The glowing current reaches the place where the way divides: to the right glass flowers open and shine, to the left the branch blackens and smokes, the camera turns to the right.'),
- 'v7': ('one open translucent glass hand, palm up, seen close, thumb on the right side, fine glowing copper veins in it, holding a small open book of glass whose blank pages shine with warm copper light, sparks rising from the pages, only the hand and the wrist',
+ 'v7': ('one open translucent glass hand, palm up, seen close, fine glowing copper veins in it, holding a small open book of glass whose blank pages shine with warm copper light, sparks rising from the pages, only the hand and the wrist',
    'Copper light runs through the veins of a glass hand up into the open glass book it holds, the blank pages turn lightly and shine brighter, sparks rise from them.'),
  'v8': ('a translucent glass abacus, rows of round clear glass beads on thin glowing copper rods, small sparks inside the beads, some beads sliding, seen slightly from the side in dark space',
    'Clear glass beads glide lightly and without effort along the glowing rods of a glass abacus, one row after another comes to rest and shines.'),
@@ -44,7 +44,7 @@ P = { # id: (what the picture shows, what happens there)
    'Night falls, stars come out by the thousand, hundreds of glass birds with a small light in each gather from every side into one great stream and glide home.'),
  'v18': ('one gigantic perfectly round full moon of translucent glass, fine craters on its surface, thin veins of copper light deep inside it, soft silver glow, thin mist, above a dark still sea',
    'The glass moon fills with light from the edge until it is perfectly round and full, silver light floods out over the dark sea, thin mist glides past it.'),
- 'v19': ('macro of one thin glass twig: a translucent glass butterfly unfolding its large wings as it comes out of its open glass chrysalis, a small glass caterpillar further down on the same twig, copper veins glowing in the wings',
+ 'v19': ('macro of a translucent glass butterfly that has just come out of its cracked empty glass chrysalis, both hanging from a thin glass twig, its large wings half unfolded, copper veins of light running out through the wings, a small glass caterpillar on the twig out of focus',
    'On a thin glass twig the chrysalis opens, a glass butterfly climbs out and slowly unfolds its wings, copper light runs out through the veins of the wings.'),
  'v20': ('a large closed translucent glass padlock with its fine inner mechanism visible, a glowing copper key floating right in front of the keyhole, untouched, darkness around',
    'A glowing copper key hangs right in front of the closed glass lock and turns slowly in the air, light plays through the mechanism inside, but nothing opens it.'),
@@ -58,7 +58,7 @@ P = { # id: (what the picture shows, what happens there)
    'A glass heart beats in the dark, a knot of black smoke writhes hidden inside it, a thin sharp beam of light passes right through the glass and shines into it.'),
  'v24': ('heavy black storm clouds over a cracked black ground, molten orange cracks glowing through the ground to the horizon, red hot sparks falling like rain',
    'Black clouds roll, the dark ground cracks open and molten orange light surges in the cracks, red hot sparks rain down, the camera flies low over it.'),
- 'v25a': ('one magnificent tall translucent glass date palm heavy with big clusters of glowing copper dates, light streaming up through its trunk from glowing roots, small glass flowers around it, soft warm haze',
+ 'v25a': ('one magnificent translucent glass date palm seen from below, long feathery arching fronds, long heavy hanging clusters of many small glowing copper dates, light streaming up through the trunk from glowing roots, small glass flowers around it, soft warm haze',
    'Light streams up from the roots through the trunk of a tall glass date palm, the leaves unfold, cluster after cluster of dates begins to glow, petals drift in the warm haze.'),
  'v25b': ('an endless clear river with copper and silver light in it, flowing between two rows of translucent glass fruit trees and flowers all the way to a far bright horizon',
    'The camera flies along an endless river of light between two rows of glass fruit trees, the water glitters, petals drift by, it goes on and on without end.'),
@@ -66,6 +66,15 @@ P = { # id: (what the picture shows, what happens there)
    'An immense galaxy turns slowly over a perfectly still dark lake, its light trembles softly in the water, thin mist drifts, sparks rise and go out one by one.'),
 }
 R = [(r[0], r[1], r[2], *P[r[0]]) for r in RJ.R]
+LAP = 1/3 # seconds on each side of a joint: the camera dives into the light of one thing and draws back out of the next
+GLOW = {} # where the light of each picture is strongest at the end of its stretch (x, y in tenths of the screen): there the camera dives in
+PORT = {r[0]: dict(x=.5, y=.36, fra='glas') for r in R[:-1]}
+SLOW = {'intro': .6, 'outro': .5, 'v6a': .8, 'v25a': .75, 'v25b': .8}
+def joint(x): return round(x*6)/6
+def frames(k): i, a, b = R[k][0], joint(R[k][1]), joint(R[k][2]); L = b-a+(LAP if k else 0)+(LAP if i in PORT else 0); return int(round(L*24*SLOW.get(i, .85)/4))*4+1
+EMBER, DUST = (104, 166, 255), (214, 206, 190)
+AIR = {i: [('spark', dict(col=EMBER, n=46, s=.62, v=.10, w=(.03, -.05), a=.75, vp=(.5, .4))), ('dot', dict(col=DUST, n=60, s=.6, v=.07, w=(.02, -.01), a=.30, vp=(.5, .4)))] for i in P}
+for i in ('v10', 'v14'): AIR[i] = AIR[i][1:] # no warm light where there is none
 def pictures(): return {i: p[0][0].upper()+p[0][1:]+'. '+LOOK for i, p in P.items()}
 def moves(): return {'g_'+i: p[1]+' '+MOVE for i, p in P.items()}
 if __name__ == '__main__': json.dump({'billeder': pictures, 'bevaegelser': moves}[sys.argv[1]](), open(sys.argv[2], 'w'), indent=1)
