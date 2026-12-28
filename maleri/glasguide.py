@@ -29,6 +29,10 @@ def sparks(o, k, n, seed, src, vel, life=26, size=1.5, a=1., c=(92, 156, 250)): 
         if 0 <= x < W and 0 <= y < H: l = 1.1*min(1., 14/(np.hypot(vx, vy)+1e-6)); cv2.line(M, (int((x-vx*l)*16), int((y-vy*l)*16)), (int(x*16), int(y*16)), int(255*b*(.35+.65*q[4])), max(1, int(round(size*(.4+.9*q[5])))), cv2.LINE_AA, 4)
     M = M.astype(f32); return o+(M+G(M, 2.5)*1.3)[..., None]/255*f32(c)*a
 def back(u, z=.34, push=.16): return z*(1-ease(seg(u, -.12, .62)))+push*ease(seg(u, .55, 1.25)) # metres ahead of the place the picture was painted from: out of the light, a breath, and in again
+def view(a, N, pos, rot, soft=1): # the flight, and the outlines of things made smooth: a narrow band where near meets far is melted together
+    o, z = F.view(a.astype(f32), N.astype(f32), pos, *rot, tear=1.12, open_=True); o = F.fill(o, z) if (z > 1e8).any() else o
+    if not soft: return o
+    v = 1/np.where(z > 1e8, 30, z); v = cv2.medianBlur(v.astype(f32), 5); e = cv2.dilate(v, np.ones((3, 3)))-cv2.erode(v, np.ones((3, 3))); m = np.clip(G(cv2.dilate(np.clip((e-.035)/.04, 0, 1), np.ones((3, 3))), 1.0)*1.6, 0, 1)[..., None]; b = G(cv2.medianBlur(np.clip(o, 0, 255).astype(np.uint8), 5), 1.3); return o*(1-m)+b*m
 S = {}
 def scene(*ids):
     def d(f):
@@ -36,7 +40,7 @@ def scene(*ids):
         return f
     return d
 def frame(i, k, n):
-    u = k/(n-1); f = S.get(i, plain); r = f(i, u, k, n); a, N, pos, rot, over = (*r, None)[:5]; pos = (pos[0]*1.35, pos[1]*1.35, pos[2]*1.15); rot = tuple(v*1.2 for v in rot); o = F.view(a.astype(f32), N.astype(f32), pos, *rot, tear=1.12); return (over(o) if over else o).clip(0, 255).astype(np.uint8)
+    u = k/(n-1); f = S.get(i, plain); r = f(i, u, k, n); a, N, pos, rot, over = (*r, None)[:5]; pos = (pos[0]*1.35, pos[1]*1.35, pos[2]*1.15); rot = tuple(v*1.2 for v in rot); o = view(a, N, pos, rot); return (over(o) if over else o).clip(0, 255).astype(np.uint8)
 def plain(i, u, k, n):
     a = img(i); return current(a, away(.5, .55), -.1+1.5*ease(seg(u, -.05, .7))), raw(i)*.55, (.10*np.sin(u*2.2-1), .03*np.sin(u*3), back(u)), (0, 0, 0)
 if __name__ == '__main__':
