@@ -78,7 +78,7 @@ def label(i):
     c = O.K[i]; w = O.words(c); r = c[10] == 'h'; W, H = 760, 350; fw, fg = T.F('AmiriQuran', 60), T.F('Amiri', 46); ww = T.wl(fw, w) if w else 0; gw = T.wl(fg, c[3]) if c[3] else 0; ln = max(ww, gw)+34
     def draw(d, z):
         x = 100*z+ln*z/2 if r else (W-100)*z-ln*z/2
-        if w: d.text((x, 108*z), w, font=T.F('AmiriQuran', 60*z), fill=(*PALE, 255), anchor='mm', **T.kw)
+        if w: q = T.F('AmiriQuran', 60*z); y = min(108*z, 163*z-(d.textbbox((x, 0), w, font=q, anchor='mm', **T.kw)[3])); d.text((x, y), w, font=q, fill=(*PALE, 255), anchor='mm', **T.kw)
         if c[3]: d.text((x, 220*z), c[3], font=T.F('Amiri', 46*z), fill=(*IVORY, 255), anchor='mm', **T.kw)
     im = rgba(W, H, draw, 2); A = im[..., 3]; s = cv2.GaussianBlur(cv2.dilate(A, np.ones((31, 31))), (0, 0), 26)/255; n = cv2.GaussianBlur(cv2.dilate(A, np.ones((5, 5))), (0, 0), 5)/255; return im, (np.clip(s*1.25, 0, 1)[..., None], np.clip(n*1.15, 0, 1)[..., None]), ln
 def soft(q, k, dark, z=8, r=2.6): h, w = q.shape[:2]; b = cv2.resize(cv2.GaussianBlur(cv2.resize(q, (max(2, w//z), max(2, h//z)), interpolation=cv2.INTER_AREA), (0, 0), r), (w, h), interpolation=cv2.INTER_CUBIC); return q*(1-k)+b*(1-dark)*k # the ground behind words: out of focus and darker
@@ -89,7 +89,7 @@ def labels(o, t, pos): # pos(stretch, t): how far the stretch has come, 0..1.  I
         a = float(1-eio(seg(t, off-.22, off))); p = TR[i]; f = np.clip(pos(c[1], t), 0, 1)*(len(p)-1); k = min(int(f), len(p)-2); x, y = (np.array(p[k])*(1-f+k)+np.array(p[k+1])*(f-k))*(1080, 1920)
         im, sh, ln = label(i); r = c[10] == 'h'; lx, ly = c[8], c[9]; g, e, w, m, v = (float(eio(seg(u, *q))) for q in ((0, .14), (.06, .24), (.22, .40), (.30, .76), (.18, .56)))
         X0 = lx-100 if r else lx-660; Y0 = ly-175; d = (130+ln if r else 690)-np.arange(760, dtype=f32); m = np.clip((m*(ln+60+110)-d)/110, 0, 1)[None, :, None]*a
-        x0, x1 = max(0, X0), min(1080, X0+760); q = o[Y0:Y0+350, x0:x1]; s = slice(x0-X0, x1-X0); li = float(np.clip((q[90:270, 60:-60].mean()-60)/80, 0, 1)); q[:] = soft(q, sh[0][:, s]*v*a**2, .32+.34*li); q *= 1-(.36+.32*li)*sh[1][:, s]*m[:, s]*a; al = im[:, s, 3:]/255*m[:, s]; q[:] = q*(1-al)+im[:, s, 2::-1]*al
+        x0, x1 = max(0, X0), min(1080, X0+760); q = o[Y0:Y0+350, x0:x1]; s = slice(x0-X0, x1-X0); li = float(np.clip((q[90:270, 60:-60].mean()-60)/80, 0, 1)); q[:] = soft(q, sh[0][:, s]*m[:, s]*a, .32+.34*li); q *= 1-(.36+.32*li)*sh[1][:, s]*m[:, s]*a; al = im[:, s, 3:]/255*m[:, s]; q[:] = q*(1-al)+im[:, s, 2::-1]*al
         M = np.zeros((760, 1080), np.uint8); P = lambda x, y: (int(round(x*16)), int(round((y-360)*16))); dx, dy = lx-x, ly-y; n = max(np.hypot(dx, dy), 1); R = 15
         A = (x+dx/n*R, y+dy/n*R); B = (A[0]+(lx-A[0])*e, A[1]+(ly-A[1])*e)
         if n > R+4 and e > 0: cv2.line(M, P(*A), P(*B), 230, 2, cv2.LINE_AA, 4)
