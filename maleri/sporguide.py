@@ -54,8 +54,10 @@ def puff(o, k, L): # smoke and dust: (x, y, born, vx, vy, size, growth, life, co
     return o
 path = lambda P: np.interp(Y[:, 0], [p[1] for p in P], [p[0] for p in P]).astype(f32)[:, None] # x of a line that runs downwards, for every row
 rows = lambda ys, xs: np.interp(Y[:, 0], ys, xs).astype(f32)[:, None]
-def view(a, N, pos, rot): # the flight, and the outlines of things made smooth: a narrow band where near meets far is melted together
-    o, z = F.view(a.astype(f32), N.astype(f32), pos, *rot, tear=1+.12/C, open_=True); o = F.fill(o, z) if (z > 1e8).any() else o
+def view(a, N, pos, rot, back=None): # the flight, and the outlines of things made smooth: a narrow band where near meets far is melted together
+    o, z = F.view(a.astype(f32), N.astype(f32), pos, *rot, tear=1+.12/C, open_=True); h = z > 1e8 if back is None else (z > 7)*(Y < 758)
+    if back is not None and h.any(): b = F.view(back.astype(f32), np.zeros_like(N, f32), pos, *rot, tear=1+.12/C, open_=True)[0]; g = cv2.dilate(cv2.morphologyEx(h.astype(np.uint8), cv2.MORPH_OPEN, kern(3)), kern(5))*h; z = np.where(g > 0, 30, z).astype(f32); h = G(cv2.dilate(g.astype(f32), kern(1.6)), .6)[..., None]; o = o*(1-h)+b*h # what lies behind is known
+    o = F.fill(o, z) if (z > 1e8).any() else o
     v = 1/np.where(z > 1e8, 30, z); v = cv2.medianBlur(v.astype(f32), 5); K = kern(2.2); e = cv2.dilate(v, K)-cv2.erode(v, K); m = np.clip(G(cv2.dilate(np.clip((e-.035)/.04, 0, 1), K), .8)*1.6, 0, 1)[..., None]
     if m.max() < .01: return o
     b = G(cv2.medianBlur(np.clip(o, 0, 255).astype(np.uint8), 5), .9); return o*(1-m)+b*m
@@ -71,7 +73,7 @@ def lift(i, a):
     x, y = 288+(X-288)/s, np.repeat(p[:, None], PW, 1); o = rp(a, x, y)
     if i == 'v21a' and a.ndim == 3: import sporvers; m = np.clip((np.abs(x-288)-276)/12, 0, 1)*np.clip((560-y)/40, 0, 1); o = o*(1-m)[..., None]+rp(sporvers.plate(i)[0], x, y)*m[..., None] # beyond the edge of the painting there is only sky, no second palm
     return o
-def frame(i, u, k, n): r = S[i](i, u, k, n); a, N, pos, rot, over = (*r, None)[:5]; a, N = lift(i, a), lift(i, N); pos = (pos[0]*1.35, pos[1]*1.35, pos[2]*1.15); rot = tuple(v*1.2 for v in rot); o = view(a, N, pos, rot); return (over(o) if over else o).clip(0, 255).astype(np.uint8)
+def frame(i, u, k, n): r = S[i](i, u, k, n); a, N, pos, rot, over = (*r, None)[:5]; back = r[5] if len(r) > 5 else None; a, N = lift(i, a), lift(i, N); pos = (pos[0]*1.35, pos[1]*1.35, pos[2]*1.15); rot = tuple(v*1.2 for v in rot); o = view(a, N, pos, rot, back); return (over(o) if over else o).clip(0, 255).astype(np.uint8)
 if __name__ == '__main__':
     cv2.setNumThreads(1); sys.modules['sporguide'] = sys.modules['__main__']; import sporvers; K = {r[0]: (q, (round(r[2]*6)-round(r[1]*6))/6) for q, r in enumerate(RJ.R) if r[0][0] != 'x'}; st = int(os.environ.get('STEP', 1)); fps = float(os.environ.get('FPS', 24)); p, m = map(int, os.environ.get('PART', '0/1').split('/'))
     for i in sys.argv[4:] or list(K):

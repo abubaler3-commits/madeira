@@ -20,9 +20,11 @@ def _(i, u, k, n):
 def _(i, u, k, n): # the heaven is torn from the zenith down to the horizon
     a = img(i); c = path([(318, 0), (268, 190), (272, 300), (290, 420), (284, 520), (290, 740), (290, 1024)]); d = np.clip(Y/741, 0, 1); h = rows([0, 190, 330, 470, 700, 741, 760], [52, 60, 58, 50, 34, 30, 2]); v = ease(np.clip((u*1.55-d*.55)/.9, 0, 1)); hw = h*(.04+.96*v)*(Y < 760)+h*(Y >= 760); hw = hw+5*S1(k*.32+Y*.02)*v*(d < 1)
     x = part(c, h, hw); o = rp(a, x, Y, cv2.BORDER_REFLECT); l = .40+.60*ease(seg(u, .05, .8)); g = np.clip((Y-700)/80, 0, 1); o = o*(1-g*(1-l))[..., None]; fl = 4*S1(k*.38+Y*.025+X*.02)*np.clip((X-c)/60, 0, 1)*np.clip(1-(X-c)/260, 0, 1)*(Y < 560); o = rm(o, fl, .5*fl); return o, raw(i)*.7, (.04*S1(u*2-1), -.02+.03*u, .02+.26*u), (0, .03-.04*u, .02*S1(u*2-1)), lambda o: grains(o, k, 40, 4, 3, -1.5, .5, .9, .6, (140, 200, 250))
+@functools.lru_cache(None)
+def far2(i): t = rows([0, 60, 260, 690, 750, 775, 1023], [4, 9, 34, 37, 27, 13, 13]); d = (X-286)/t; return rp(img(i), 286+t*(np.abs((d+1) % 4-2)-1), Y) # the land and the sky go on behind the curtains
 @scene('v2')
 def _(i, u, k, n): # fold after fold is drawn aside
-    a = img(i); c = f32(286); h = rows([0, 260, 780, 1023], [16, 62, 62, 62]); x = part(c, h, h*(.34+.66*ease(u*.96+.04))); o = rp(a, x, Y, cv2.BORDER_REFLECT); dp = cv2.dilate(rp(raw(i), x, Y), kern(11)); m = np.clip((np.abs(X-286)-66)/50, 0, 1)*np.clip((800-Y)/80, 0, 1); o = rm(o, 9*m*S1(X*.035-k*.22*np.sign(X-286)+Y*.004), 0*X); return o, dp*.8, (.05*S1(u*2-1), 0, .02+.52*u), (0, -.02*u, .02*S1(u*2)), lambda o: grains(o, k, 26, 5, 2.4, -.2, .6, .85, .4)
+    a = img(i); c = f32(286); h = rows([0, 260, 780, 1023], [16, 62, 62, 62]); x = part(c, h, h*(.34+.66*ease(u*.96+.04))); o = rp(a, x, Y, cv2.BORDER_REFLECT); dp = cv2.dilate(rp(raw(i), x, Y), kern(2.5)); m = np.clip((np.abs(X-286)-66)/50, 0, 1)*np.clip((800-Y)/80, 0, 1); o = rm(o, 9*m*S1(X*.035-k*.22*np.sign(X-286)+Y*.004), 0*X); return o, dp*.8, (.05*S1(u*2-1), 0, .02+.52*u), (0, -.02*u, .02*S1(u*2)), lambda o: grains(o, k, 26, 5, 2.4, -.2, .6, .85, .4), far2(i)
 @scene('v5')
 def _(i, u, k, n): # the sand runs, all of it in one direction
     a = img(i); f = np.clip((Y-770)/40, 0, 1); o = adv(a, (X-W/2)/W*7, 5.5, k, 22, f); hs = [(131, 112), (393, 120), (145, 190), (230, 182), (307, 178), (387, 210), (222, 246), (298, 248), (358, 262), (424, 282), (164, 288), (232, 330), (288, 322), (400, 366), (340, 382)]; m = np.zeros((PH, PW), f32); r = R(5).rand(len(hs), 3)
@@ -89,8 +91,8 @@ def jets(i): # the fountains: what is brighter than what lies to its left and ri
     a = img(i); g = a.mean(2); v = 6+22*np.clip((Y-60)/500, 0, 1); q = blur(g-blur(g, 34, 3), 2, 20); m = G(np.clip((q-9)/12, 0, 1)*np.clip((760-Y)/60, 0, 1), 2); d = cv2.dilate(m, kern(15, 11)); w = np.clip(1-d*1.6, .002, 1)[..., None]; return np.clip(d*1.3, 0, 1), blur(a*w, 20, 4)/np.maximum(blur(w[..., 0], 20, 4)[..., None], 1e-3)
 @scene('v4')
 def _(i, u, k, n): # hollow after hollow throws out what it holds
-    a = img(i); m, bg = jets(i); d = np.clip(Y/760, 0, 1); f = np.clip((-.05+1.6*ease(seg(u, -.5, .42))-d*.9-.15*(ns(X*.7, Y*.2)*.5+.5))/.20, 0, 1); st = (np.clip(d*1.1, .15, 1)); mv = adv(a, .3, -9*float(.6), k, 18, m); s = m*f; o = a*(1-m[..., None])+bg*m[..., None]; o = o*(1-s[..., None])+np.maximum(mv, bg*.9)*s[..., None]
-    o = puff(o, k, [(W*(.05+.9*t[0]), H*(.12+.5*t[1]**1.4), int(t[2]*n)-8, .8*(t[3]-.5), -3.2-2*t[3], 14+22*t[1], 4, 26, (150, 188, 220), .55) for t in R(7).rand(30, 4)]); return o, raw(i)*.9, (.05*S1(u*2), .08-.12*u+.006*S1(k*2.1), .02+.38*u), (0, .05-.05*u, .03*S1(u*2-1)), lambda o: sparks(o, k, 150, 7, lambda q: (W*q[0], H*(.15+.6*q[1])), lambda q: ((q[2]-.5)*4, -9+6*q[3]), 20, 1.4, .8, (150, 195, 230))
+    a = img(i); m, bg = jets(i); d = np.clip(Y/760, 0, 1); f = np.clip((-.05+1.6*ease(seg(u, -.5, .42))-d*.9-.15*(ns(X*.7, Y*.2)*.5+.5))/.20, 0, 1); f = np.maximum(f, np.clip((Y-300)/70, 0, 1)); mv = adv(a, .3, -9*float(.6), k, 18, m); s = m*f; o = a*(1-m[..., None])+bg*m[..., None]; o = o*(1-s[..., None])+np.maximum(mv, bg*.9)*s[..., None]
+    o = puff(o, k, [(W*(.05+.9*t[0]), H*(.12+.5*t[1]**1.4), int(t[2]*n)-8, .8*(t[3]-.5), -3.2-2*t[3], 14+22*t[1], 4, 26, (150, 188, 220), .55) for t in R(7).rand(30, 4)]); return o, raw(i)*.9, (.05*S1(u*2), -.01-.04*u+.006*S1(k*2.1), .02+.44*u), (0, -.005, .03*S1(u*2-1)), lambda o: sparks(o, k, 150, 7, lambda q: (W*q[0], H*(.15+.6*q[1])), lambda q: ((q[2]-.5)*4, -9+6*q[3]), 20, 1.4, .8, (150, 195, 230))
 @scene('v7')
 def _(i, u, k, n): # the book opens beside the trail; its pages breathe
     a = img(i); m = np.clip((X-250)/90, 0, 1)*soft(300, 576, 330, 760, 34); w = S1(k*.16+X*.012-Y*.006); o = rm(a, 7*m*w, -13*m*np.clip(w+.3, 0, 2)); l = soft(260, 570, 340, 740, 60)*(.10+.16*ease(u)); o = o*(1+l[..., None]*f32([.8, 1., 1.05])); o = adv(o, 2.6, .5, k, 28, np.clip((330-Y)/80, 0, 1)*.6); return o, raw(i)*.75, (-.16+.30*u, .05-.08*u, .03+.34*u), (.07-.11*u, 0, -.03+.05*u), lambda o: grains(o, k, 80, 11, 6, -.3, .1, .9, .7, (110, 185, 240))
@@ -141,14 +143,14 @@ def _(i, u, k, n): # along the trail to the open door: the light is on, someone 
     t = np.clip((420-Y)/60, 0, 1); o = rm(o, 5*t*S1(k*.12+X*.012+Y*.01), 2.5*t*S1(k*.15+X*.03)); d = raw(i); q = small(d); lim = float(np.percentile(q[420:520, 430:520], 60)); lp = float(np.percentile(q[180:300, 20:70], 50)); up = np.clip((390-Y)/60, 0, 1); R_ = ease((X-290)/100)*up; L_ = ease((315-X)/90)*np.clip((290-Y)/60, 0, 1); d = d*(1-R_)+lim*R_; d = d*(1-L_)+lp*L_; return o, d*.95, (.05-.05*u, .03-.02*u, .02+.52*ease(u*.97+.02)), (-.02+.02*u, .0, .02*S1(u*3)), lambda o: sparks(o, k, 34, 13, lambda q: (W*q[0], H*(-.05+.8*q[1])), lambda q: (-.8+1.6*q[2], 2.4+q[3]), 44, 2.4, .75, (190, 185, 240))
 @functools.lru_cache(None)
 def jar(i): # the vessel, and how it looks as plain clay
-    a = small(img(i)); y_, x_ = np.mgrid[:H, :W].astype(f32); m = ((a[..., 2]-a[..., 0] > 62) & (a[..., 1] > 72) & (x_ > 130) & (x_ < 450) & (y_ > 335) & (y_ < 860)).astype(np.uint8); m = cv2.morphologyEx(m, cv2.MORPH_OPEN, np.ones((3, 3), np.uint8)); n, L, st, _ = cv2.connectedComponentsWithStats(m); m = L == 1+int(np.argmax(st[1:, 4])); q = np.zeros((H, W), f32); lo, hi = 0, W # every row is filled from its left wall to its right wall, for the smoke inside breaks the colour
-    for y in range(335, 860):
-        x = np.flatnonzero(m[y])
-        if len(x) < 2: continue
-        l, r = x[0], x[-1]
-        if y > 640: l, r = max(l, lo), min(r, hi) # it only narrows toward the foot
-        if y >= 640: lo, hi = l-.0, r+.0
-        q[y, int(l):int(r)+1] = 1
+    a = small(img(i)); y_, x_ = np.mgrid[:H, :W].astype(f32); gold = (a[..., 2]-a[..., 0] > 52) & (a[..., 1] > 60); yy = np.arange(344, 854); q = np.zeros((H, W), f32) # its outline is known by hand; within a few points of it the edge of the gold decides
+    Py = [344, 366, 372, 400, 430, 455, 480, 510, 550, 600, 650, 700, 750, 800, 830, 845, 853]; E = [np.interp(yy, Py, p) for p in ([224, 229, 173, 163, 171, 167, 156, 147, 141, 140, 143, 149, 159, 171, 181, 213, 267], [352, 349, 411, 417, 412, 416, 424, 432, 437, 439, 436, 429, 421, 411, 403, 380, 340])]
+    for side in (0, 1):
+        for j, y in enumerate(yy):
+            c = int(E[side][j]); x = np.flatnonzero(gold[y, c-9:c+10])
+            if len(x): E[side][j] = c-9+(x[-1] if side else x[0])
+        E[side][30:] = cv2.GaussianBlur(np.array([np.median(E[side][max(0, j-6):j+7]) for j in range(len(yy))])[None], (0, 0), 2)[0][30:]
+    for j, y in enumerate(yy): q[y, int(round(E[0][j])):int(round(E[1][j]))+1] = 1
     hole = (a.mean(2) < 30) & (y_ > 372) & (y_ < 470) & ((x_ < 212) | (x_ > 374)); q = np.clip(big(cv2.GaussianBlur(cv2.morphologyEx(((q > 0) & ~hole).astype(np.uint8), cv2.MORPH_OPEN, np.ones((5, 5), np.uint8)).astype(f32), (0, 0), 1.2)), 0, 1)
     s = .20+.62*np.exp(-((X-252)/70)**2)+.10*ns(X*2, Y*5)*.3; return q, f32([40, 66, 118])*(s*np.clip(1.15-(Y-350)/900, .4, 1))[..., None]
 @scene('v23')
