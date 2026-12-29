@@ -116,7 +116,7 @@ def _(i, u, k, n): # nothing holds them back: we simply go past it
 PALMS = ((146, 278, 1), (443, 300, -1)) # x, where the crown sits, which way it bows
 @functools.lru_cache(None)
 def plate(i): # the sky without the palms, and how much palm there is in every point
-    a = img(i); near = np.clip(sum(np.clip((135-np.abs(X-x))/25, 0, 1)*(Y < y+150)+np.clip((34-np.abs(X-x))/12, 0, 1)*(Y >= y+150) for x, y, _ in PALMS), 0, 1); w = (1-near)+1e-4; q = blur(blur(a*w[..., None], 60, 24)/np.maximum(blur(w, 60, 24), 1e-4)[..., None], 12); g = np.clip((655-Y)/70, 0, 1); al = np.clip((np.abs(q-a).max(2)-9)/26, 0, 1)*(near > .02)*g*(X > 10)*(X < 566); al = al*np.clip(blur(al, 7)*14-1, 0, 1); return a*(1-(near*g)[..., None])+q*(near*g)[..., None], al
+    a = img(i); near = np.clip(sum(np.clip((150-np.abs(X-x))/22, 0, 1)*(Y < y+150)+np.clip((34-np.abs(X-x))/12, 0, 1)*(Y >= y+150) for x, y, _ in PALMS)+((X < 16) | (X > 562))*(Y < 470), 0, 1); w = (1-near)+1e-7; q = blur(blur(a*w[..., None], 120, 24)/np.maximum(blur(w, 120, 24), 1e-9)[..., None], 12); g = np.clip((655-Y)/70, 0, 1); al = np.clip((np.abs(q-a).max(2)-9)/26, 0, 1)*(near > .02)*g*(X > 10)*(X < 566); al = al*np.clip(blur(al, 7)*14-1, 0, 1); return a*(1-(near*g)[..., None])+q*(near*g)[..., None], al
 def bow(x0, yc, way, e): # a trunk is a line: from t = .3 and up it curves, the crown follows as it is; for every point: where on the straight palm it came from
     L = 690-yc; q = 6; t = np.linspace(0, L+190, 420); f = 1.62*e*np.clip((t/L-.46)/.54, 0, 1)**1.2; d = np.diff(t, prepend=0); px, py = x0+way*np.cumsum(np.sin(f)*d), 690-np.cumsum(np.cos(f)*d); y, x = np.mgrid[0:H+q:q, 0:W+q:q].astype(f32); r = np.abs((x[..., None]-px)*np.sin(f)*way-(y[..., None]-py)*np.cos(f))+.02*np.hypot(x[..., None]-px, y[..., None]-py)+1e6*(np.hypot(x[..., None]-px, y[..., None]-py) > 175)
     j = r.argmin(-1); far = r.min(-1) > 1e5; s = (x-px[j])*np.cos(f[j])+(y-py[j])*np.sin(f[j])*way; X0, Y0 = x0+s, 690-t[j]; X0[far] = -400; m = f32([[1/(q*C), 0, 0], [0, 1/(q*C), 0]]); up = lambda v: cv2.remap(v.astype(f32), X/q, Y/q, cv2.INTER_LINEAR); return up(X0), up(Y0), up(1-far.astype(f32))
@@ -124,10 +124,10 @@ def bow(x0, yc, way, e): # a trunk is a line: from t = .3 and up it curves, the 
 def _(i, u, k, n): # everything around the Book bows down
     a = img(i); o, al = plate(i); e = ease(seg(u, .02, .90))
     for j, (x0, yc, way) in enumerate(PALMS):
-        x, y, on = bow(x0, yc, way, e+.03*S1(k*.16+j)*(.4+e)); m = rp(al*(np.abs(X-x0) < 140), x, y, cv2.BORDER_CONSTANT)*(on > .9995); o = o*(1-m[..., None])+rp(a, x, y)*m[..., None]
+        x, y, on = bow(x0, yc, way, e+.03*S1(k*.16+j)*(.4+e)); m = rp(al*(np.abs(X-x0) < 147), x, y, cv2.BORDER_CONSTANT)*(on > .9995); o = o*(1-m[..., None])+rp(a, x, y)*m[..., None]
     g = np.clip((Y-640)/40, 0, 1)*np.clip((760-Y)/60, 0, 1)*np.clip((np.abs(X-290)-175)/40, 0, 1); o = rm(o, np.sign(288-X)*g*(14*e+3*S1(k*.2+X*.03)), g*8*e); r = np.hypot(X-290, (Y-680)/.6)
     for j in range(3): rr = ((k/44+j/3) % 1)*470+130; o = o+(np.exp(-((r-rr)/(18+rr*.07))**2)*np.clip(1-(rr-130)/470, 0, 1)*.14*np.clip((r-190)/80, 0, 1))[..., None]*f32([120, 190, 235])
-    d = raw(i); g = ease((Y-600)/50); return o, (.10*(1-g)+np.minimum(d, 1)*g)*.85, (.10-.18*u, .05-.08*u, .02+.24*u), (-.04+.07*u, .02-.03*u, 0), lambda o: sparks(o, k, 60, 23, lambda q: (W*q[0], H*(.1+.8*q[1])), lambda q: ((q[2]-.5), -.6), 36, 1.0, .8, (150, 210, 245))
+    d = raw(i); g = ease((Y-600)/50); return o, (.10*(1-g)+np.minimum(d, 1)*g)*.85, (.10-.18*u, .02-.05*u, .02+.24*u), (-.04+.07*u, .01-.02*u, 0), lambda o: sparks(o, k, 60, 23, lambda q: (W*q[0], H*(.1+.8*q[1])), lambda q: ((q[2]-.5), -.6), 36, 1.0, .8, (150, 210, 245))
 @scene('v21b')
 def _(i, u, k, n): # the wind bows all of the grass; the stones stand stiff
     a = img(i); st = soft(70, 505, 300, 520, 3)*(a.mean(2) < 62); st = G(cv2.dilate(st.astype(f32), kern(7, 7)), 2); g = np.clip((Y-392)/24, 0, 1)*(1-st); p = np.clip((Y-380)/640, 0, 1); w = S1(k*.30-X*.010-Y*(.055-.040*p)); w2 = np.clip(w, 0, 1)**2; o = rm(a, g*(4+34*p)*(.25+.75*w2), g*(2+16*p)*w2); o = o*(1+g*(.55*w2-.12))[..., None]; return o, raw(i)*.85, (-.16+.32*u, .04-.06*u, .02+.42*u), (.06-.10*u, 0, .02*S1(u*2)), lambda o: grains(o, k, 90, 24, 12, .3, .35, .95, .6, (180, 190, 200))

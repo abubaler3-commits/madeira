@@ -1,6 +1,6 @@
 # The passages of "Sporene": no cuts.  The camera flies into one thing (a crack, a hollow, a footprint, a page, a flame) and comes out of the next, through what the two have in common.
 # sporpas.py STRETCHES FIRST OUT [id...] : like overgang.py.  FIRST = '-' : full size, 60 pictures a second, from the finished stretches
-import sys, os, numpy as np, cv2
+import sys, os, numpy as np, cv2; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import spor
 W, H = 576, 1024; f32 = np.float32; Y, X = np.mgrid[:H, :W].astype(f32); G = lambda a, s: cv2.GaussianBlur(a.astype(f32), (0, 0), s); seg = lambda u, a, b: np.clip((u-a)/(b-a), 0, 1); ease = lambda u: (lambda v: v*v*(3-2*v))(np.clip(u, 0, 1))
 _r = np.random.RandomState(4); NO = np.zeros((1024, 1024), f32) # a field of clouds that can be laid edge to edge
 for _k in range(7): _c = 4*2**_k; _q = np.pad(_r.rand(_c, _c).astype(f32), 2, mode='wrap'); _z = cv2.resize(_q, None, fx=1024/_c, fy=1024/_c, interpolation=cv2.INTER_CUBIC); _m = int(2*1024/_c); NO += _z[_m:_m+1024, _m:_m+1024]*.55**_k
@@ -47,8 +47,8 @@ class Pas:
         m = m.astype(f32)/255; tone = {'stjerner': f32([255, 240, 225]), 'ild': f32([90, 170, 255])}.get(s.k, (s.ca+s.cb)*.5+60); return o+((m+G(m, 3*c)*1.1)*k*(.9 if s.k in ('stjerner', 'ild') else .45))[..., None]*tone
     def frame(s, u, du):
         o = sum(s.one(np.clip(u+du*.5*(j/5-.5), 0, 1)) for j in range(6))/6 if 0 < u < 1 else s.one(u); k = float(np.sin(np.pi*np.clip(u, 0, 1))); o = np.clip(s.dust(o, u) if 0 < u < 1 else o, 0, None); return np.clip(np.where(o > 190, o*(1-k)+(190+62*(1-np.exp(-(o-190)/90)))*k, o), 0, 255).astype(np.uint8)
-def make(A, B, out, n, i, seed=1):
-    os.makedirs(out, exist_ok=True); p = Pas(A, B, *PAS[i], seed); a, b = map(int, os.environ.get('PART', '0/1').split('/'))
+def make(A, B, out, n, i, nxt, seed=1):
+    os.makedirs(out, exist_ok=True); up = lambda j, p: (.5+(p[0]-.5)*spor.LIFT.get(j, (0, 0, 1.))[2], spor.lifted(j, p[1]*1024)/1024); P = PAS[i]; p = Pas(A, B, up(i, P[0]), up(nxt, P[1]), *P[2:], seed); a, b = map(int, os.environ.get('PART', '0/1').split('/'))
     for k in range(a, n, b*int(os.environ.get('STEP', 1))): cv2.imwrite(f'{out}/{k:04d}.jpg', p.frame(k/(n-1), 1/(n-1)), [1, 95])
 if __name__ == '__main__':
     import importlib; glas = importlib.import_module(os.environ.get("VERDEN", "spor")); T, K, O = sys.argv[1:4]; I = [r[0] for r in glas.R if r[0][0] != 'x']; F = {r[0]: glas.frames(k) if K != '-' else (round(r[2]*6)-round(r[1]*6))*10+1 for k, r in enumerate(glas.R)}; L = lambda i: sorted(f for f in os.listdir(f'{T}/{i}') if f[0].isdigit()); cv2.setNumThreads(1)
@@ -57,4 +57,4 @@ if __name__ == '__main__':
         if sys.argv[4:] and x not in sys.argv[4:]: continue
         A = cv2.imread(f'{T}/{i}/{L(i)[-1]}') if os.path.isdir(f'{T}/{i}') else cv2.imread(f'{T}/{i}.png'); B = cv2.imread(f'{T}/{j}/{L(j)[0]}' if K == '-' else f'{K}/{j}.png')
         if K != '-': A, B = (cv2.resize(q, (W, H), interpolation=cv2.INTER_AREA) for q in (A, B))
-        make(A, B, f'{O}/{x}', F[x], i, k+3); print(x, F[x], flush=True)
+        make(A, B, f'{O}/{x}', F[x], i, j, k+3); print(x, F[x], flush=True)

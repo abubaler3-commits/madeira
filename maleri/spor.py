@@ -75,6 +75,10 @@ AIR = {r[0]: [('dot', dict(col=SAND, n=46, s=.6, v=.08, w=(.05, -.02), a=.26, vp
 for _i in ('v12', 'v24', 'v13'): AIR[_i] = AIR[_i]+[('spark', dict(col=(90, 160, 255), n=40, s=.62, v=.10, w=(.03, -.06), a=.75, vp=(.5, .4)))] # sparks only where something burns
 LAG = {i: t+' stands in the middle of a wide flat sandstone ledge, behind it a high wall of red golden layered sandstone fills the whole background up to the top of the picture, in front the ledge ends in a straight horizontal edge and the layered rock wall goes on downwards, seen exactly from the front at eye level, warm raking golden light from the left, fine dust' for i, t in dict(
  l1='one tiny tender green sprout with two small leaves, freshly come out of the sand,', l2='one young slender strong tree with fresh bright green leaves', l3='one broad mighty old tree with a full crown of deep golden autumn leaves, some leaves falling,', l4='one very old bent crooked bare tree without any leaves').items()} # verse 19: layer upon layer, the same tree from its first day to its last
+# the words stand on the lower half: where the thing itself would lie behind them, the whole place is lifted: (how far up, down to where on the screen, how large it stands)
+LIFT = dict(v6b=(215, 590, 1.), v7=(225, 590, 1.), v10=(205, 595, .88), v14=(200, 560, 1.), v21a=(85, 605, .80), v23=(165, 600, .82), outro=(225, 575, 1.))
+def lifted(i, y): # where the row y of the painted picture has come to
+    L, y0, s = LIFT.get(i, (0, 1024, 1.)); y1 = y0/s+L; return (y-L)*s if y <= y1 else y0+(y-y1)*(1024-y0)/max(1024-y1, 1)
 def moves(): return {'s_'+i: B[i]+' '+MOVE for i in P}
 def pictures(): return {i: p[0][0].upper()+p[0][1:]+'. '+LOOK for i, p in P.items()} | {i: t[0].upper()+t[1:]+'. '+LOOK.replace('bold composition for a tall vertical frame, the lower third calm and darker, ', '') for i, t in LAG.items()}
 if __name__ == '__main__': json.dump({'billeder': pictures, 'bevaegelser': moves}[sys.argv[1]](), open(sys.argv[2], 'w'), indent=1)

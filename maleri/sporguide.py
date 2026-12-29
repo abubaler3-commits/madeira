@@ -65,7 +65,13 @@ def scene(*ids):
         for i in ids: S[i] = f
         return f
     return d
-def frame(i, u, k, n): r = S[i](i, u, k, n); a, N, pos, rot, over = (*r, None)[:5]; pos = (pos[0]*1.35, pos[1]*1.35, pos[2]*1.15); rot = tuple(v*1.2 for v in rot); o = view(a, N, pos, rot); return (over(o) if over else o).clip(0, 255).astype(np.uint8)
+def lift(i, a):
+    if i not in RJ.LIFT: return a
+    L, y0, s = RJ.LIFT[i]; y1 = y0/s+L; r = Y[:, 0]; q = np.where(r <= y0, r/s+L, y1+(r-y0)*(H-1-y1)/(H-y0)); b = 1/(1+np.exp((y0-r)/14)); g = np.gradient(q, r); g = np.convolve(np.pad(g, 40, mode='edge'), np.hanning(81)/np.hanning(81).sum(), 'valid'); p = q[0]+np.r_[0, np.cumsum((g[1:]+g[:-1])/2*np.diff(r))]; p = p*(H-1-q[0])/(p[-1]-q[0]) if p[-1] > H else p # the pace changes softly
+    x, y = 288+(X-288)/s, np.repeat(p[:, None], PW, 1); o = rp(a, x, y)
+    if i == 'v21a' and a.ndim == 3: import sporvers; m = np.clip((np.abs(x-288)-276)/12, 0, 1)*np.clip((560-y)/40, 0, 1); o = o*(1-m)[..., None]+rp(sporvers.plate(i)[0], x, y)*m[..., None] # beyond the edge of the painting there is only sky, no second palm
+    return o
+def frame(i, u, k, n): r = S[i](i, u, k, n); a, N, pos, rot, over = (*r, None)[:5]; a, N = lift(i, a), lift(i, N); pos = (pos[0]*1.35, pos[1]*1.35, pos[2]*1.15); rot = tuple(v*1.2 for v in rot); o = view(a, N, pos, rot); return (over(o) if over else o).clip(0, 255).astype(np.uint8)
 if __name__ == '__main__':
     cv2.setNumThreads(1); sys.modules['sporguide'] = sys.modules['__main__']; import sporvers; K = {r[0]: (q, (round(r[2]*6)-round(r[1]*6))/6) for q, r in enumerate(RJ.R) if r[0][0] != 'x'}; st = int(os.environ.get('STEP', 1)); fps = float(os.environ.get('FPS', 24)); p, m = map(int, os.environ.get('PART', '0/1').split('/'))
     for i in sys.argv[4:] or list(K):
