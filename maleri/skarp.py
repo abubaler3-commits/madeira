@@ -20,7 +20,7 @@ a, b = (torch.load(f'{MD}/realesr-general-{x}x4v3.pth', map_location='cpu', weig
 low = lambda f: cv2.resize(f, T, interpolation=cv2.INTER_AREA).astype(np.float32).reshape(-1, 3)
 for i in sys.argv[3:]:
     i, _, only = i.partition(':'); os.makedirs(f'{O}/{i}', exist_ok=True); n = len([x for x in os.listdir(f'{I}/{i}') if x.endswith('.png')]); q = low(cv2.imread(f'{I}/{i}/0000.png')); t0 = time.time()
-    ref = None if os.environ.get('VERDEN') == 'glas' or i in list(R.MAAL)+['v5', 'v8', 'v11', 'v20', 'v21b', 'v23'] else (q.mean(0), q.std(0)) # colours drift only a little from the painting
+    ref = None if os.environ.get('VERDEN') or i in list(R.MAAL)+['v5', 'v8', 'v11', 'v20', 'v21b', 'v23'] else (q.mean(0), q.std(0)) # colours drift only a little from the painting
     for k in ([int(only)] if only else range(n)):
         p = f'{O}/{i}/{k:04d}.jpg'
         if not only and (k % PN != PI or os.path.exists(p)): continue

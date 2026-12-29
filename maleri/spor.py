@@ -35,5 +35,44 @@ P = dict( # id: (the picture, what happens in it)
  v25a=('a trail of bare footprints crosses dark barren ground, and all along it life breaks out: green grass, wild flowers, young fruit trees heavy with fruit, golden sunlight breaks through the clouds onto the trail', 'where the footsteps went, a garden grows'),
  v25b=('an endless crystal clear river runs between trees heavy with fruit straight to the horizon and there it flows on without end up into the sky and becomes the river of stars of the milky way, turquoise and gold', 'the river never ends, it runs on into the stars'),
  outro=('quiet blue hour, the trail of bare footprints ends at one single simple prayer rug spread out on the crest of a high dune, before it the immense calm starry sky, whole and unbroken, a first thin line of dawn', 'the trail comes to rest'))
+MOVE = 'Real natural movement, cinematic, one single continuous smooth camera flight without any cut, no people.'
+B = {
+ 'intro': 'Slow majestic glide over the sleeping night desert toward the starry sky, the stars twinkle, thin veils of sand blow over the crests of the dunes.',
+ 'v1': 'The night sky tears open, the bright rift grows wider and wider, the torn edges of the starry sky flutter and curl like heavy cloth in the wind, dust is whirled up from the dunes, light floods over the sand.',
+ 'v2': 'The gigantic starry blue curtains of the sky glide slowly apart to both sides, their long folds sway heavily, mist drifts over the sand, the camera flies forward through the opening.',
+ 'v3': 'Aerial flight forward over the plain, the mountain ranges at the edges sink down into the ground and dissolve into dust, the sand is pulled smooth and wide.',
+ 'v4': 'All over the plain tall fountains of sand and dust shoot up out of the hollows, more and more of them, the dust billows and falls, the camera flies low over them.',
+ 'v5': 'Inside the cave countless thin streams of sand trickle down through the holes in the roof, dust dances in the slanting beams of light, the ripples of sand on the floor flow all in the same direction.',
+ 'v6a': 'The camera climbs along the trail of footprints up the steep dune, strong wind tears long glowing veils of sand from the crest, sand trickles down the slope.',
+ 'v6b': 'The camera glides straight over the trail of footprints, green sprouts and small white flowers grow and unfold in some footprints, embers glow and smoke in others.',
+ 'v7': 'The pages of the open book lift and turn softly one after another in the morning breeze, fine golden sand drifts past, sunlight plays through the paper.',
+ 'v8': 'White doves beat their wings and fly up into the sky, white sheets of paper whirl up lightly between them in the wind, the camera rises with them.',
+ 'v9': 'Slow glide along the path toward the open gate, petals fall from the blossoming trees, lanterns sway gently, the water of the stream glitters and runs.',
+ 'v10': 'Thick black smoke wells up out of the black book and drifts over the grey ash, ash dust blows along the ground, the camera moves slowly closer.',
+ 'v11': 'The rock walls of the gorge shake, slabs of stone break loose and fall, dust and gravel pour down, the camera is thrown backwards.',
+ 'v12': 'Huge waves of fire rise, roll and break, flames whip up, burning sparks fly through black smoke, the camera glides over the raging sea of fire.',
+ 'v13': 'The lanterns of the tent swing and flicker, the tent cloth moves in the wind, stones break off the cliff under it and fall into the dark abyss, the camera sinks.',
+ 'v14': 'The wind blows veils of grey sand over the footprints and wipes them out one after another until the ground is smooth, the camera glides forward low over the ground.',
+ 'v15': 'Trail after trail of footprints lights up in gold over the dark dunes all the way to the horizon, the golden light runs from footprint to footprint, the camera flies high over the desert.',
+ 'v16': 'The deep red afterglow slowly sinks, thin red clouds drift, the still water mirrors the sky with small ripples, the camera glides forward over the dune.',
+ 'v17': 'The gigantic dark wave of starry night rolls slowly in over the land, its crest curls over, the camels walk home toward the palm grove, birds fly past.',
+ 'v18': 'The full moon rises slowly behind the dune, thin mist passes in front of it, the palms sway softly, silver light glitters on the water.',
+ 'v19': 'The camera climbs from terrace to terrace past the trees, leaves move in the wind, golden leaves fall, mist drifts between the terraces, the light changes from night to dawn.',
+ 'v20': 'The camera glides toward the closed iron door and past it, sand blows around the door, chains swing a little, the open desert appears on both sides.',
+ 'v21a': 'Around the book all the palms bend slowly deep down toward the ground and the long golden grass bows down with them, soft golden light spreads, fine golden dust floats, the closed book lies completely still.',
+ 'v21b': 'Wind presses all the silver grass flat to the ground in long waves in one direction, the black stone pillars stand completely still and stiff, the camera glides between the grass.',
+ 'v22': 'The black storm of smoke and dust rolls and rushes against the column of light again and again and breaks against it, the light stands unmoved.',
+ 'v23': 'The ray of light passes over the jar, dark smoke and black thorns writhe slowly inside the glowing jar, dust floats in the light.',
+ 'v24': 'The black ground cracks open further, molten red light surges in the cracks, ash falls, smoke drifts, the camera flies low along the crack.',
+ 'v25a': 'Green grass and wild flowers grow up along the trail of footprints and sway in the wind, sunbeams break through the moving clouds, the camera glides forward along the trail.',
+ 'v25b': 'The clear turquoise river flows and glitters, the trees sway softly with their fruit, the stars twinkle, the camera glides low over the water toward the horizon.',
+ 'outro': 'The stars twinkle over the quiet dune, fine sand drifts past the prayer rug, the first light of dawn slowly grows, the camera glides slowly forward.',
+}
+import glas as _g # the same recitation, the same chain of stretches and passages, in time
+R, PORT, SLOW, frames = _g.R, {}, _g.SLOW, _g.frames
+SAND = (176, 200, 222)
+AIR = {r[0]: [('dot', dict(col=SAND, n=46, s=.6, v=.08, w=(.05, -.02), a=.26, vp=(.5, .4)))] for r in R if r[0][0] != 'x'}
+for _i in ('v12', 'v24', 'v13'): AIR[_i] = AIR[_i]+[('spark', dict(col=(90, 160, 255), n=40, s=.62, v=.10, w=(.03, -.06), a=.75, vp=(.5, .4)))] # sparks only where something burns
+def moves(): return {'s_'+i: B[i]+' '+MOVE for i in P}
 def pictures(): return {i: p[0][0].upper()+p[0][1:]+'. '+LOOK for i, p in P.items()}
-if __name__ == '__main__': json.dump({'billeder': pictures}[sys.argv[1]](), open(sys.argv[2], 'w'), indent=1)
+if __name__ == '__main__': json.dump({'billeder': pictures, 'bevaegelser': moves}[sys.argv[1]](), open(sys.argv[2], 'w'), indent=1)

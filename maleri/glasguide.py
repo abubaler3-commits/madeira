@@ -1,7 +1,7 @@
 # How the glass world moves, made by hand: the camera draws back out of the light, the copper current runs through the glass, and the thing does what the verse says. The generator (kaede.py) then paints this rough flight alive.
 # glasguide.py PICTURES DEPTHS OUT [id...]      writes OUT/<id>/0000.jpg ... and OUT/<id>.png, the picture the stretch starts in.  STEP=8 for a quick look.
 import sys, os, functools, numpy as np, cv2
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import flugt3d as F, glas as RJ
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import flugt3d as F, importlib; WORLD = os.environ.get('VERDEN', 'glas'); RJ = importlib.import_module(WORLD)
 W, H = 576, 1024; f32 = np.float32; Y, X = np.mgrid[:H, :W].astype(f32)
 ease = lambda u: (lambda v: v*v*(3-2*v))(np.clip(u, 0, 1)); seg = lambda u, a, b: np.clip((u-a)/(b-a), 0, 1); G = lambda a, s: cv2.GaussianBlur(a.astype(f32), (0, 0), s)
 PIC, DEP, OUT = (sys.argv+['']*4)[1:4]
@@ -44,7 +44,7 @@ def frame(i, k, n):
 def plain(i, u, k, n):
     a = img(i); return current(a, away(.5, .55), -.1+1.5*ease(seg(u, -.05, .7))), raw(i)*.55, (.10*np.sin(u*2.2-1), .03*np.sin(u*3), back(u)), (0, 0, 0)
 if __name__ == '__main__':
-    try: import glasvers # what each verse does
+    try: importlib.import_module(WORLD+'vers') # what each verse does
     except ImportError: pass
     PL = {r[0]: RJ.frames(k) for k, r in enumerate(RJ.R)}; st = int(os.environ.get('STEP', 1))
     for i in sys.argv[4:] or list(PL):

@@ -2,8 +2,8 @@
 import sys, os, subprocess, functools, json, numpy as np, cv2
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import text as T, rejse as RJ, layout as Y0, stoev as A0, arstid as TREE
-GLAS = os.environ.get('VERDEN') == 'glas' # the Danish film: other pictures, other words, the same recitation
-if GLAS: import glas as RJ, dansk as DK; A0.AIR = RJ.AIR
+GLAS = os.environ.get('VERDEN') in ('glas', 'spor') # the Danish films: other pictures, other words, the same recitation
+if GLAS: import importlib, dansk as DK; RJ = importlib.import_module(os.environ['VERDEN']); A0.AIR = RJ.AIR
 S = os.environ['MAL_DATA']; W, H, FPS, DUR = 1080, 1920, int(os.environ.get('FPS', 60)), 104.04; T.VY = 1232
 eio = lambda u: (lambda v: v*v*(3-2*v))(np.clip(u, 0, 1)); seg = lambda t, a, b: np.clip((t-a)/(b-a), 0, 1)
 DIR = os.environ.get('TUR', 'tur2'); GANG = json.load(open(os.environ['GANG'])) if os.environ.get('GANG') else {} # an even pace through each stretch (jaevn.py gang)
