@@ -29,7 +29,9 @@ def ends(j): i, a, b = G[j]; return a - (LAP if j and RJ.PORT.get(G[j-1][0]) els
 def far(i, t):
     j = next(k for k, g in enumerate(G) if g[0] == i); a, b = ends(j); u = (t-a)/(b-a); c = GANG.get(i) if i != 'v19' or GLAS else None; return u if c is None else float(np.interp(u, c, np.linspace(0, 1, len(c))))
 @functools.lru_cache(4)
-def step(j): d = lambda i, k: cv2.resize(src(i, k), (270, 480), interpolation=cv2.INTER_AREA).astype(np.float32); p = G[j-1][0]; return cv2.resize(d(p, count(p)-1)-d(G[j][0], 0), (W, H), interpolation=cv2.INTER_CUBIC) # what differs in light and colour where one stretch goes on in the next
+def step(j): # what differs in light and colour where one stretch goes on in the next
+    if not count(G[j-1][0]): return np.zeros((H, W, 3), np.float32) # a test of one part of the film
+    d = lambda i, k: cv2.resize(src(i, k), (270, 480), interpolation=cv2.INTER_AREA).astype(np.float32); p = G[j-1][0]; return cv2.resize(d(p, count(p)-1)-d(G[j][0], 0), (W, H), interpolation=cv2.INTER_CUBIC) # what differs in light and colour where one stretch goes on in the next
 def at(j, t):
     i, a, b = G[j]; u = far(i, t); o = TREE.picture(u, t) if i == 'v19' and not GLAS else frame(i, u*(count(i)-1)); w = 1. # verse 19 is drawn anew at every moment
     if j and not RJ.PORT.get(G[j-1][0]):

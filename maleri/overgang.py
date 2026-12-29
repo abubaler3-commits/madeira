@@ -43,7 +43,7 @@ class Pas:
         for j in np.flatnonzero((x > -40) & (x < W+40) & (y > -40) & (y < H+40)): r = (.5+1.1*s.q[j, 4]**2)/z[j]**.6; cv2.line(M, (int((x[j]-vx[j]/2)*8*c0), int((y[j]-vy[j]/2)*8*c0)), (int((x[j]+vx[j]/2)*8*c0), int((y[j]+vy[j]/2)*8*c0)), int(255*f[j]*(.30+.70*s.q[j, 3])), max(1, int((r+.8)*c0**.8)), cv2.LINE_AA, 3)
         M = M.astype(f32)/255; return o+((M+G(M, 4*c0)*1.6)*k)[..., None]*f32([120, 178, 255])*.9
     def frame(s, u, du): # the shutter is open for half of the time between two pictures
-        o = sum(s.one(np.clip(u+du*.5*(j/5-.5), 0, 1)) for j in range(6))/6 if 0 < u < 1 else s.one(u); return np.clip(s.embers(o, u), 0, 255).astype(np.uint8)
+        o = sum(s.one(np.clip(u+du*.5*(j/5-.5), 0, 1)) for j in range(6))/6 if 0 < u < 1 else s.one(u); o = np.clip(s.embers(o, u), 0, None); k = float(np.sin(np.pi*np.clip(u, 0, 1))); return np.clip(np.where(o > 190, o*(1-k)+(190+65*(1-np.exp(-(o-190)/90)))*k, o), 0, 255).astype(np.uint8) # the brightest light rolls off softly
 def light(I): # where the light lies in a picture (0..1)
     I = I.astype(f32); w = np.clip(I[..., 2]-I[..., 0]*.9, 0, 255)*.7+I.max(2)*.3; m = np.exp(-(((X/W-.5)/.42)**4+((Y/H-.42)/.36)**4)); q = G(w, 22)*m; y, x = np.unravel_index(int(q.argmax()), q.shape); return x/W, y/H
 def make(A, B, out, n, kind, a=None, b=None, seed=1, tone='kobber'):
