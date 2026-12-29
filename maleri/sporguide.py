@@ -1,7 +1,7 @@
 # The camera and the materials of "Sporene".  Everything is measured in a picture of 576 x 1024, but drawn as large as SKALA asks for (1.875 = 1080 x 1920), at FPS pictures a second.
 # sporguide.py PICTURES DEPTHS OUT [id...]   writes OUT/<id>/0000.jpg ...   STEP=8: a quick look   PART=0/4: every fourth picture
 import sys, os, functools, numpy as np, cv2
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import flugt3d as F, spor as RJ
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import flugt3d as F, spor as RJ; F.STRETCH = True
 W, H = 576, 1024; f32 = np.float32; C = float(os.environ.get('SKALA', 1)); PW, PH = int(round(W*C)), int(round(H*C)); Y, X = np.mgrid[:PH, :PW].astype(f32)/f32(C)
 ease = lambda u: (lambda v: v*v*(3-2*v))(np.clip(u, 0, 1)); seg = lambda u, a, b: np.clip((u-a)/(b-a), 0, 1); S1 = np.sin
 def blur(a, sx, sy=None): # large softness is laid out small
@@ -70,7 +70,7 @@ def scene(*ids):
 def lift(i, a):
     if i not in RJ.LIFT: return a
     L, y0, s = RJ.LIFT[i]; y1 = y0/s+L; r = Y[:, 0]; q = np.where(r <= y0, r/s+L, y1+(r-y0)*(H-1-y1)/(H-y0)); b = 1/(1+np.exp((y0-r)/14)); g = np.gradient(q, r); g = np.convolve(np.pad(g, 40, mode='edge'), np.hanning(81)/np.hanning(81).sum(), 'valid'); p = q[0]+np.r_[0, np.cumsum((g[1:]+g[:-1])/2*np.diff(r))]; p = p*(H-1-q[0])/(p[-1]-q[0]) if p[-1] > H else p # the pace changes softly
-    x, y = 288+(X-288)/s, np.repeat(p[:, None], PW, 1); o = rp(a, x, y)
+    x, y = 288+(X-288)/s, np.repeat(p[:, None], PW, 1); o = rp(a, F.draw_out(x, W-1/C, 288/s-288) if i in ('v10', 'v21a') else x, y)
     if i == 'v21a' and a.ndim == 3: import sporvers; m = np.clip((np.abs(x-288)-276)/12, 0, 1)*np.clip((560-y)/40, 0, 1); o = o*(1-m)[..., None]+rp(sporvers.plate(i)[0], x, y)*m[..., None] # beyond the edge of the painting there is only sky, no second palm
     return o
 def frame(i, u, k, n): r = S[i](i, u, k, n); a, N, pos, rot, over = (*r, None)[:5]; back = r[5] if len(r) > 5 else None; a, N = lift(i, a), lift(i, N); pos = (pos[0]*1.35, pos[1]*1.35, pos[2]*1.15); rot = tuple(v*1.2 for v in rot); o = view(a, N, pos, rot, back); return (over(o) if over else o).clip(0, 255).astype(np.uint8)

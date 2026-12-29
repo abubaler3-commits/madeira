@@ -1,5 +1,5 @@
 # A camera that really flies through a picture: the picture is folded out in depth and drawn again from every new place.
-import numpy as np, numba as nb, cv2
+import functools, numpy as np, numba as nb, cv2
 @nb.njit(cache=True, fastmath=True)
 def raster(px, py, pz, col, W, H, out, zb, TEAR): # px,py: where each point lands on the screen, pz: distance; the nearest surface wins
     h, w = px.shape
@@ -61,8 +61,14 @@ def fill(o, zb): # what opens up behind things is a mirrored continuation of wha
     for c, e in L[-2::-1]: G = cv2.resize(G, (e.shape[1], e.shape[0]), interpolation=cv2.INTER_LINEAR); f = np.clip(e*1.5, 0, 1)[..., None]; G = G*(1-f) + c/np.maximum(e, 1e-6)[..., None]*f
     zs = np.where(la < lb, z[y, np.maximum(A, 0)], z[np.maximum(B, 0), x]); sky = cv2.GaussianBlur((zs > .5*big).astype(np.float32), (0, 0), 5)[..., None]; q = np.where(v[..., None], o, q*(1-sky) + G*sky)
     n = cv2.dilate((~v).astype(np.float32), np.ones((3, 3))); m = cv2.GaussianBlur(n, (0, 0), 1.0)[..., None]; return q*(1-m) + cv2.GaussianBlur(q, (0, 0), 3.2)*m # soft: the generator draws the detail
+STRETCH = False # True: beyond its edge the picture is drawn out softly instead of mirrored
+def draw_out(v, n, m, b=None): # v runs from -m to n+m and comes out between 0 and n: the pace changes softly within b of the edge
+    b = b or 1.3*m; k = (b+m)/b; f = lambda d: b*(1-np.maximum(1-d/(b+m), 0)**k); return np.where(v > n-b, n-b+f(np.maximum(v-n+b, 0)), np.where(v < b, b-f(np.maximum(b-v, 0)), v)).astype(np.float32)
+@functools.lru_cache(4)
+def edge_maps(H, W, P): return np.meshgrid(draw_out(np.arange(-P, W+P, dtype=np.float32), W-1, P), draw_out(np.arange(-P, H+P, dtype=np.float32), H-1, P))
 def view(rgb, near, pos=(0, 0, 0), yaw=0, pitch=0, roll=0, far=30, foc=1.0, ss=1, tear=1.06, open_=False): # rgb: H W 3 float, near: 0 (sky) .. 1; pos: metres to the right, up, forward, where the nearest point lies 1 away
     H, W = near.shape; P = PAD; C = cv2.copyMakeBorder(rgb, P, P, P, P, cv2.BORDER_REFLECT).astype(np.float32); N = cv2.copyMakeBorder(near, P, P, P, P, cv2.BORDER_REPLICATE)
+    if STRETCH: C, N = (cv2.remap(q.astype(np.float32), *edge_maps(H, W, P), cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE) for q in (rgb, near))
     Z = (1/(N*(1-1/far) + 1/far)).astype(np.float32); F = foc*W; y, x = np.mgrid[-P:H+P, -P:W+P].astype(np.float32); X, Y = (x-W/2)/F*Z - pos[0], (y-H/2)/F*Z + pos[1]; Q = Z - pos[2]
     cy, sy, cp, sp, cr, sr = np.cos(yaw), np.sin(yaw), np.cos(pitch), np.sin(pitch), np.cos(roll), np.sin(roll)
     X, Q = X*cy - Q*sy, X*sy + Q*cy; Y, Q = Y*cp + Q*sp, -Y*sp + Q*cp; X, Y = X*cr - Y*sr, X*sr + Y*cr

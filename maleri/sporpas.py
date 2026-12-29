@@ -15,8 +15,15 @@ PAS = dict(
  v14=((.50, .55), (.50, .30), STOEV, 0, 5), v15=((.52, .18), (.50, .50), STJERNER, .5, -6), v16=((.50, .66), (.50, .55), STOEV, .15, 6), v17=((.50, .22), (.50, .30), STJERNER, .35, -7), v18=((.50, .28), (.50, .14), LYS, .7, 7),
  v19=((.50, .10), (.50, .30), LYS, .7, -5), v20=((.85, .45), (.52, .40), STOEV, .4, 8), v21a=((.55, .30), (.50, .40), STOEV, .35, -6), v21b=((.50, .36), (.45, .40), MOERKE, 0, 7), v22=((.75, .45), (.50, .22), LYS, 1., -6),
  v23=((.50, .60), (.50, .62), ROEG, .1, 8), v24=((.50, .55), (.50, .45), STOEV, .5, -5), v25a=((.50, .38), (.50, .55), LYS, .8, 5), v25b=((.50, .20), (.50, .25), STJERNER, .4, -6))
-def put(I, p, z, q, a=0.): # the point p of the picture stands at q on the screen, z times enlarged and turned a degrees
-    h, w = I.shape[:2]; c = w/W; M = cv2.getRotationMatrix2D((p[0]*c, p[1]*c), a, z).astype(f32); M[0, 2] += (q[0]-p[0])*c; M[1, 2] += (q[1]-p[1])*c; return cv2.warpAffine(I, M, (w, h), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT)
+def put(I, p, z, q, a=0.): # the point p of the picture stands at q on the screen, z times enlarged and turned a degrees; where the screen reaches beyond the picture, its edge is drawn out softly
+    h, w = I.shape[:2]; c = w/W; M = cv2.getRotationMatrix2D((p[0]*c, p[1]*c), a, z).astype(f32); M[0, 2] += (q[0]-p[0])*c; M[1, 2] += (q[1]-p[1])*c; R = cv2.invertAffineTransform(M); K = R @ np.float32([[0, w, 0, w], [0, 0, h, h], [1, 1, 1, 1]]); over = [max(0, -K[0].min()), max(0, K[0].max()-w+1), max(0, -K[1].min()), max(0, K[1].max()-h+1)]
+    if max(over) < 1: return cv2.warpAffine(I, M, (w, h), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
+    yy, xx = np.mgrid[:h, :w].astype(f32); return cv2.remap(I, soft_edge(R[0, 0]*xx+R[0, 1]*yy+R[0, 2], w-1, over[0], over[1]), soft_edge(R[1, 0]*xx+R[1, 1]*yy+R[1, 2], h-1, over[2], over[3]), cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
+def soft_edge(v, n, lo, hi):
+    f = lambda d, m: (lambda b: b*(1-np.maximum(1-(d+b)/(b+m), 0)**((b+m)/b))-b)(min(1.3*m, .45*n)) # d: how far beyond the edge; comes out at most 0
+    if hi > .5: b = min(1.3*hi, .45*n); k = v > n-b; v = np.where(k, n+f(np.maximum(v-n, -b), hi), v)
+    if lo > .5: b = min(1.3*lo, .45*n); k = v < b; v = np.where(k, -f(np.maximum(-v, -b), lo), v)
+    return v.astype(f32)
 class Pas:
     def __init__(s, A, B, a, b, what, lit, roll, seed=1):
         s.A, s.B, s.k, s.lit, s.roll, s.seed = A.astype(f32), B.astype(f32), what, lit, roll, seed; s.a, s.b = np.float64(a)*(W, H), np.float64(b)*(W, H); sm = [G(cv2.resize(I, (W, H), interpolation=cv2.INTER_AREA), 30) for I in (s.A, s.B)]
@@ -26,6 +33,7 @@ class Pas:
         if what == 'roeg': s.ca, s.cb = f32([26, 24, 22]), f32([30, 28, 26])
         if what == 'ild': s.ca, s.cb = f32([10, 48, 170]), f32([14, 70, 205])
         if what == 'stjerner': s.ca, s.cb = s.ca*.6, s.cb*.6
+        s.tone = float(np.clip(sm[1][:700].mean()/max(4, sm[0][:700].mean()), .45, 1.25))
         if what == 'lys': s.ca, s.cb = (np.maximum(c, 60)*(170/max(60., c.max()))*.55+f32([112, 160, 205])*.45 for c in (s.ca, s.cb))
     def cam(s, u): e = np.clip(u, 0, 1); g = np.float64([.5*W, .40*H]); m = ease(e/.8); return s.a+(g-s.a)*m, float(np.exp(.14*e+2.3*e**2.1)), s.roll*e**2, s.b+(g-s.b)*(1-e)**2*.35, float(np.exp(-.14*(1-e)-.55*(1-e)**2.4)), -s.roll*(1-e)**2 # always forward: the speed of the flight goes on through the joint
     def cloud(s, u, mid): # we fly through it: veils grow out of the point we are heading for and pass us
@@ -33,9 +41,10 @@ class Pas:
         for j in range(4):
             t = (j/4+u*1.5) % 1; z = .35*7**t; a = np.sin(np.pi*t)**1.3; c, sn = np.cos(j*2.1+.25*t), np.sin(j*2.1+.25*t); o += a*ns((dx*c-dy*sn)*1.1/z+j*211+s.seed*37, (dx*sn+dy*c)*1.1/z+j*97); w += a*a
         return o/np.sqrt(w+1e-6)
+    def night(s, A, e): g = A.mean(2, keepdims=True); return (g+(A-g)*(1-.62*e))*(1+(s.tone-1)*e) # one sky takes on the light of the next, and its own colour fades
     def one(s, u):
-        qa, za, ra, qb, zb, rb = s.cam(u); A, B = put(s.A, s.a, za, qa, ra), put(s.B, s.b, zb, qb, rb); big = lambda q: q if A.shape[1] == W else cv2.resize(q, A.shape[1::-1], interpolation=cv2.INTER_LINEAR); e = ease(u); mid = qa*(1-e)+qb*e; N = s.cloud(u, mid); r = np.hypot((X-mid[0])/W, (Y-mid[1])/W*.8)
-        K = put(s.K, s.a, za, qa, ra); g = -.62+3.0*seg(u, .10, .90)**1.35; f = (g-r*1.05+.62*(K-.5)*np.exp(-r*.8)+.10*N)/.20; M = ease(np.clip(f+.5, 0, 1)); k = np.sin(np.pi*np.clip(u, 0, 1))**1.4 # the next place shows first inside the opening itself
+        qa, za, ra, qb, zb, rb = s.cam(u); A, B = put(s.A, s.a, za, qa, ra), put(s.B, s.b, zb, qb, rb); A = s.night(A, ease(u/.7)) if s.k == 'stjerner' else A; big = lambda q: q if A.shape[1] == W else cv2.resize(q, A.shape[1::-1], interpolation=cv2.INTER_LINEAR); e = ease(u); mid = qa*(1-e)+qb*e; N = s.cloud(u, mid); r = np.hypot((X-mid[0])/W, (Y-mid[1])/W*.8)
+        K = put(s.K, s.a, za, qa, ra); g = -.62+3.0*seg(u, .10, .90)**1.35; f = (g-r*1.05+.62*(K-.5)*np.exp(-r*.8)+.10*N)/(.62 if s.k == 'stjerner' else .20); M = ease(np.clip(f+.5, 0, 1)); k = np.sin(np.pi*np.clip(u, 0, 1))**1.4 # the next place shows first inside the opening itself
         rim = np.exp(-(f/(1.5 if s.k in ('ild', 'lys') else 2.1))**2)*min(1., u*6, (1-u)*6); D = np.clip(rim*(.62+.34*N)*{'moerke': .75, 'lys': .55, 'stjerner': .30}.get(s.k, .92)+k*(.10+.09*N), 0, .96) # veils hang only around the edge of it
         col = s.ca*(1-e)+s.cb*e; sh = 1+N*{'ild': .26, 'roeg': .26, 'lys': .07}.get(s.k, .16); C = col*np.clip(sh, .35, 1.9)[..., None]
         if s.k == 'ild': C = C*np.clip(.55+.55*N, .15, 1.9)[..., None]+f32([30, 130, 235])*np.clip(N-.7, 0, 1.4)[..., None]*.8
