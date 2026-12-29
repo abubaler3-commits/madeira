@@ -78,10 +78,10 @@ def verse_at(t):
         a, b = swap(i), swap(i+1) if i+1 < n else 95.75
         if a <= t < b: return i, float(min(1, (t-a)/.14, (b-t)/.12))
     return None, 0
-SG = (np.clip((_y-.50)/.12, 0, 1)**1.5*(1-.55*np.clip((_y-.80)/.2, 0, 1)))[..., None]
+_s = np.clip((_y-.41)/.22, 0, 1); _e = np.clip((_y-.76)/.24, 0, 1); SG = (_s**3*(_s*(6*_s-15)+10)*(1-.55*_e*_e*(3-2*_e)))[..., None] # no edge anywhere
 def compose_glas(t): # quiet: only the picture, a soft darkness under the words, and the words
     o = picture(t); lo = cv2.resize(cv2.GaussianBlur(cv2.resize(o, (54, 96), interpolation=cv2.INTER_AREA), (0,0), 2.4), (W, H), interpolation=cv2.INTER_CUBIC); o = o*VIG[..., None]; o += np.clip(lo-60, 0, 255)*.16
-    a = float(eio(seg(t, .1, .7))); g = SG*(.62+.27*np.clip((lo.mean(2, keepdims=True)-60)/90, 0, 1))*a; o = o*(1-g)+(lo*.10+np.array([17, 12, 7], np.float32))*g; # where the picture is bright the ground under the words is darker
+    a = float(eio(seg(t, .1, .7))); g = SG*(.62+.27*np.clip((lo.mean(2, keepdims=True)-60)/90, 0, 1))*a; o = o*(1-g)+(lo*.17+np.array([15, 11, 7], np.float32))*g; # where the picture is bright the ground under the words is darker
     o += cv2.resize(GR[int(t*30) % 6], (W, H))[..., None]*1.8; DK.words(o, t); o *= float(eio(seg(t, -.1, .5))*(1-.97*eio(seg(t, 103.5, 104.0)))); return np.clip(np.rint(o), 0, 255).astype(np.uint8)
 def compose(t):
     if GLAS: return compose_glas(t)
