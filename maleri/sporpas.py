@@ -27,7 +27,7 @@ class Pas:
         if what == 'ild': s.ca, s.cb = f32([10, 48, 170]), f32([14, 70, 205])
         if what == 'stjerner': s.ca, s.cb = s.ca*.6, s.cb*.6
         if what == 'lys': s.ca, s.cb = (np.maximum(c, 60)*(170/max(60., c.max()))*.55+f32([112, 160, 205])*.45 for c in (s.ca, s.cb))
-    def cam(s, u): e = np.clip(u, 0, 1); g = np.float64([.5*W, .40*H]); m = ease(e/.8); return s.a+(g-s.a)*m, float(np.exp(2.35*e**1.8)), s.roll*e**2, s.b+(g-s.b)*(1-e)**2*.6, float(np.exp(1.05*(1-e)**2.0)), -s.roll*(1-e)**2
+    def cam(s, u): e = np.clip(u, 0, 1); g = np.float64([.5*W, .40*H]); m = ease(e/.8); return s.a+(g-s.a)*m, float(np.exp(.14*e+2.3*e**2.1)), s.roll*e**2, s.b+(g-s.b)*(1-e)**2*.35, float(np.exp(-.14*(1-e)-.55*(1-e)**2.4)), -s.roll*(1-e)**2 # always forward: the speed of the flight goes on through the joint
     def cloud(s, u, mid): # we fly through it: veils grow out of the point we are heading for and pass us
         dx, dy = X-mid[0], Y-mid[1]; o = np.zeros((H, W), f32); w = 0
         for j in range(4):
@@ -51,7 +51,7 @@ def make(A, B, out, n, i, seed=1):
     os.makedirs(out, exist_ok=True); p = Pas(A, B, *PAS[i], seed); a, b = map(int, os.environ.get('PART', '0/1').split('/'))
     for k in range(a, n, b*int(os.environ.get('STEP', 1))): cv2.imwrite(f'{out}/{k:04d}.jpg', p.frame(k/(n-1), 1/(n-1)), [1, 95])
 if __name__ == '__main__':
-    import importlib; glas = importlib.import_module(os.environ.get("VERDEN", "spor")); T, K, O = sys.argv[1:4]; I = [r[0] for r in glas.R if r[0][0] != 'x']; F = {r[0]: glas.frames(k) if K != '-' else int(round((r[2]-r[1])*60))+1 for k, r in enumerate(glas.R)}; L = lambda i: sorted(f for f in os.listdir(f'{T}/{i}') if f[0].isdigit()); cv2.setNumThreads(1)
+    import importlib; glas = importlib.import_module(os.environ.get("VERDEN", "spor")); T, K, O = sys.argv[1:4]; I = [r[0] for r in glas.R if r[0][0] != 'x']; F = {r[0]: glas.frames(k) if K != '-' else (round(r[2]*6)-round(r[1]*6))*10+1 for k, r in enumerate(glas.R)}; L = lambda i: sorted(f for f in os.listdir(f'{T}/{i}') if f[0].isdigit()); cv2.setNumThreads(1)
     for k, (i, j) in enumerate(zip(I, I[1:])):
         x = 'x_'+i
         if sys.argv[4:] and x not in sys.argv[4:]: continue

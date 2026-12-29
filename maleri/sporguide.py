@@ -16,8 +16,13 @@ def big(a): return cv2.resize(np.asarray(a, f32), (PW, PH), interpolation=cv2.IN
 @functools.lru_cache(None)
 def img(i):
     p = f'{PIC}/{i}.jpg' if os.path.exists(f'{PIC}/{i}.jpg') else f'{PIC}/{i}.png'; a = cv2.imread(p); h = int(round(PW*a.shape[0]/a.shape[1])); return cv2.resize(a, (PW, h), interpolation=cv2.INTER_AREA if a.shape[1] > PW else cv2.INTER_CUBIC).astype(f32)
+def guide(I, p, r, e): # the edges of p are laid on the edges of the picture I
+    k = (int(r*C)*2+1,)*2; B = lambda a: cv2.boxFilter(a, -1, k); mi, mp = B(I), B(p); a = (B(I*p)-mi*mp)/(B(I*I)-mi*mi+e); return B(a)*I+B(mp-a*mi)
 @functools.lru_cache(None)
-def raw(i): d = np.load(f'{DEP}/{i}.npy'); return np.clip(cv2.resize(d, (PW, int(round(PW*d.shape[0]/d.shape[1]))), interpolation=cv2.INTER_LINEAR), 0, 1).astype(f32)
+def raw(i): # nearness; at a rim every point belongs either to the thing or to what is behind it
+    d = np.load(f'{DEP}/{i}.npy'); d = np.clip(cv2.resize(d, (PW, int(round(PW*d.shape[0]/d.shape[1]))), interpolation=cv2.INTER_LINEAR), 0, 1).astype(f32); a = img(i)/255; q = d
+    if a.shape[:2] == d.shape: q = sum(guide(a[..., j], d, 5, 4e-4) for j in range(3))/3; lo, hi = cv2.erode(d, kern(11)), cv2.dilate(d, kern(11)); q = np.clip(q, lo, hi)
+    k = kern(5); lo, hi = cv2.erode(q, k), cv2.dilate(q, k); w = np.clip(((hi+.03)/(lo+.03)-1.25)/.25, 0, 1); q = q*(1-w)+np.where(q > (lo+hi)/2, hi, lo)*w; e = cv2.dilate(q, kern(3)); return np.where(e+.03 > 1.3*(q+.03), e, q).astype(f32) # the rim of a thing goes with the thing
 _r = np.random.RandomState(7); NO = np.zeros((1024, 1024), f32)
 for _k in range(7): _c = 4*2**_k; _q = np.pad(_r.rand(_c, _c).astype(f32), 2, mode='wrap'); _z = cv2.resize(_q, None, fx=1024/_c, fy=1024/_c, interpolation=cv2.INTER_CUBIC); _m = int(2*1024/_c); NO += _z[_m:_m+1024, _m:_m+1024]*.55**_k
 NO = (NO-NO.min())/(NO.max()-NO.min())
@@ -62,7 +67,7 @@ def scene(*ids):
     return d
 def frame(i, u, k, n): r = S[i](i, u, k, n); a, N, pos, rot, over = (*r, None)[:5]; pos = (pos[0]*1.35, pos[1]*1.35, pos[2]*1.15); rot = tuple(v*1.2 for v in rot); o = view(a, N, pos, rot); return (over(o) if over else o).clip(0, 255).astype(np.uint8)
 if __name__ == '__main__':
-    cv2.setNumThreads(1); sys.modules['sporguide'] = sys.modules['__main__']; import sporvers; K = {r[0]: (q, r[2]-r[1]) for q, r in enumerate(RJ.R) if r[0][0] != 'x'}; st = int(os.environ.get('STEP', 1)); fps = float(os.environ.get('FPS', 24)); p, m = map(int, os.environ.get('PART', '0/1').split('/'))
+    cv2.setNumThreads(1); sys.modules['sporguide'] = sys.modules['__main__']; import sporvers; K = {r[0]: (q, (round(r[2]*6)-round(r[1]*6))/6) for q, r in enumerate(RJ.R) if r[0][0] != 'x'}; st = int(os.environ.get('STEP', 1)); fps = float(os.environ.get('FPS', 24)); p, m = map(int, os.environ.get('PART', '0/1').split('/'))
     for i in sys.argv[4:] or list(K):
         q, d = K[i]; n = RJ.frames(q); N = int(round(d*fps))+1; os.makedirs(f'{OUT}/{i}', exist_ok=True) # n: how many steps of the material the stretch holds; N: how many pictures it is shown in
         for j in range(p*st, N, st*m):

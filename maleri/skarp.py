@@ -26,7 +26,7 @@ for i in sys.argv[3:]:
         if not only and (k % PN != PI or os.path.exists(p)): continue
         f = cv2.imread(f'{I}/{i}/{k:04d}.png'); x = torch.from_numpy(f[..., ::-1].copy()).permute(2, 0, 1)[None].float().div(255).to(memory_format=torch.channels_last)
         with torch.inference_mode(): o = m(x)
-        o = cv2.resize(o[0].permute(1, 2, 0).numpy()[..., ::-1]*255, (1080, 1920), interpolation=cv2.INTER_AREA)
+        o = cv2.resize(o[0].permute(1, 2, 0).numpy()[..., ::-1]*255, (1080, round(1080*f.shape[0]/f.shape[1])), interpolation=cv2.INTER_AREA)
         if ref is not None: q = low(f); g = np.clip((ref[1]/np.maximum(q.std(0), 1))**.4, .8, 1.15); c = q.mean(0); o = (o-c)*g + c*.65 + ref[0]*.35
         o = o + .5*(o-cv2.GaussianBlur(o, (0, 0), 1.4)) + .22*(o-cv2.GaussianBlur(o, (0, 0), 9)); cv2.imwrite(p+'.tmp.jpg', np.clip(o, 0, 255).astype(np.uint8), [1, 95]); os.replace(p+'.tmp.jpg', p)
     print(i, n, round(time.time()-t0), flush=True)
