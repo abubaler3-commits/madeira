@@ -72,3 +72,57 @@ def _(i, u, k, n): # on and on along the river
 @scene('outro')
 def _(i, u, k, n): # the trail comes to rest
     d = np.exp(-((Y-625)/90)**2)*ease(u)*.30; o = stars(i, k, 600)*(1+d[..., None]); return o, raw(i)*.9, (.04*S1(u*2-1), .10-.08*u, .02+.42*ease(u)), (0, .02-.03*u, .015*S1(u*2)), lambda o: grains(o, k, 26, 30, 3, 0, .6, .95, .35, (170, 150, 140))
+def rock(o, a, k, j, q, px, py, r, spin, sx, sy): # one falling piece of the cliff itself: its surface is taken from the picture at (sx, sy)
+    ro = q[6]*6+spin; P = np.float32([[np.cos(ro+v)*r*l, S1(ro+v)*r*l*.8] for v, l in ((0, 1), (1.2, .7), (2.4, 1.05), (3.6, .6), (4.9, .9))])+(px, py); M = np.zeros((H, W), np.uint8); cv2.fillPoly(M, [np.int32(P*8)], 255, cv2.LINE_AA, 3); M = M.astype(f32)[..., None]/255
+    tx = np.roll(a, (int(py-sy), int(px-sx)), (0, 1)); sh = np.clip(.95+(-(X-px)*.5-(Y-py)*.8)/(r*2.2), .35, 1.7)[..., None]; return np.ascontiguousarray(o*(1-M)+tx*sh*M)
+@scene('v3')
+def _(i, u, k, n): # the mountains sink, the land is drawn out wide and smooth
+    a = img(i); e = ease(u*.95+.03); h = np.interp(Y[:, 0], [0, 190, 820, 1023], [172, 178, 282, 284]).astype(f32)[:, None]; hw = h*(1+.55*e); d = X-288; r = np.abs(d); x = 288+np.sign(d)*np.where(r < hw, r*h/hw, h+(r-hw)); out = np.clip((r-hw+14)/40, 0, 1)*np.clip((Y-150)/30, 0, 1)*np.clip((840-Y)/40, 0, 1); y = Y-70*e*out; o = cv2.remap(a, x.astype(f32), y.astype(f32), cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT)
+    o = puff(o, k, [(288+(1 if t[0] > .5 else -1)*(130+120*t[1]), 200+520*t[1], int(t[2]*n)-10, (1 if t[0] > .5 else -1)*2.2, -.7, 30, 6, 30, (150, 178, 205), .6) for t in R(12).rand(16, 4)]); return o, raw(i)*.8, (.03*S1(u*2), .10-.10*u, .02+.40*u), (0, .05-.05*u, .02*S1(u*2-1)), lambda o: grains(o, k, 50, 41, 5, -.4, .2, .9, .4)
+@functools.lru_cache(None)
+def jets(i): # the fountains: what is brighter than what lies to its left and right; and the ground without them
+    a = img(i); g = a.mean(2); v = 6+22*np.clip((Y-60)/500, 0, 1); q = cv2.GaussianBlur(g-cv2.GaussianBlur(g, (0, 0), 34, sigmaY=3), (0, 0), 2, sigmaY=20); m = G(np.clip((q-9)/12, 0, 1)*np.clip((760-Y)/60, 0, 1), 2); d = cv2.dilate(m, np.ones((11, 15))); w = np.clip(1-d*1.6, .002, 1)[..., None]; return np.clip(d*1.3, 0, 1), cv2.GaussianBlur(a*w, (0, 0), 20, sigmaY=4)/np.maximum(cv2.GaussianBlur(w, (0, 0), 20, sigmaY=4)[..., None], 1e-3)
+@scene('v4')
+def _(i, u, k, n): # hollow after hollow throws out what it holds
+    a = img(i); m, bg = jets(i); d = np.clip(Y/760, 0, 1); f = np.clip((-.05+1.6*ease(seg(u, -.5, .42))-d*.9-.15*(ns(X*.7, Y*.2)*.5+.5))/.20, 0, 1); st = (np.clip(d*1.1, .15, 1)); mv = adv(a, .3, -9*float(.6), k, 18, m); s = m*f; o = a*(1-m[..., None])+bg*m[..., None]; o = o*(1-s[..., None])+np.maximum(mv, bg*.9)*s[..., None]
+    o = puff(o, k, [(W*(.05+.9*t[0]), H*(.12+.5*t[1]**1.4), int(t[2]*n)-8, .8*(t[3]-.5), -3.2-2*t[3], 14+22*t[1], 4, 26, (150, 188, 220), .55) for t in R(7).rand(30, 4)]); return o, raw(i)*.9, (.05*S1(u*2), .08-.12*u+.006*S1(k*2.1), .02+.38*u), (0, .05-.05*u, .03*S1(u*2-1)), lambda o: sparks(o, k, 150, 7, lambda q: (W*q[0], H*(.15+.6*q[1])), lambda q: ((q[2]-.5)*4, -9+6*q[3]), 20, 1.4, .8, (150, 195, 230))
+@scene('v7')
+def _(i, u, k, n): # the book opens beside the trail; its pages breathe
+    a = img(i); m = np.clip((X-250)/90, 0, 1)*soft(300, 576, 330, 760, 34); w = S1(k*.16+X*.012-Y*.006); o = rm(a, 7*m*w, -13*m*np.clip(w+.3, 0, 2)); l = soft(260, 570, 340, 740, 60)*(.10+.16*ease(u)); o = o*(1+l[..., None]*f32([.8, 1., 1.05])); o = adv(o, 2.6, .5, k, 28, np.clip((330-Y)/80, 0, 1)*.6); return o, raw(i)*.75, (-.16+.30*u, .05-.08*u, .03+.34*u), (.07-.11*u, 0, -.03+.05*u), lambda o: grains(o, k, 80, 11, 6, -.3, .1, .9, .7, (110, 185, 240))
+@scene('v12')
+def _(i, u, k, n): # the sea of fire rises and falls
+    a = img(i); m = np.clip((Y-330)/60, 0, 1)*np.clip((1-np.clip((Y-800)/40, 0, 1))+np.clip((180-X)/60, 0, 1), 0, 1); p = np.clip((Y-420)/500, 0, 1); o = rm(a, m*(4+10*p)*S1(k*.22+Y*.02), m*(6+22*p)*S1(k*.30-X*.012-Y*.018)); hot = np.clip((a[..., 1]-70)/70, 0, 1); hot = G(cv2.dilate(hot, np.ones((7, 7))), 5); o = adv(o, .8, -5.5, k, 16, hot*.9); o = adv(o, 2.0, -.5, k, 40, np.clip((400-Y)/80, 0, 1)); o = o*(1+hot*.22*S1(k*.8+ns(X*2, Y*2-k*5)*7))[..., None]; return o, raw(i)*.8, (.08*S1(u*3), .10-.12*u, .02+.42*u), (0, .02, .05*S1(u*3)), lambda o: sparks(o, k, 150, 15, lambda q: (W*q[0], H*(.3+.6*q[1])), lambda q: ((q[2]-.3)*5, -4-6*q[3]), 26, 1.7, 1.1, (70, 150, 250))
+@scene('v13')
+def _(i, u, k, n): # the lights swing merrily while the rock falls away under them
+    a = img(i); m = soft(150, 560, 120, 240, 16); o = rm(a, 5*m*S1(k*.17+X*.02), 2*m*S1(k*.21+X*.03)); w = np.clip((a[..., 2]-a[..., 0]-40)/80, 0, 1)*(Y < 440); fl = 1-(.10+.55*ease(seg(u, .55, .95)))*(.5+.5*S1(k*1.7)*S1(k*.63)); o = o*(1-w*(1-fl))[..., None]; q = R(16).rand(26, 9)
+    for j in range(len(q)):
+        t = k-q[j, 0]*n*.9
+        if t > 0: o = rock(o, a, k, j, q[j], 150+200*q[j, 1]+(q[j, 2]-.6)*t, 440+190*q[j, 3]+.35*t+.16*t*t, 5+13*q[j, 5]**2, t*(.04+.1*q[j, 7]), 330, 560)
+    return o, raw(i)*.9, (-.12+.22*u, .14-.32*ease(u), .02+.24*u), (.05-.08*u, -.03-.04*u, .05*S1(u*2-1)), lambda o: grains(o, k, 30, 16, 1, 3, .4, .95, .4, (130, 130, 130))
+@scene('v17')
+def _(i, u, k, n): # the last red goes out, the stars gather, and everything goes home
+    st = stars(i, k, 640); a = img(i); g = st.mean(2); hp = np.clip((g-G(g, 2.2)-7)/14, 0, 1)*np.clip((640-Y)/40, 0, 1); f = np.clip((-.2+1.7*ease(seg(u, -.05, .9))-np.clip((640-Y)/640, 0, 1)*.0-.5*(ns(X*3, Y*3)*.5+.5))/.3, 0, 1); o = st*(1-hp*(1-f))[..., None]+G(a, 5)*(hp*(1-f))[..., None]; w = np.clip((a[..., 2]-a[..., 0]*.8-20)/60, 0, 1)*(Y < 770); o = o*(1+w*(.35-.85*ease(u)))[..., None]; return o, raw(i)*.8, (-.08+.16*u, .10-.10*u, .02+.30*u), (.03-.05*u, .05-.06*u, .02*S1(u*2)), None
+@scene('v18')
+def _(i, u, k, n): # the moon comes up behind the dune, whole and full
+    a = img(i); cr = np.interp(X[0], [0, 105, 192, 297, 401, 506, 576], [560, 543, 522, 502, 526, 560, 582]).astype(f32)[None]; e = ease(u*.93+.05); dy = 190*(1-e); sky = cv2.remap(a, X, np.clip(Y-dy, 0, H).astype(f32), cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE); m = np.clip((cr-Y)/2.5, 0, 1)[..., None]; w = np.clip((Y-765)/10, 0, 1)*np.clip((865-Y)/10, 0, 1); land = rm(a, 3.5*w*S1(Y*.5-k*.35), 0*X); land = land*(.50+.50*e+w*0)[..., None]; pl = np.clip(1-np.hypot((X-215)/110, (Y-625)/95), 0, 1); land = rm(land, 5*pl*S1(k*.13+Y*.02), 0*X); return sky*m+land*(1-m), raw(i)*.75, (.05*S1(u*2-1), .06-.06*u, .02+.24*u), (0, .02*u, .015*S1(u*2)), lambda o: grains(o, k, 26, 20, 2, -.2, .4, .9, .4, (215, 215, 210))
+@scene('v20')
+def _(i, u, k, n): # nothing holds them back: we simply go past it
+    a = img(i); g = np.clip((Y-610)/30, 0, 1); o = adv(a, 2.8, .3, k, 28, g*.35); v = np.clip(ns(X*.7-k*8, Y*2.6)*.5+.05, 0, 1)*np.clip(1-np.abs(Y-610)/110, 0, 1)*.55; o = o*(1-v[..., None])+f32([150, 185, 215])*v[..., None]; return o, raw(i)*.95, (-.22+.62*ease(u), .02+.04*u, .02+.30*u), (.12-.26*ease(u), 0, .02*S1(u*2)), lambda o: grains(o, k, 90, 22, 9, -.3, .4, .9, .7, (140, 185, 220))
+@functools.lru_cache(None)
+def above(i): # the open sky behind the palms
+    a = img(i); w = np.clip((a.mean(2)-120)/50, 0, 1)*np.clip((a[..., 0]-80)/40, 0, 1)*(Y < 560)+1e-4; r = (a*w[..., None]).sum(1)/w.sum(1)[:, None]; ok = w.sum(1) > 25; y = np.arange(H); c = np.stack([np.interp(y, y[ok], r[ok, j]) for j in range(3)], 1); c = cv2.GaussianBlur(c[:, None].astype(f32), (1, 0*2+121), 0, sigmaY=30); return np.repeat(c, W, 1)
+@scene('v21a')
+def _(i, u, k, n): # everything around the Book bows down
+    a = img(i); e = ease(seg(u, .06, .92)); e = e+.05*S1(u*9)*e; sx, sy = X.copy(), Y.copy()
+    for _ in range(5): # the trunks bend more the higher up: found by going back from where each point has come to
+        h = np.clip((610-sy)/560, 0, 1.15); sd = np.tanh((286-sx)/70); sx = X-sd*140*e*h**1.9; sy = Y-250*e*h**2.1
+    al = 1-(1-np.clip((sy-6)/95, 0, 1))*np.clip((Y-sy)/36, 0, 1); al = al*np.clip(1-(np.abs(sx-288)-288)/6, 0, 1); al = G(al, 2)[..., None]; sky = above(i); o = cv2.remap(a, sx.astype(f32), sy.astype(f32), cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)*al+sky*(1-al); g = np.clip((Y-540)/40, 0, 1)*np.clip((720-Y)/60, 0, 1)*np.clip((np.abs(X-290)-125)/40, 0, 1); o = rm(o, np.sign(288-X)*g*(16*e+3*S1(k*.2+X*.03)), g*9*e); r = np.hypot(X-290, (Y-690)/.6)
+    for j in range(3): rr = ((k/44+j/3) % 1)*470+130; o = o+(np.exp(-((r-rr)/(18+rr*.07))**2)*np.clip(1-(rr-130)/470, 0, 1)*.16*np.clip((r-190)/80, 0, 1))[..., None]*f32([120, 190, 235])
+    return o, np.minimum(raw(i), 1)*np.clip((Y-430)/200, .35, .8), (.10-.18*u, .05-.08*u, .02+.22*u), (-.04+.07*u, .02-.03*u, 0), lambda o: sparks(o, k, 60, 23, lambda q: (W*q[0], H*(.1+.8*q[1])), lambda q: ((q[2]-.5), -.6), 36, 1.0, .8, (150, 210, 245))
+@scene('v21b')
+def _(i, u, k, n): # the wind bows all of the grass; the stones stand stiff
+    a = img(i); st = soft(70, 505, 300, 520, 3)*(a.mean(2) < 62); st = G(cv2.dilate(st.astype(f32), np.ones((7, 7))), 2); g = np.clip((Y-392)/24, 0, 1)*(1-st); p = np.clip((Y-380)/640, 0, 1); w = S1(k*.30-X*.010-Y*(.055-.040*p)); w2 = np.clip(w, 0, 1)**2; o = rm(a, g*(4+34*p)*(.25+.75*w2), g*(2+16*p)*w2); o = o*(1+g*(.55*w2-.12))[..., None]; return o, raw(i)*.85, (-.16+.32*u, .04-.06*u, .02+.42*u), (.06-.10*u, 0, .02*S1(u*2)), lambda o: grains(o, k, 90, 24, 12, .3, .35, .95, .6, (180, 190, 200))
+@scene('v24')
+def _(i, u, k, n): # the ground cracks open toward the horizon
+    a = img(i); w = np.clip((a[..., 2]-a[..., 0]-55)/60, 0, 1)*(Y > 528); w = G(cv2.dilate(w, np.ones((3, 3))), 1.2); d = np.clip((Y-528)/(H-528), 0, 1); f = np.clip((-.05+1.3*ease(seg(u, -.05, .62))-d**.7+.05*ns(X*3, Y*3))/.10, 0, 1); dk = a.mean(2, keepdims=True)*f32([.18, .17, .17]); o = a*(1-w[..., None])+w[..., None]*(dk*(1-f[..., None])+a*(f*(1+.30*S1(k*.45+ns(X*2, Y*2)*8)))[..., None]); o = o+G(w*f, 16)[..., None]*f32([20, 40, 190])*.6
+    o = adv(o, 1.6, -.6, k, 40, np.clip((500-Y)/80, 0, 1)); return o, raw(i)*.9, (.03*S1(k*.9)*(1-u), .06-.06*u, .02+.50*u), (0, 0, .03*S1(u*3)), lambda o: sparks(sparks(o, k, 60, 27, lambda q: (W*q[0], H*(.5+.45*q[1])), lambda q: ((q[2]-.5)*3, -3-4*q[3]), 26, 1.5, 1., (60, 120, 250)), k, 90, 37, lambda q: (W*q[0], H*q[1]), lambda q: (1.2, 2.2+q[3]), 36, 1.3, .45, (150, 150, 155))
